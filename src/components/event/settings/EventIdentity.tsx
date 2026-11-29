@@ -6,13 +6,37 @@ import { Info, Play, Film, ImagePlus, Loader2, RotateCcw, CheckCircle2, AlertCir
 import {
   type CustomBackgroundMediaItem,
   DEFAULT_EVENT_IDENTITY_CONFIG,
-  DEFAULT_VIDEO_TEMPLATE_URLS,
   DEFAULT_VIDEO_TEMPLATES,
   type DefaultVideoTemplate,
   type DeletedEventMediaResponse,
   type IdentityBackgroundType,
+  isDefaultVideoTemplateUrl,
   type UploadedEventMediaResponse,
 } from "@/lib/event-settings-types";
+
+function VideoTemplateThumbnail({ src }: { src: string }) {
+  return (
+    <video
+      src={src}
+      loop
+      muted
+      playsInline
+      preload="metadata"
+      onLoadedMetadata={(e) => {
+        if (e.currentTarget.currentTime === 0) {
+          e.currentTarget.currentTime = 0.1;
+        }
+      }}
+      onMouseEnter={(e) => {
+        void e.currentTarget.play().catch(() => {});
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.pause();
+      }}
+      className="w-full h-full object-cover"
+    />
+  );
+}
 
 interface EventIdentityProps {
   eventCode?: string;
@@ -66,7 +90,7 @@ export default function EventIdentity({
   const customVideos = customBackgrounds.filter((item) => item.type === "video");
   const customImages = customBackgrounds.filter((item) => item.type === "image");
   const isCustomUploadedActive =
-    backgroundType !== "preset" && !DEFAULT_VIDEO_TEMPLATE_URLS.has(backgroundValue);
+    backgroundType !== "preset" && !isDefaultVideoTemplateUrl(backgroundValue);
 
   const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setCountdown(`${e.target.value}s`);
@@ -361,15 +385,7 @@ export default function EventIdentity({
                         : "border-white/10 hover:border-white/30"
                     }`}
                   >
-                    <video
-                      src={tpl.url}
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      preload="metadata"
-                      className="w-full h-full object-cover"
-                    />
+                    <VideoTemplateThumbnail src={tpl.url} />
                     <span className="absolute bottom-1 left-1 bg-black/75 px-1.5 py-0.5 rounded text-[8px] font-medium text-gray-200">
                       {tpl.label}
                     </span>
@@ -399,14 +415,7 @@ export default function EventIdentity({
                       title={item.name}
                       className="w-full h-full block cursor-pointer"
                     >
-                      <video
-                        src={item.url}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        className="w-full h-full object-cover"
-                      />
+                      <VideoTemplateThumbnail src={item.url} />
                       <span className="absolute bottom-1 left-1 max-w-[65%] truncate bg-black/75 px-1.5 py-0.5 rounded text-[8px] font-medium text-gray-200">
                         {item.name}
                       </span>
