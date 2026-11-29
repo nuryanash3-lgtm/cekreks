@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
-import { unlink } from "node:fs/promises";
+import { rm, unlink } from "node:fs/promises";
 import path from "node:path";
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -451,4 +453,82 @@ export async function deleteEventMediaFile(
       Key: objectKey,
     })
   );
+}
+
+/**
+ * Deletes all uploaded media objects for a given event code from Cloudflare R2
+ * (prefix `uploads/events/{CODE}/`) and any legacy local upload directory.
+ */
+export async function deleteAllEventMediaFiles(
+  eventCode: string
+): Promise<{ deletedCount: number }> {
+  const normalizedCode = normalizeAndValidateEventCode(eventCode);
+  const prefix = `uploads/events/${normalizedCode}/`;
+
+  // Clean up legacy local uploads directory if present
+  const localDir = path.join(
+    process.cwd(),
+    "public",
+    "uploads",
+    "events",
+    normalizedCode
+  );
+  try {
+    await rm(localDir, { recursive: true, force: true });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (
+      code !== "ENOENT" &&
+      code !== "EROFS" &&
+      code !== "EACCES" &&
+      code !== "EPERM"
+    ) {
+      throw err;
+    }
+  }
+
+  const config = getR2Config();
+  const client = getR2Client(config);
+
+  let deletedCount = 0;
+  let continuationToken: string | undefined;
+
+  do {
+    const listed = await client.send(
+      new ListObjectsV2Command({
+        Bucket: config.bucket,
+        Prefix: prefix,
+        ContinuationToken: continuationToken,
+      })
+    );
+
+    const keys = (listed.Contents ?? [])
+      .map((item) => item.Key)
+      .filter((key): key is string => typeof key === "string" && key.startsWith(prefix));
+
+    if (keys.length > 0) {
+      const result = await client.send(
+        new DeleteObjectsCommand({
+          Bucket: config.bucket,
+          Delete: {
+            Objects: keys.map((Key) => ({ Key })),
+            Quiet: false,
+          },
+        })
+      );
+      deletedCount += (result.Deleted ?? []).length;
+      if (result.Errors && result.Errors.length > 0) {
+        const firstErr = result.Errors[0];
+        throw new Error(
+          `Gagal menghapus sebagian objek R2 (${firstErr.Key ?? "unknown"}: ${firstErr.Message ?? firstErr.Code ?? "error"}).`
+        );
+      }
+    }
+
+    continuationToken = listed.IsTruncated
+      ? listed.NextContinuationToken
+      : undefined;
+  } while (continuationToken);
+
+  return { deletedCount };
 }
