@@ -8,17 +8,20 @@ import {
   type DeletedEventMediaResponse,
   DEFAULT_EVENT_IDENTITY_CONFIG,
   normalizeIdentityConfig,
+  type PresignedEventMediaResponse,
   type UploadedEventMediaResponse,
 } from "@/lib/event-settings-types";
 import {
   ALLOWED_IMAGE_MIMES,
   ALLOWED_VIDEO_MIMES,
+  createPresignedEventMediaUpload,
   deleteEventMediaFile,
   MAX_IMAGE_BYTES,
   MAX_VIDEO_BYTES,
   saveEventMediaFile,
   StorageConfigError,
   StorageReadOnlyError,
+  verifyUploadedEventMediaInR2,
 } from "@/lib/media-storage";
 import { getSession, type SessionPayload } from "@/lib/session";
 
@@ -76,6 +79,121 @@ async function authorizeEventMediaWrite(
   return { ok: true, session, event };
 }
 
+async function persistUploadedMediaItem(params: {
+  session: SessionPayload;
+  event: Event;
+  saved: {
+    url: string;
+    backgroundType: "image" | "video";
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+  };
+  originalName: string;
+  storageProvider: "cloudflare-r2" | "cloudflare-r2-presigned";
+}): Promise<{
+  newItem: CustomBackgroundMediaItem;
+  customBackgrounds: CustomBackgroundMediaItem[];
+}> {
+  const { session, event, saved, originalName, storageProvider } = params;
+  const displayName = originalName.trim() || saved.fileName;
+
+  const newItem: CustomBackgroundMediaItem = {
+    id: crypto.randomUUID(),
+    url: saved.url,
+    type: saved.backgroundType,
+    name: displayName,
+    createdAt: new Date().toISOString(),
+  };
+
+  const customBackgrounds = await db.transaction(async (tx) => {
+    const [existingSettings] = await tx
+      .select()
+      .from(eventSettings)
+      .where(eq(eventSettings.eventId, event.id))
+      .limit(1);
+
+    const currentIdentity = normalizeIdentityConfig(
+      existingSettings?.identityConfig
+    );
+    const nextCustomBackgrounds = [
+      ...currentIdentity.customBackgrounds.filter(
+        (item) => item.url !== newItem.url
+      ),
+      newItem,
+    ];
+    const nextIdentity = {
+      ...currentIdentity,
+      customBackgrounds: nextCustomBackgrounds,
+    };
+
+    await tx
+      .insert(eventSettings)
+      .values({
+        eventId: event.id,
+        identityConfig: nextIdentity as unknown as Record<string, unknown>,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: eventSettings.eventId,
+        set: {
+          identityConfig: nextIdentity as unknown as Record<string, unknown>,
+          updatedAt: new Date(),
+        },
+      });
+
+    await tx.insert(activityLogs).values({
+      userId: session.sub,
+      eventId: event.id,
+      actorName: session.name,
+      action: "UPLOAD_EVENT_MEDIA",
+      tokensDelta: 0,
+      status: "success",
+      metadata: {
+        code: event.code,
+        url: saved.url,
+        backgroundType: saved.backgroundType,
+        sizeBytes: saved.sizeBytes,
+        originalName: displayName,
+        storageProvider,
+      },
+    });
+
+    return nextCustomBackgrounds;
+  });
+
+  return { newItem, customBackgrounds };
+}
+
+function validateKindAndMime(
+  mimeType: string,
+  sizeBytes: number,
+  expectedKind?: "image" | "video"
+): string | null {
+  const isImage = ALLOWED_IMAGE_MIMES.has(mimeType);
+  const isVideo = ALLOWED_VIDEO_MIMES.has(mimeType);
+
+  if (expectedKind === "image" && !isImage) {
+    return "Format gambar harus PNG, JPG/JPEG, atau WEBP.";
+  }
+  if (expectedKind === "video" && !isVideo) {
+    return "Format video harus MP4 atau WEBM.";
+  }
+  if (!isImage && !isVideo) {
+    return "Tipe file tidak didukung. Gunakan PNG/JPG/WEBP atau MP4/WEBM.";
+  }
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
+    return "File kosong tidak dapat diunggah.";
+  }
+  if (isImage && sizeBytes > MAX_IMAGE_BYTES) {
+    return "Ukuran maksimal gambar adalah 2MB.";
+  }
+  if (isVideo && sizeBytes > MAX_VIDEO_BYTES) {
+    return "Ukuran maksimal video adalah 8MB.";
+  }
+  return null;
+}
+
 export async function POST(
   req: Request,
   context: { params: Promise<{ kode: string }> }
@@ -91,7 +209,127 @@ export async function POST(
     }
 
     const { session, event } = auth;
+    const contentType = (req.headers.get("content-type") ?? "").toLowerCase();
 
+    // JSON flow: Step 1 ("presign") & Step 3 ("confirm") for direct browser-to-R2 upload
+    if (contentType.includes("application/json")) {
+      const body = (await req.json().catch(() => null)) as {
+        action?: unknown;
+        kind?: unknown;
+        mimeType?: unknown;
+        sizeBytes?: unknown;
+        objectKey?: unknown;
+        originalName?: unknown;
+      } | null;
+
+      if (!body || typeof body !== "object") {
+        return NextResponse.json<UploadedEventMediaResponse>(
+          { ok: false, error: "Payload JSON tidak valid." },
+          { status: 400 }
+        );
+      }
+
+      const expectedKind =
+        body.kind === "image" || body.kind === "video" ? body.kind : undefined;
+
+      if (body.action === "presign") {
+        const mimeType =
+          typeof body.mimeType === "string"
+            ? body.mimeType.trim().toLowerCase()
+            : "";
+        const sizeBytes = Number(body.sizeBytes);
+
+        const validationError = validateKindAndMime(
+          mimeType,
+          sizeBytes,
+          expectedKind
+        );
+        if (validationError) {
+          return NextResponse.json<PresignedEventMediaResponse>(
+            { ok: false, error: validationError },
+            { status: 400 }
+          );
+        }
+
+        const presigned = await createPresignedEventMediaUpload({
+          eventCode: event.code,
+          mimeType,
+          sizeBytes,
+          expectedKind,
+        });
+
+        return NextResponse.json<PresignedEventMediaResponse>({
+          ok: true,
+          presigned,
+        });
+      }
+
+      if (body.action === "confirm") {
+        const objectKey =
+          typeof body.objectKey === "string" ? body.objectKey.trim() : "";
+        if (!objectKey) {
+          return NextResponse.json<UploadedEventMediaResponse>(
+            { ok: false, error: "Object key media wajib diberikan." },
+            { status: 400 }
+          );
+        }
+
+        const originalName =
+          typeof body.originalName === "string" ? body.originalName.trim() : "";
+
+        let verified;
+        try {
+          verified = await verifyUploadedEventMediaInR2({
+            eventCode: event.code,
+            objectKey,
+            expectedKind,
+          });
+        } catch (err) {
+          if (err instanceof StorageConfigError) {
+            throw err;
+          }
+          return NextResponse.json<UploadedEventMediaResponse>(
+            {
+              ok: false,
+              error:
+                err instanceof Error
+                  ? err.message
+                  : "Gagal memverifikasi file di Cloudflare R2.",
+            },
+            { status: 400 }
+          );
+        }
+
+        const { newItem, customBackgrounds } = await persistUploadedMediaItem({
+          session,
+          event,
+          saved: verified,
+          originalName,
+          storageProvider: "cloudflare-r2-presigned",
+        });
+
+        return NextResponse.json<UploadedEventMediaResponse>({
+          ok: true,
+          media: {
+            url: verified.url,
+            backgroundType: verified.backgroundType,
+            fileName: verified.fileName,
+            originalName: originalName || verified.fileName,
+            mimeType: verified.mimeType,
+            sizeBytes: verified.sizeBytes,
+          },
+          item: newItem,
+          customBackgrounds,
+        });
+      }
+
+      return NextResponse.json<UploadedEventMediaResponse>(
+        { ok: false, error: "Action upload tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    // Legacy multipart/form-data fallback for direct server upload
     const formData = await req.formData().catch(() => null);
     if (!formData) {
       return NextResponse.json<UploadedEventMediaResponse>(
@@ -113,44 +351,14 @@ export async function POST(
       rawKind === "image" || rawKind === "video" ? rawKind : undefined;
 
     const mimeType = rawFile.type.trim().toLowerCase();
-    const isImage = ALLOWED_IMAGE_MIMES.has(mimeType);
-    const isVideo = ALLOWED_VIDEO_MIMES.has(mimeType);
-
-    if (expectedKind === "image" && !isImage) {
+    const validationError = validateKindAndMime(
+      mimeType,
+      rawFile.size,
+      expectedKind
+    );
+    if (validationError) {
       return NextResponse.json<UploadedEventMediaResponse>(
-        { ok: false, error: "Format gambar harus PNG, JPG/JPEG, atau WEBP." },
-        { status: 400 }
-      );
-    }
-
-    if (expectedKind === "video" && !isVideo) {
-      return NextResponse.json<UploadedEventMediaResponse>(
-        { ok: false, error: "Format video harus MP4 atau WEBM." },
-        { status: 400 }
-      );
-    }
-
-    if (!isImage && !isVideo) {
-      return NextResponse.json<UploadedEventMediaResponse>(
-        {
-          ok: false,
-          error:
-            "Tipe file tidak didukung. Gunakan PNG/JPG/WEBP atau MP4/WEBM.",
-        },
-        { status: 400 }
-      );
-    }
-
-    if (isImage && rawFile.size > MAX_IMAGE_BYTES) {
-      return NextResponse.json<UploadedEventMediaResponse>(
-        { ok: false, error: "Ukuran maksimal gambar adalah 2MB." },
-        { status: 400 }
-      );
-    }
-
-    if (isVideo && rawFile.size > MAX_VIDEO_BYTES) {
-      return NextResponse.json<UploadedEventMediaResponse>(
-        { ok: false, error: "Ukuran maksimal video adalah 8MB." },
+        { ok: false, error: validationError },
         { status: 400 }
       );
     }
@@ -163,67 +371,12 @@ export async function POST(
       expectedKind,
     });
 
-    const newItem: CustomBackgroundMediaItem = {
-      id: crypto.randomUUID(),
-      url: saved.url,
-      type: saved.backgroundType,
-      name: rawFile.name || saved.fileName,
-      createdAt: new Date().toISOString(),
-    };
-
-    const customBackgrounds = await db.transaction(async (tx) => {
-      const [existingSettings] = await tx
-        .select()
-        .from(eventSettings)
-        .where(eq(eventSettings.eventId, event.id))
-        .limit(1);
-
-      const currentIdentity = normalizeIdentityConfig(
-        existingSettings?.identityConfig
-      );
-      const nextCustomBackgrounds = [
-        ...currentIdentity.customBackgrounds.filter(
-          (item) => item.url !== newItem.url
-        ),
-        newItem,
-      ];
-      const nextIdentity = {
-        ...currentIdentity,
-        customBackgrounds: nextCustomBackgrounds,
-      };
-
-      await tx
-        .insert(eventSettings)
-        .values({
-          eventId: event.id,
-          identityConfig: nextIdentity as unknown as Record<string, unknown>,
-          updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: eventSettings.eventId,
-          set: {
-            identityConfig: nextIdentity as unknown as Record<string, unknown>,
-            updatedAt: new Date(),
-          },
-        });
-
-      await tx.insert(activityLogs).values({
-        userId: session.sub,
-        eventId: event.id,
-        actorName: session.name,
-        action: "UPLOAD_EVENT_MEDIA",
-        tokensDelta: 0,
-        status: "success",
-        metadata: {
-          code: event.code,
-          url: saved.url,
-          backgroundType: saved.backgroundType,
-          sizeBytes: saved.sizeBytes,
-          originalName: rawFile.name,
-        },
-      });
-
-      return nextCustomBackgrounds;
+    const { newItem, customBackgrounds } = await persistUploadedMediaItem({
+      session,
+      event,
+      saved,
+      originalName: rawFile.name,
+      storageProvider: "cloudflare-r2",
     });
 
     return NextResponse.json<UploadedEventMediaResponse>({

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { activityLogs, events, type Event } from "@/db/schema";
+import { deleteAllEventMediaFiles } from "@/lib/media-storage";
 import { getSession, type SessionPayload } from "@/lib/session";
 
 const UUID_REGEX =
@@ -450,6 +451,22 @@ export async function DELETE(
       );
     }
 
+    let deletedMediaCount = 0;
+    let mediaCleanupError: string | null = null;
+    try {
+      const cleanup = await deleteAllEventMediaFiles(deleted.code);
+      deletedMediaCount = cleanup.deletedCount;
+    } catch (cleanupErr) {
+      mediaCleanupError =
+        cleanupErr instanceof Error
+          ? cleanupErr.message
+          : "Gagal membersihkan file media di R2.";
+      console.error(
+        `DELETE /api/events/${deleted.code} R2 cleanup error:`,
+        cleanupErr
+      );
+    }
+
     await db.insert(activityLogs).values({
       userId: session.sub,
       eventId: null,
@@ -461,12 +478,15 @@ export async function DELETE(
         deletedEventId: deleted.id,
         code: deleted.code,
         title: deleted.title,
+        deletedMediaCount,
+        ...(mediaCleanupError ? { mediaCleanupError } : {}),
       },
     });
 
     return NextResponse.json({
       ok: true,
       deletedCode: deleted.code,
+      deletedMediaCount,
     });
   } catch (error) {
     console.error("DELETE /api/events/[kode] error:", error);

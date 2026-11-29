@@ -129,6 +129,20 @@ export interface UploadedEventMediaResponse {
   customBackgrounds?: CustomBackgroundMediaItem[];
 }
 
+export interface PresignedEventMediaResponse {
+  ok: boolean;
+  error?: string;
+  presigned?: {
+    uploadUrl: string;
+    publicUrl: string;
+    objectKey: string;
+    fileName: string;
+    backgroundType: "image" | "video";
+    mimeType: string;
+    expiresInSeconds: number;
+  };
+}
+
 export interface DeletedEventMediaResponse {
   ok: boolean;
   error?: string;
