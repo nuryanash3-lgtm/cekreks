@@ -6,20 +6,72 @@ export interface DefaultVideoTemplate {
   url: string;
 }
 
-export const DEFAULT_VIDEO_TEMPLATES: DefaultVideoTemplate[] = [
-  { id: "tpl-video-1", label: "Video 1", url: "/templates/videos/video1.mp4" },
-  { id: "tpl-video-2", label: "Video 2", url: "/templates/videos/video2.mp4" },
-  { id: "tpl-video-3", label: "Video 3", url: "/templates/videos/video3.mp4" },
-  { id: "tpl-video-4", label: "Video 4", url: "/templates/videos/video4.mp4" },
-  { id: "tpl-video-5", label: "Video 5", url: "/templates/videos/video5.mp4" },
-  { id: "tpl-video-6", label: "Video 6", url: "/templates/videos/video6.mp4" },
-  { id: "tpl-video-7", label: "Video 7", url: "/templates/videos/video7.mp4" },
-  { id: "tpl-video-8", label: "Video 8", url: "/templates/videos/video8.mp4" },
-];
+const DEFAULT_VIDEO_FILE_NAMES = [
+  "video1.mp4",
+  "video2.mp4",
+  "video3.mp4",
+  "video4.mp4",
+  "video5.mp4",
+  "video6.mp4",
+  "video7.mp4",
+  "video8.mp4",
+] as const;
+
+const DEFAULT_VIDEO_FILE_SET = new Set<string>(DEFAULT_VIDEO_FILE_NAMES);
+
+export const R2_PUBLIC_BASE_URL = (
+  process.env.NEXT_PUBLIC_R2_PUBLIC_URL ||
+  process.env.R2_PUBLIC_URL ||
+  ""
+)
+  .trim()
+  .replace(/\/+$/, "");
+
+export function buildDefaultVideoTemplateUrl(fileName: string): string {
+  const cleanName = fileName.replace(/^\/+/, "");
+  return R2_PUBLIC_BASE_URL
+    ? `${R2_PUBLIC_BASE_URL}/templates/videos/${cleanName}`
+    : `/templates/videos/${cleanName}`;
+}
+
+export const DEFAULT_VIDEO_TEMPLATES: DefaultVideoTemplate[] =
+  DEFAULT_VIDEO_FILE_NAMES.map((fileName, idx) => ({
+    id: `tpl-video-${idx + 1}`,
+    label: `Video ${idx + 1}`,
+    url: buildDefaultVideoTemplateUrl(fileName),
+  }));
 
 export const DEFAULT_VIDEO_TEMPLATE_URLS = new Set(
   DEFAULT_VIDEO_TEMPLATES.map((tpl) => tpl.url)
 );
+
+function extractDefaultVideoFileName(url: string): string | null {
+  const trimmed = url.trim();
+  const match = trimmed.match(/\/templates\/videos\/(video[1-8]\.mp4)$/i);
+  if (!match) return null;
+  const candidate = match[1].toLowerCase();
+  return DEFAULT_VIDEO_FILE_SET.has(candidate) ? candidate : null;
+}
+
+export function isDefaultVideoTemplateUrl(url: string): boolean {
+  if (DEFAULT_VIDEO_TEMPLATE_URLS.has(url)) {
+    return true;
+  }
+  return extractDefaultVideoFileName(url) !== null;
+}
+
+export function resolveDefaultTemplateMediaUrl(url: string): string {
+  const fileName = extractDefaultVideoFileName(url);
+  if (!fileName) return url;
+  if (
+    R2_PUBLIC_BASE_URL &&
+    (url.startsWith("/templates/videos/") ||
+      /^https:\/\/[^/]+\.r2\.dev\/templates\/videos\//i.test(url))
+  ) {
+    return buildDefaultVideoTemplateUrl(fileName);
+  }
+  return url;
+}
 
 export interface CustomBackgroundMediaItem {
   id: string;
@@ -42,7 +94,7 @@ export const DEFAULT_EVENT_IDENTITY_CONFIG: EventIdentityConfig = {
   autoReset: true,
   autoResetSeconds: 60,
   backgroundType: "video",
-  backgroundValue: "/templates/videos/video1.mp4",
+  backgroundValue: buildDefaultVideoTemplateUrl("video1.mp4"),
   backgroundName: "Video 1",
   customBackgrounds: [],
 };
@@ -142,10 +194,15 @@ export function normalizeIdentityConfig(raw: unknown): EventIdentityConfig {
       ? obj.backgroundType
       : DEFAULT_EVENT_IDENTITY_CONFIG.backgroundType;
 
-  const backgroundValue =
+  const rawBackgroundValue =
     typeof obj.backgroundValue === "string" && obj.backgroundValue.trim()
       ? obj.backgroundValue.trim()
       : DEFAULT_EVENT_IDENTITY_CONFIG.backgroundValue;
+
+  const backgroundValue =
+    backgroundType === "video"
+      ? resolveDefaultTemplateMediaUrl(rawBackgroundValue)
+      : rawBackgroundValue;
 
   const backgroundName =
     typeof obj.backgroundName === "string" ? obj.backgroundName : "";

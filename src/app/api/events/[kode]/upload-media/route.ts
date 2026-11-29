@@ -17,6 +17,7 @@ import {
   MAX_IMAGE_BYTES,
   MAX_VIDEO_BYTES,
   saveEventMediaFile,
+  StorageConfigError,
   StorageReadOnlyError,
 } from "@/lib/media-storage";
 import { getSession, type SessionPayload } from "@/lib/session";
@@ -239,7 +240,10 @@ export async function POST(
       customBackgrounds,
     });
   } catch (error) {
-    if (error instanceof StorageReadOnlyError) {
+    if (
+      error instanceof StorageConfigError ||
+      error instanceof StorageReadOnlyError
+    ) {
       return NextResponse.json<UploadedEventMediaResponse>(
         { ok: false, error: error.message },
         { status: 503 }
@@ -348,7 +352,10 @@ export async function DELETE(
       identityConfig: updatedIdentity,
     });
   } catch (error) {
-    if (error instanceof StorageReadOnlyError) {
+    if (
+      error instanceof StorageConfigError ||
+      error instanceof StorageReadOnlyError
+    ) {
       return NextResponse.json<DeletedEventMediaResponse>(
         { ok: false, error: error.message },
         { status: 503 }
