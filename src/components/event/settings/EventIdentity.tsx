@@ -11,6 +11,7 @@ import {
   type DeletedEventMediaResponse,
   type IdentityBackgroundType,
   isDefaultVideoTemplateUrl,
+  type PresignedEventMediaResponse,
   type UploadedEventMediaResponse,
 } from "@/lib/event-settings-types";
 
@@ -210,21 +211,70 @@ export default function EventIdentity({
 
     setUploadingKind(type);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("kind", type);
+      const endpoint = `/api/events/${encodeURIComponent(eventCode)}/upload-media`;
 
-      const res = await fetch(
-        `/api/events/${encodeURIComponent(eventCode)}/upload-media`,
-        {
-          method: "POST",
-          body: formData,
-        }
-      );
+      // 1. Request short-lived presigned PUT URL from server
+      const presignRes = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "presign",
+          kind: type,
+          mimeType: mime,
+          sizeBytes: file.size,
+        }),
+      });
 
-      const data = (await res.json().catch(() => null)) as UploadedEventMediaResponse | null;
-      if (!res.ok || !data?.ok || !data.media) {
-        throw new Error(data?.error || `Gagal mengunggah ${type}.`);
+      const presignData = (await presignRes.json().catch(() => null)) as
+        | PresignedEventMediaResponse
+        | null;
+      if (!presignRes.ok || !presignData?.ok || !presignData.presigned) {
+        throw new Error(
+          presignData?.error || `Gagal menyiapkan upload ${type}.`
+        );
+      }
+
+      const { uploadUrl, objectKey, mimeType } = presignData.presigned;
+
+      // 2. Upload file directly from browser to Cloudflare R2 (bypasses Vercel 4.5MB payload limit)
+      let r2Res: Response;
+      try {
+        r2Res = await fetch(uploadUrl, {
+          method: "PUT",
+          headers: {
+            "Content-Type": mimeType,
+          },
+          body: file,
+        });
+      } catch {
+        throw new Error(
+          "Koneksi upload langsung ke Cloudflare R2 gagal. Pastikan aturan CORS (method PUT) sudah aktif di bucket R2."
+        );
+      }
+
+      if (!r2Res.ok) {
+        throw new Error(
+          `Upload ke Cloudflare R2 gagal (status ${r2Res.status}).`
+        );
+      }
+
+      // 3. Confirm uploaded object with server so it verifies size/MIME in R2 and saves to DB
+      const confirmRes = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "confirm",
+          objectKey,
+          originalName: file.name,
+          kind: type,
+        }),
+      });
+
+      const data = (await confirmRes.json().catch(() => null)) as
+        | UploadedEventMediaResponse
+        | null;
+      if (!confirmRes.ok || !data?.ok || !data.media) {
+        throw new Error(data?.error || `Gagal menyimpan metadata ${type}.`);
       }
 
       if (Array.isArray(data.customBackgrounds)) {

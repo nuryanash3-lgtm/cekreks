@@ -3,12 +3,15 @@ import { unlink } from "node:fs/promises";
 import path from "node:path";
 import {
   DeleteObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 8 * 1024 * 1024;
+export const PRESIGNED_UPLOAD_TTL_SECONDS = 120;
 
 export const ALLOWED_IMAGE_MIMES = new Map<string, string>([
   ["image/png", "png"],
@@ -117,6 +120,9 @@ function getR2Client(config: R2Config): S3Client {
     cachedClient = new S3Client({
       region: "auto",
       endpoint: config.endpoint,
+      // Disable automatic CRC32 query params on presigned PUT URLs so browser uploads work cleanly.
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
       credentials: {
         accessKeyId: config.accessKeyId,
         secretAccessKey: config.secretAccessKey,
@@ -144,6 +150,9 @@ function resolveValidatedMedia(
   }
 
   if (imageExt) {
+    if (sizeBytes <= 0) {
+      throw new Error("File kosong tidak dapat diunggah.");
+    }
     if (sizeBytes > MAX_IMAGE_BYTES) {
       throw new Error("Ukuran maksimal gambar adalah 2MB.");
     }
@@ -151,6 +160,9 @@ function resolveValidatedMedia(
   }
 
   if (videoExt) {
+    if (sizeBytes <= 0) {
+      throw new Error("File kosong tidak dapat diunggah.");
+    }
     if (sizeBytes > MAX_VIDEO_BYTES) {
       throw new Error("Ukuran maksimal video adalah 8MB.");
     }
@@ -160,6 +172,141 @@ function resolveValidatedMedia(
   throw new Error(
     "Tipe file tidak didukung. Gunakan PNG/JPG/WEBP atau MP4/WEBM."
   );
+}
+
+function normalizeAndValidateEventCode(eventCode: string): string {
+  const normalizedCode = eventCode.trim().toUpperCase();
+  if (!EVENT_CODE_REGEX.test(normalizedCode)) {
+    throw new Error("Kode event tidak valid.");
+  }
+  return normalizedCode;
+}
+
+/**
+ * Generates a short-lived Cloudflare R2 presigned PUT URL for direct browser-to-R2 uploads.
+ */
+export async function createPresignedEventMediaUpload(params: {
+  eventCode: string;
+  mimeType: string;
+  sizeBytes: number;
+  expectedKind?: "image" | "video";
+}): Promise<{
+  uploadUrl: string;
+  publicUrl: string;
+  objectKey: string;
+  fileName: string;
+  backgroundType: "image" | "video";
+  mimeType: string;
+  expiresInSeconds: number;
+}> {
+  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
+  const normalizedMime = params.mimeType.trim().toLowerCase();
+  const { backgroundType, ext } = resolveValidatedMedia(
+    normalizedMime,
+    params.sizeBytes,
+    params.expectedKind
+  );
+
+  const config = getR2Config();
+  const client = getR2Client(config);
+
+  const fileName = `bg-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
+  const objectKey = `uploads/events/${normalizedCode}/${fileName}`;
+
+  const uploadUrl = await getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: config.bucket,
+      Key: objectKey,
+      ContentType: normalizedMime,
+    }),
+    { expiresIn: PRESIGNED_UPLOAD_TTL_SECONDS }
+  );
+
+  return {
+    uploadUrl,
+    publicUrl: `${config.publicUrl}/${objectKey}`,
+    objectKey,
+    fileName,
+    backgroundType,
+    mimeType: normalizedMime,
+    expiresInSeconds: PRESIGNED_UPLOAD_TTL_SECONDS,
+  };
+}
+
+/**
+ * Verifies an object uploaded via presigned PUT URL against event prefix, MIME type, and size limits.
+ */
+export async function verifyUploadedEventMediaInR2(params: {
+  eventCode: string;
+  objectKey: string;
+  expectedKind?: "image" | "video";
+}): Promise<{
+  url: string;
+  objectKey: string;
+  fileName: string;
+  backgroundType: "image" | "video";
+  mimeType: string;
+  sizeBytes: number;
+}> {
+  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
+  const expectedPrefix = `uploads/events/${normalizedCode}/`;
+  const trimmedKey = params.objectKey.trim();
+
+  if (!trimmedKey.startsWith(expectedPrefix)) {
+    throw new Error("Object key media tidak valid untuk event ini.");
+  }
+
+  const fileName = trimmedKey.slice(expectedPrefix.length);
+  if (!SAFE_MEDIA_FILENAME_REGEX.test(fileName)) {
+    throw new Error("Nama file media tidak valid.");
+  }
+
+  const config = getR2Config();
+  const client = getR2Client(config);
+
+  let head;
+  try {
+    head = await client.send(
+      new HeadObjectCommand({
+        Bucket: config.bucket,
+        Key: trimmedKey,
+      })
+    );
+  } catch {
+    throw new Error("File belum ditemukan di Cloudflare R2. Silakan upload ulang.");
+  }
+
+  const sizeBytes = head.ContentLength ?? 0;
+  const mimeType = (head.ContentType ?? "").trim().toLowerCase();
+
+  try {
+    const { backgroundType } = resolveValidatedMedia(
+      mimeType,
+      sizeBytes,
+      params.expectedKind
+    );
+
+    return {
+      url: `${config.publicUrl}/${trimmedKey}`,
+      objectKey: trimmedKey,
+      fileName,
+      backgroundType,
+      mimeType,
+      sizeBytes,
+    };
+  } catch (err) {
+    // Clean up oversized or mismatched objects immediately so R2 cannot be abused.
+    await client
+      .send(
+        new DeleteObjectCommand({
+          Bucket: config.bucket,
+          Key: trimmedKey,
+        })
+      )
+      .catch(() => {});
+    throw err;
+  }
 }
 
 /**
@@ -177,10 +324,7 @@ export async function saveEventMediaFile(params: {
   mimeType: string;
   sizeBytes: number;
 }> {
-  const normalizedCode = params.eventCode.trim().toUpperCase();
-  if (!EVENT_CODE_REGEX.test(normalizedCode)) {
-    throw new Error("Kode event tidak valid.");
-  }
+  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
 
   if (!params.buffer || params.buffer.byteLength === 0) {
     throw new Error("File kosong tidak dapat diunggah.");
@@ -225,11 +369,7 @@ export async function deleteEventMediaFile(
   eventCode: string,
   mediaUrl: string
 ): Promise<void> {
-  const normalizedCode = eventCode.trim().toUpperCase();
-  if (!EVENT_CODE_REGEX.test(normalizedCode)) {
-    throw new Error("Kode event tidak valid.");
-  }
-
+  const normalizedCode = normalizeAndValidateEventCode(eventCode);
   const expectedPrefix = `/uploads/events/${normalizedCode}/`;
 
   // Support deleting legacy local files cleanly
