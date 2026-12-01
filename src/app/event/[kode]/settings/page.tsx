@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   Sparkles,
@@ -28,7 +28,9 @@ import { useRegisterSettingsSave } from "@/components/event/EventSettingsContext
 import {
   type CustomBackgroundMediaItem,
   DEFAULT_EVENT_IDENTITY_CONFIG,
+  DEFAULT_EVENT_OUTPUT_CONFIG,
   type EventSettingsApiResponse,
+  getOutputRatioPreset,
   type IdentityBackgroundType,
 } from "@/lib/event-settings-types";
 
@@ -44,7 +46,15 @@ export default function EventSettingsPage() {
   const [autoReset, setAutoReset] = useState(DEFAULT_EVENT_IDENTITY_CONFIG.autoReset);
   const [countdown, setCountdown] = useState(`${DEFAULT_EVENT_IDENTITY_CONFIG.autoResetSeconds}s`);
   const [previewMode, setPreviewMode] = useState<"portrait" | "landscape">("portrait");
-  const [outputRatio, setOutputRatio] = useState("2:3");
+  const [outputRatio, setOutputRatio] = useState<string>(
+    DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio
+  );
+  const [isSavingRatio, setIsSavingRatio] = useState(false);
+  const [ratioSaveStatus, setRatioSaveStatus] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const ratioSaveReqIdRef = useRef(0);
 
   // State background & overlay (Identity & Output)
   const [backgroundType, setBackgroundType] = useState<IdentityBackgroundType>(
@@ -96,6 +106,13 @@ export default function EventSettingsPage() {
           setBackgroundName(cfg.backgroundName);
           setCustomBackgrounds(cfg.customBackgrounds);
         }
+        if (data.settings?.outputConfig) {
+          const outCfg = data.settings.outputConfig;
+          setOutputRatio(outCfg.aspectRatio);
+          setPreviewMode(
+            outCfg.outputHeight >= outCfg.outputWidth ? "portrait" : "landscape"
+          );
+        }
       } catch (error) {
         if (!cancelled) {
           console.error("Gagal memuat detail event:", error);
@@ -128,6 +145,7 @@ export default function EventSettingsPage() {
       ? Math.min(120, Math.max(15, parsedSeconds))
       : DEFAULT_EVENT_IDENTITY_CONFIG.autoResetSeconds;
 
+    const ratioPreset = getOutputRatioPreset(outputRatio);
     const res = await fetch(`/api/events/${encodeURIComponent(kode)}/settings`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -141,6 +159,12 @@ export default function EventSettingsPage() {
           backgroundValue,
           backgroundName,
           customBackgrounds,
+        },
+        outputConfig: {
+          aspectRatio: ratioPreset?.ratio ?? DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio,
+          ratioLabel: ratioPreset?.label ?? DEFAULT_EVENT_OUTPUT_CONFIG.ratioLabel,
+          outputWidth: ratioPreset?.width ?? DEFAULT_EVENT_OUTPUT_CONFIG.outputWidth,
+          outputHeight: ratioPreset?.height ?? DEFAULT_EVENT_OUTPUT_CONFIG.outputHeight,
         },
       }),
     });
@@ -164,6 +188,13 @@ export default function EventSettingsPage() {
       setBackgroundName(saved.backgroundName);
       setCustomBackgrounds(saved.customBackgrounds);
     }
+    if (data.settings?.outputConfig) {
+      const savedOut = data.settings.outputConfig;
+      setOutputRatio(savedOut.aspectRatio);
+      setPreviewMode(
+        savedOut.outputHeight >= savedOut.outputWidth ? "portrait" : "landscape"
+      );
+    }
 
     return { ok: true, message: "Pengaturan Event Identity & UI disimpan!" };
   }, [
@@ -176,9 +207,78 @@ export default function EventSettingsPage() {
     backgroundValue,
     backgroundName,
     customBackgrounds,
+    outputRatio,
   ]);
 
   useRegisterSettingsSave(handleSaveSettings);
+
+  useEffect(() => {
+    if (ratioSaveStatus?.type !== "success") return;
+    const timer = setTimeout(() => setRatioSaveStatus(null), 3000);
+    return () => clearTimeout(timer);
+  }, [ratioSaveStatus]);
+
+  const handleRatioChange = useCallback(
+    async (ratio: string, w: number, h: number) => {
+      setOutputRatio(ratio);
+      setPreviewMode(h >= w ? "portrait" : "landscape");
+
+      if (!kode) return;
+
+      const requestId = ++ratioSaveReqIdRef.current;
+      setIsSavingRatio(true);
+      setRatioSaveStatus(null);
+
+      try {
+        const res = await fetch(`/api/events/${encodeURIComponent(kode)}/settings`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            outputConfig: {
+              aspectRatio: ratio,
+              outputWidth: w,
+              outputHeight: h,
+            },
+          }),
+        });
+
+        const data = (await res.json().catch(() => null)) as EventSettingsApiResponse | null;
+        if (requestId !== ratioSaveReqIdRef.current) return;
+
+        if (!res.ok || !data?.ok) {
+          setRatioSaveStatus({
+            type: "error",
+            message: data?.error || "Gagal menyimpan Output Aspect Ratio.",
+          });
+          return;
+        }
+
+        if (data.settings?.outputConfig) {
+          const savedOut = data.settings.outputConfig;
+          setOutputRatio(savedOut.aspectRatio);
+          setPreviewMode(
+            savedOut.outputHeight >= savedOut.outputWidth ? "portrait" : "landscape"
+          );
+        }
+
+        setRatioSaveStatus({
+          type: "success",
+          message: `Tersimpan (${ratio})`,
+        });
+      } catch {
+        if (requestId !== ratioSaveReqIdRef.current) return;
+        setRatioSaveStatus({
+          type: "error",
+          message: "Gagal terhubung ke server saat menyimpan rasio.",
+        });
+      } finally {
+        if (requestId === ratioSaveReqIdRef.current) {
+          setIsSavingRatio(false);
+        }
+      }
+    },
+    [kode]
+  );
 
   // State Form Guest Download (Diangkat agar sinkron dengan Live Preview)
   const [headerText, setHeaderText] = useState<string>('YOUR DIGITAL ART');
@@ -315,14 +415,14 @@ export default function EventSettingsPage() {
                 selectedRatio={outputRatio}
                 overlayUrl={overlayUrl}
                 overlayInfo={overlayInfo}
+                isSavingRatio={isSavingRatio}
+                ratioSaveStatus={ratioSaveStatus}
                 onOverlayApplied={(url, name, dims) => {
                   setOverlayUrl(url);
                   setOverlayInfo({ name, dimensions: dims });
                 }}
                 onRatioChange={(ratio, w, h) => {
-                  setOutputRatio(ratio);
-                  // Otomatis sinkronkan mode portrait/landscape preview berdasarkan rasio
-                  setPreviewMode(h >= w ? "portrait" : "landscape");
+                  void handleRatioChange(ratio, w, h);
                 }}
               />
             )}

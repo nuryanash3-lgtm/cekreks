@@ -99,6 +99,73 @@ export const DEFAULT_EVENT_IDENTITY_CONFIG: EventIdentityConfig = {
   customBackgrounds: [],
 };
 
+export const OUTPUT_ASPECT_RATIOS = [
+  { ratio: "9:16", label: "PORTRAIT", width: 1080, height: 1920 },
+  { ratio: "16:9", label: "LANDSCAPE", width: 1920, height: 1080 },
+  { ratio: "2:3", label: "PHOTO PORTRAIT (4R)", width: 1205, height: 1795 },
+  { ratio: "3:2", label: "PHOTO LANDSCAPE (4R)", width: 1795, height: 1205 },
+  { ratio: "3:4", label: "ORIGINAL 3:4 (NO CROP)", width: 1200, height: 1600 },
+  { ratio: "4:3", label: "ORIGINAL 4:3 (NO CROP)", width: 1600, height: 1200 },
+] as const;
+
+export type OutputAspectRatioPreset = (typeof OUTPUT_ASPECT_RATIOS)[number];
+export type OutputAspectRatioValue = OutputAspectRatioPreset["ratio"];
+
+export interface EventOutputConfig {
+  aspectRatio: OutputAspectRatioValue;
+  ratioLabel: string;
+  outputWidth: number;
+  outputHeight: number;
+}
+
+export const DEFAULT_EVENT_OUTPUT_CONFIG: EventOutputConfig = {
+  aspectRatio: "2:3",
+  ratioLabel: "PHOTO PORTRAIT (4R)",
+  outputWidth: 1205,
+  outputHeight: 1795,
+};
+
+export function getOutputRatioPreset(
+  ratio: string
+): OutputAspectRatioPreset | undefined {
+  return OUTPUT_ASPECT_RATIOS.find((item) => item.ratio === ratio);
+}
+
+export function normalizeOutputConfig(raw: unknown): EventOutputConfig {
+  if (!raw || typeof raw !== "object") {
+    return { ...DEFAULT_EVENT_OUTPUT_CONFIG };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  const rawRatio =
+    typeof obj.aspectRatio === "string" ? obj.aspectRatio.trim() : "";
+  const preset = getOutputRatioPreset(rawRatio);
+
+  if (!preset) {
+    return { ...DEFAULT_EVENT_OUTPUT_CONFIG };
+  }
+
+  const rawWidth = Number(obj.outputWidth);
+  const rawHeight = Number(obj.outputHeight);
+
+  const outputWidth =
+    Number.isFinite(rawWidth) && rawWidth >= 64 && rawWidth <= 10000
+      ? Math.round(rawWidth)
+      : preset.width;
+
+  const outputHeight =
+    Number.isFinite(rawHeight) && rawHeight >= 64 && rawHeight <= 10000
+      ? Math.round(rawHeight)
+      : preset.height;
+
+  return {
+    aspectRatio: preset.ratio,
+    ratioLabel: preset.label,
+    outputWidth,
+    outputHeight,
+  };
+}
+
 export interface EventSettingsApiResponse {
   ok: boolean;
   error?: string;
@@ -111,6 +178,7 @@ export interface EventSettingsApiResponse {
   };
   settings?: {
     identityConfig: EventIdentityConfig;
+    outputConfig: EventOutputConfig;
   };
 }
 
