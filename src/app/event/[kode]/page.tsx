@@ -18,6 +18,10 @@ import {
   Maximize,
   Minimize,
 } from 'lucide-react';
+import type {
+  EventIdentityConfig,
+  EventSettingsApiResponse,
+} from '@/lib/event-settings-types';
 
 // --- KONFIGURASI FONT NEXT.JS ---
 const orbitron = Orbitron({
@@ -156,6 +160,9 @@ export default function PhotoboothLaunchingPage() {
 
   const { kode } = useParams<{ kode: string }>();
   const [eventTitle, setEventTitle] = useState('Memuat event...');
+  const [eventDescription, setEventDescription] = useState<string | null>(null);
+  const [identityConfig, setIdentityConfig] = useState<EventIdentityConfig | null>(null);
+  const [bgMediaError, setBgMediaError] = useState<boolean>(false);
 
   useEffect(() => {
     if (!kode) {
@@ -166,26 +173,30 @@ export default function PhotoboothLaunchingPage() {
 
     async function loadEvent() {
       try {
-        const res = await fetch('/api/events/' + encodeURIComponent(kode), {
+        const res = await fetch(`/api/events/${encodeURIComponent(kode)}/settings`, {
           cache: 'no-store',
         });
-        const data = (await res.json().catch(() => null)) as {
-          ok?: boolean;
-          event?: { title?: string };
-        } | null;
+        const data = (await res.json().catch(() => null)) as EventSettingsApiResponse | null;
 
         if (cancelled) return;
 
         if (!res.ok || !data?.ok || !data.event?.title) {
           setEventTitle('Event tidak ditemukan');
+          setEventDescription(null);
+          setIdentityConfig(null);
           return;
         }
 
         setEventTitle(data.event.title);
+        setEventDescription(data.event.description ?? null);
+        setBgMediaError(false);
+        setIdentityConfig(data.settings?.identityConfig ?? null);
       } catch (error) {
         if (!cancelled) {
           console.error('Gagal memuat data event dari server', error);
           setEventTitle('Event tidak ditemukan');
+          setEventDescription(null);
+          setIdentityConfig(null);
         }
       }
     }
@@ -511,10 +522,50 @@ export default function PhotoboothLaunchingPage() {
     triggerPhotoDownload(url, conceptName);
   }, []);
 
+  const launchBgType = identityConfig?.backgroundType;
+  const launchBgValue = identityConfig?.backgroundValue?.trim() ?? '';
+  const launchPresetClass =
+    launchBgType === 'preset' && /^tpl-[a-z0-9-]+$/i.test(launchBgValue)
+      ? launchBgValue
+      : null;
+
   return (
     <div
-      className={`${orbitron.variable} ${inter.variable} poly-bg min-h-screen w-full flex flex-col justify-between select-none font-sans text-white overflow-x-hidden`}
+      className={`${orbitron.variable} ${inter.variable} poly-bg relative min-h-screen w-full flex flex-col justify-between select-none font-sans text-white overflow-x-hidden`}
     >
+      {/* BACKGROUND KHUSUS LAUNCH SCREEN (Dari Event Identity & UI) */}
+      {currentScreen === 'opening' && identityConfig && !bgMediaError && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-0 pointer-events-none overflow-hidden"
+        >
+          {launchPresetClass ? (
+            <div className={`w-full h-full bg-cover bg-center ${launchPresetClass}`} />
+          ) : launchBgType === 'image' && launchBgValue ? (
+            <NextImage
+              src={launchBgValue}
+              alt={`${eventTitle} launch background`}
+              fill
+              unoptimized
+              priority
+              onError={() => setBgMediaError(true)}
+              className="object-cover"
+            />
+          ) : launchBgType === 'video' && launchBgValue ? (
+            <video
+              key={launchBgValue}
+              src={launchBgValue}
+              autoPlay
+              loop
+              muted
+              playsInline
+              onError={() => setBgMediaError(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : null}
+          <div className="absolute inset-0 bg-black/45" />
+        </div>
+      )}
       {/* GLOBAL CUSTOM STYLES FOR NEON & POLYGONAL THEME */}
       <style jsx global>{`
         .font-tech {
@@ -640,15 +691,20 @@ export default function PhotoboothLaunchingPage() {
       </header>
 
       {/* MAIN CONTAINER FOR SCREENS */}
-      <main className="flex-1 flex items-center justify-center relative w-full px-4 py-2">
+      <main className="relative z-10 flex-1 flex items-center justify-center w-full px-4 py-2">
         {/* 1. OPENING SCREEN */}
         {currentScreen === 'opening' && (
           <section className="w-full max-w-4xl flex flex-col items-center justify-center text-center space-y-8 py-12 transition-all duration-500">
-            <div className="space-y-2">
+            <div className="space-y-3">
               <h1 className="text-5xl md:text-7xl font-black font-tech tracking-wider italic neon-text-purple">
                 {eventTitle}
               </h1>
-              <p className="text-xs md:text-sm font-tech tracking-[0.3em] text-gray-400 uppercase">
+              {eventDescription && (
+                <p className="text-sm md:text-base text-gray-200/90 max-w-xl mx-auto drop-shadow">
+                  {eventDescription}
+                </p>
+              )}
+              <p className="text-xs md:text-sm font-tech tracking-[0.3em] text-gray-300/80 uppercase">
                 CEKREKS.ID • AI PHOTOBOOTH
               </p>
             </div>
@@ -992,7 +1048,7 @@ export default function PhotoboothLaunchingPage() {
       </main>
 
       {/* FOOTER */}
-      <footer className="w-full py-4 text-center text-gray-500 text-[10px] font-tech tracking-widest uppercase">
+      <footer className="relative z-10 w-full py-4 text-center text-gray-400 text-[10px] font-tech tracking-widest uppercase">
         © CEKREKS.ID • ALL RIGHTS RESERVED
       </footer>
     </div>
