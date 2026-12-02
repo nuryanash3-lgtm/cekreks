@@ -1,177 +1,162 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Wand2, Sparkles, CheckCircle2, Grid, X, Trash2, Check } from "lucide-react";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
+import {
+  Wand2,
+  Sparkles,
+  CheckCircle2,
+  Grid,
+  X,
+  Trash2,
+  Check,
+  Loader2,
+  AlertCircle,
+} from "lucide-react";
 import ModalOverlayEditor from "./ModalOverlayEditor";
+import {
+  DEFAULT_EVENT_OUTPUT_CONFIG,
+  getOutputRatioPreset,
+  OUTPUT_ASPECT_RATIOS,
+  type OutputAspectRatioPreset,
+} from "@/lib/event-settings-types";
 
 interface OverlayAlbumItem {
   id: string;
   name: string;
   dimensions: string;
   dataUrl: string;
-  source: "builtin" | "upload" | "editor";
-  isBuiltin?: boolean;
+  source: "upload" | "editor";
 }
 
 interface OutputOverlayProps {
   selectedRatio?: string;
   overlayUrl?: string;
   overlayInfo?: { name: string; dimensions: string };
+  isSavingRatio?: boolean;
+  ratioSaveStatus?: { type: "success" | "error"; message: string } | null;
   onOverlayApplied?: (dataUrl: string, name: string, dimensions: string) => void;
   onRatioChange?: (ratio: string, width: number, height: number) => void;
 }
 
 const OVERLAY_ALBUM_STORAGE_KEY = "cekreks_overlay_template_album_v2";
+const EMPTY_OVERLAYS: OverlayAlbumItem[] = [];
+const overlayAlbumListeners = new Set<() => void>();
+let cachedRawOverlayAlbum: string | null = null;
+let cachedParsedOverlayAlbum: OverlayAlbumItem[] = EMPTY_OVERLAYS;
 
-function createBuiltinOverlayDataUrl(
-  variant: "blue-stripes" | "purple-glow" | "blue-stripes-alt" | "dark-radial"
-): string {
-  const svgMap: Record<
-    "blue-stripes" | "purple-glow" | "blue-stripes-alt" | "dark-radial",
-    string
-  > = {
-    "blue-stripes": `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
-      <defs>
-        <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#0a1638"/>
-          <stop offset="55%" stop-color="#142d6e"/>
-          <stop offset="100%" stop-color="#091026"/>
-        </linearGradient>
-        <pattern id="diagStripes1" width="28" height="28" patternTransform="rotate(28)" patternUnits="userSpaceOnUse">
-          <rect width="12" height="28" fill="#2563eb" fill-opacity="0.35"/>
-        </pattern>
-      </defs>
-      <rect width="600" height="900" fill="url(#bg1)"/>
-      <rect width="600" height="900" fill="url(#diagStripes1)"/>
-      <rect x="24" y="24" width="552" height="852" rx="18" fill="none" stroke="#60a5fa" stroke-opacity="0.4" stroke-width="3"/>
-    </svg>`,
-    "purple-glow": `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
-      <defs>
-        <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#2e1065"/>
-          <stop offset="50%" stop-color="#1e3a8a"/>
-          <stop offset="100%" stop-color="#09071a"/>
-        </linearGradient>
-        <radialGradient id="glow2" cx="50%" cy="45%" r="55%">
-          <stop offset="0%" stop-color="#c026d3" stop-opacity="0.45"/>
-          <stop offset="100%" stop-color="#09071a" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <rect width="600" height="900" fill="url(#bg2)"/>
-      <rect width="600" height="900" fill="url(#glow2)"/>
-      <rect x="24" y="24" width="552" height="852" rx="18" fill="none" stroke="#c084fc" stroke-opacity="0.45" stroke-width="3"/>
-    </svg>`,
-    "blue-stripes-alt": `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
-      <defs>
-        <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#0f172a"/>
-          <stop offset="50%" stop-color="#1d4ed8"/>
-          <stop offset="100%" stop-color="#090d1e"/>
-        </linearGradient>
-        <pattern id="diagStripes3" width="22" height="22" patternTransform="rotate(-24)" patternUnits="userSpaceOnUse">
-          <rect width="9" height="22" fill="#38bdf8" fill-opacity="0.3"/>
-        </pattern>
-      </defs>
-      <rect width="600" height="900" fill="url(#bg3)"/>
-      <rect width="600" height="900" fill="url(#diagStripes3)"/>
-      <rect x="24" y="24" width="552" height="852" rx="18" fill="none" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="3"/>
-    </svg>`,
-    "dark-radial": `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
-      <defs>
-        <radialGradient id="bg4" cx="50%" cy="35%" r="65%">
-          <stop offset="0%" stop-color="#3b0764"/>
-          <stop offset="55%" stop-color="#172554"/>
-          <stop offset="100%" stop-color="#070612"/>
-        </radialGradient>
-      </defs>
-      <rect width="600" height="900" fill="url(#bg4)"/>
-      <rect x="24" y="24" width="552" height="852" rx="18" fill="none" stroke="#a855f7" stroke-opacity="0.35" stroke-width="3"/>
-    </svg>`,
+function subscribeOverlayAlbum(callback: () => void): () => void {
+  overlayAlbumListeners.add(callback);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === OVERLAY_ALBUM_STORAGE_KEY) {
+      callback();
+    }
   };
-
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgMap[variant]);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    overlayAlbumListeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
-const BUILTIN_OVERLAY_TEMPLATES: OverlayAlbumItem[] = [
-  {
-    id: "builtin-blue-stripes-1",
-    name: "blue_stripes_overlay.png",
-    dimensions: "1205x1795 px",
-    dataUrl: createBuiltinOverlayDataUrl("blue-stripes"),
-    source: "builtin",
-    isBuiltin: true,
-  },
-  {
-    id: "builtin-purple-glow-1",
-    name: "purple_neon_overlay.png",
-    dimensions: "1205x1795 px",
-    dataUrl: createBuiltinOverlayDataUrl("purple-glow"),
-    source: "builtin",
-    isBuiltin: true,
-  },
-  {
-    id: "builtin-blue-stripes-2",
-    name: "blue_stripes_alt.png",
-    dimensions: "1205x1795 px",
-    dataUrl: createBuiltinOverlayDataUrl("blue-stripes-alt"),
-    source: "builtin",
-    isBuiltin: true,
-  },
-  {
-    id: "builtin-dark-radial-1",
-    name: "midnight_glow_overlay.png",
-    dimensions: "1205x1795 px",
-    dataUrl: createBuiltinOverlayDataUrl("dark-radial"),
-    source: "builtin",
-    isBuiltin: true,
-  },
-  {
-    id: "builtin-blue-stripes-3",
-    name: "cobalt_lines_frame.png",
-    dimensions: "1205x1795 px",
-    dataUrl: createBuiltinOverlayDataUrl("blue-stripes"),
-    source: "builtin",
-    isBuiltin: true,
-  },
-  {
-    id: "builtin-purple-glow-2",
-    name: "violet_aura_frame.png",
-    dimensions: "1205x1795 px",
-    dataUrl: createBuiltinOverlayDataUrl("purple-glow"),
-    source: "builtin",
-    isBuiltin: true,
-  },
-  {
-    id: "builtin-dark-radial-2",
-    name: "deep_space_frame.png",
-    dimensions: "1205x1795 px",
-    dataUrl: createBuiltinOverlayDataUrl("dark-radial"),
-    source: "builtin",
-    isBuiltin: true,
-  },
-  {
-    id: "builtin-blue-stripes-4",
-    name: "electric_stripes_frame.png",
-    dimensions: "1205x1795 px",
-    dataUrl: createBuiltinOverlayDataUrl("blue-stripes-alt"),
-    source: "builtin",
-    isBuiltin: true,
-  },
-];
+function getOverlayAlbumSnapshot(): OverlayAlbumItem[] {
+  try {
+    const raw = window.localStorage.getItem(OVERLAY_ALBUM_STORAGE_KEY);
+    if (raw === cachedRawOverlayAlbum) {
+      return cachedParsedOverlayAlbum;
+    }
+    cachedRawOverlayAlbum = raw;
+    if (!raw) {
+      cachedParsedOverlayAlbum = EMPTY_OVERLAYS;
+      return cachedParsedOverlayAlbum;
+    }
+    const parsed = JSON.parse(raw) as Array<
+      Omit<Partial<OverlayAlbumItem>, "source"> & {
+        isBuiltin?: boolean;
+        source?: string;
+      }
+    >;
+    if (!Array.isArray(parsed)) {
+      cachedParsedOverlayAlbum = EMPTY_OVERLAYS;
+      return cachedParsedOverlayAlbum;
+    }
+    cachedParsedOverlayAlbum = parsed
+      .filter(
+        (item) =>
+          Boolean(item) &&
+          typeof item.id === "string" &&
+          typeof item.dataUrl === "string" &&
+          !item.isBuiltin &&
+          item.source !== "builtin"
+      )
+      .map((item) => ({
+        id: item.id as string,
+        name: item.name || "overlay_template.png",
+        dimensions: item.dimensions || "",
+        dataUrl: item.dataUrl as string,
+        source: item.source === "editor" ? "editor" : "upload",
+      }));
+    return cachedParsedOverlayAlbum;
+  } catch {
+    return EMPTY_OVERLAYS;
+  }
+}
+
+function getOverlayAlbumServerSnapshot(): OverlayAlbumItem[] {
+  return EMPTY_OVERLAYS;
+}
+
+function writeOverlayAlbumStorage(allItems: OverlayAlbumItem[]): void {
+  try {
+    const serialized = JSON.stringify(allItems);
+    cachedRawOverlayAlbum = serialized;
+    cachedParsedOverlayAlbum = allItems;
+    window.localStorage.setItem(OVERLAY_ALBUM_STORAGE_KEY, serialized);
+  } catch {
+    // Abaikan jika kuota localStorage penuh
+  }
+  overlayAlbumListeners.forEach((listener) => listener());
+}
+
+function createOverlayAlbumItem(
+  dataUrl: string,
+  name: string,
+  dimensions: string,
+  source: "upload" | "editor"
+): OverlayAlbumItem {
+  return {
+    id: `${source}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: name || "overlay_template.png",
+    dimensions,
+    dataUrl,
+    source,
+  };
+}
 
 export default function OutputOverlay({
-  selectedRatio = "2:3",
+  selectedRatio = DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio,
   overlayUrl = "",
   overlayInfo = { name: "custom_editor_frame.png", dimensions: "1205x1795 px" },
+  isSavingRatio = false,
+  ratioSaveStatus = null,
   onOverlayApplied,
   onRatioChange,
 }: OutputOverlayProps) {
-  const [aspectRatio, setAspectRatio] = useState(selectedRatio);
-  const [ratioLabel, setRatioLabel] = useState("PHOTO PORTRAIT (4R)");
-  const [outputWidth, setOutputWidth] = useState(1205);
-  const [outputHeight, setOutputHeight] = useState(1795);
+  const activePreset: OutputAspectRatioPreset =
+    getOutputRatioPreset(selectedRatio) ?? OUTPUT_ASPECT_RATIOS[2];
+  const aspectRatio = activePreset.ratio;
+  const ratioLabel = activePreset.label;
+  const presetWidth = activePreset.width;
+  const presetHeight = activePreset.height;
 
   const [customSizeEnabled, setCustomSizeEnabled] = useState(false);
+  const [customWidth, setCustomWidth] = useState<number | null>(null);
+  const [customHeight, setCustomHeight] = useState<number | null>(null);
+
+  const outputWidth =
+    customSizeEnabled && customWidth !== null ? customWidth : presetWidth;
+  const outputHeight =
+    customSizeEnabled && customHeight !== null ? customHeight : presetHeight;
+
   const [mosaicEnabled, setMosaicEnabled] = useState(false);
   const [gridSize, setGridSize] = useState("10x10");
 
@@ -183,35 +168,12 @@ export default function OutputOverlay({
   const [editorBorderWidth, setEditorBorderWidth] = useState(12);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Album simpanan: template bawaan (tidak bisa dihapus) + hasil Upload / ModalOverlayEditor (bisa dihapus)
-  const [savedOverlays, setSavedOverlays] = useState<OverlayAlbumItem[]>(BUILTIN_OVERLAY_TEMPLATES);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(OVERLAY_ALBUM_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as OverlayAlbumItem[];
-        if (Array.isArray(parsed)) {
-          const customItems = parsed.filter(
-            (item) => !item.isBuiltin && item.source !== "builtin"
-          );
-          setSavedOverlays([...BUILTIN_OVERLAY_TEMPLATES, ...customItems]);
-        }
-      }
-    } catch {
-      // Abaikan error storage pada lingkungan terbatas
-    }
-  }, []);
-
-  const persistCustomOverlays = (allItems: OverlayAlbumItem[]) => {
-    setSavedOverlays(allItems);
-    const customOnly = allItems.filter((item) => !item.isBuiltin && item.source !== "builtin");
-    try {
-      window.localStorage.setItem(OVERLAY_ALBUM_STORAGE_KEY, JSON.stringify(customOnly));
-    } catch {
-      // Abaikan jika kuota localStorage penuh
-    }
-  };
+  // Album simpanan: hanya hasil Upload / ModalOverlayEditor milik user (bisa dihapus)
+  const savedOverlays = useSyncExternalStore(
+    subscribeOverlayAlbum,
+    getOverlayAlbumSnapshot,
+    getOverlayAlbumServerSnapshot
+  );
 
   const addOverlayToAlbum = (
     dataUrl: string,
@@ -220,19 +182,14 @@ export default function OutputOverlay({
     source: "upload" | "editor"
   ) => {
     if (!dataUrl) return;
-    const newItem: OverlayAlbumItem = {
-      id: `${source}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      name: name || "overlay_template.png",
-      dimensions: dimensions || `${outputWidth}x${outputHeight} px`,
+    const newItem = createOverlayAlbumItem(
       dataUrl,
-      source,
-      isBuiltin: false,
-    };
-    const builtins = savedOverlays.filter((item) => item.isBuiltin || item.source === "builtin");
-    const customs = savedOverlays.filter(
-      (item) => !item.isBuiltin && item.source !== "builtin" && item.dataUrl !== dataUrl
+      name,
+      dimensions || `${outputWidth}x${outputHeight} px`,
+      source
     );
-    persistCustomOverlays([...builtins, newItem, ...customs]);
+    const customs = savedOverlays.filter((item) => item.dataUrl !== dataUrl);
+    writeOverlayAlbumStorage([newItem, ...customs]);
   };
 
   // Menyesuaikan gambar overlay ke ukuran rasio Live Preview yang sedang aktif (outputWidth x outputHeight)
@@ -277,34 +234,23 @@ export default function OutputOverlay({
   const handleDeleteAlbumItem = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     const target = savedOverlays.find((item) => item.id === id);
-    if (!target || target.isBuiltin || target.source === "builtin") {
+    if (!target) {
       return;
     }
     const next = savedOverlays.filter((item) => item.id !== id);
-    persistCustomOverlays(next);
+    writeOverlayAlbumStorage(next);
 
     if (target.dataUrl === overlayUrl && onOverlayApplied) {
       onOverlayApplied("", "", "");
     }
   };
 
-  const ratios = [
-    { ratio: "9:16", label: "PORTRAIT", w: 1080, h: 1920 },
-    { ratio: "16:9", label: "LANDSCAPE", w: 1920, h: 1080 },
-    { ratio: "2:3", label: "PHOTO PORTRAIT (4R)", w: 1205, h: 1795 },
-    { ratio: "3:2", label: "PHOTO LANDSCAPE (4R)", w: 1795, h: 1205 },
-    { ratio: "3:4", label: "ORIGINAL 3:4 (NO CROP)", w: 1200, h: 1600 },
-    { ratio: "4:3", label: "ORIGINAL 4:3 (NO CROP)", w: 1600, h: 1200 },
-  ];
-
-  const handleSelectRatio = (item: (typeof ratios)[0]) => {
-    setAspectRatio(item.ratio);
-    setRatioLabel(item.label);
-    setOutputWidth(item.w);
-    setOutputHeight(item.h);
+  const handleSelectRatio = (item: OutputAspectRatioPreset) => {
+    setCustomWidth(null);
+    setCustomHeight(null);
 
     if (onRatioChange) {
-      onRatioChange(item.ratio, item.w, item.h);
+      onRatioChange(item.ratio, item.width, item.height);
     }
   };
 
@@ -420,11 +366,32 @@ export default function OutputOverlay({
   return (
     <div className="space-y-6 text-white">
       <div className="space-y-3">
-        <label className="block text-[11px] font-bold tracking-wider uppercase text-purple-400">
-          OUTPUT ASPECT RATIO
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-[11px] font-bold tracking-wider uppercase text-purple-400">
+            OUTPUT ASPECT RATIO
+          </label>
+          {isSavingRatio ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-purple-300">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              Menyimpan...
+            </span>
+          ) : ratioSaveStatus ? (
+            <span
+              className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
+                ratioSaveStatus.type === "success" ? "text-emerald-400" : "text-rose-400"
+              }`}
+            >
+              {ratioSaveStatus.type === "success" ? (
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+              ) : (
+                <AlertCircle className="w-3 h-3 shrink-0" />
+              )}
+              {ratioSaveStatus.message}
+            </span>
+          ) : null}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {ratios.map((item) => {
+          {OUTPUT_ASPECT_RATIOS.map((item) => {
             const isActive = aspectRatio === item.ratio;
             return (
               <button
@@ -485,7 +452,7 @@ export default function OutputOverlay({
               <input
                 type="number"
                 value={outputWidth}
-                onChange={(e) => setOutputWidth(Number(e.target.value))}
+                onChange={(e) => setCustomWidth(Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-[#09090b] border border-white/10 text-sm text-white focus:outline-none focus:border-purple-500"
               />
             </div>
@@ -496,7 +463,7 @@ export default function OutputOverlay({
               <input
                 type="number"
                 value={outputHeight}
-                onChange={(e) => setOutputHeight(Number(e.target.value))}
+                onChange={(e) => setCustomHeight(Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-[#09090b] border border-white/10 text-sm text-white focus:outline-none focus:border-purple-500"
               />
             </div>
@@ -598,45 +565,53 @@ export default function OutputOverlay({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          {savedOverlays.map((item) => {
-            const isSelected = overlayUrl === item.dataUrl;
-            const canDelete = !item.isBuiltin && item.source !== "builtin";
+        {savedOverlays.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-white/10 bg-[#130d22]/60 py-8 px-4 text-center">
+            <p className="text-xs font-medium text-gray-300">
+              Belum ada overlay template yang diunggah.
+            </p>
+            <p className="text-[11px] text-gray-500 mt-1">
+              Unggah file PNG transparan atau buat frame baru lewat Overlay Editor di bawah.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {savedOverlays.map((item) => {
+              const isSelected = overlayUrl === item.dataUrl;
 
-            return (
-              <div
-                key={item.id}
-                onClick={() => handleSelectAlbumItem(item)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleSelectAlbumItem(item);
-                  }
-                }}
-                style={{ aspectRatio: `${outputWidth} / ${outputHeight}` }}
-                className={`group relative w-full rounded-lg overflow-hidden border transition-all cursor-pointer bg-[#130d22] ${
-                  isSelected
-                    ? "border-purple-400 ring-2 ring-purple-500/50"
-                    : "border-white/10 hover:border-purple-500/60"
-                }`}
-                title={`${item.name} — Klik untuk pasang sesuai rasio ${aspectRatio}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.dataUrl}
-                  alt={item.name}
-                  className="w-full h-full object-fill"
-                />
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => handleSelectAlbumItem(item)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleSelectAlbumItem(item);
+                    }
+                  }}
+                  style={{ aspectRatio: `${outputWidth} / ${outputHeight}` }}
+                  className={`group relative w-full rounded-lg overflow-hidden border transition-all cursor-pointer bg-[#130d22] ${
+                    isSelected
+                      ? "border-purple-400 ring-2 ring-purple-500/50"
+                      : "border-white/10 hover:border-purple-500/60"
+                  }`}
+                  title={`${item.name} — Klik untuk pasang sesuai rasio ${aspectRatio}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.dataUrl}
+                    alt={item.name}
+                    className="w-full h-full object-fill"
+                  />
 
-                {isSelected && (
-                  <div className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center shadow">
-                    <Check className="w-3 h-3 stroke-[3]" />
-                  </div>
-                )}
+                  {isSelected && (
+                    <div className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center shadow">
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    </div>
+                  )}
 
-                {canDelete && (
                   <button
                     type="button"
                     onClick={(e) => handleDeleteAlbumItem(e, item.id)}
@@ -645,18 +620,18 @@ export default function OutputOverlay({
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
-                )}
 
-                <div className="absolute inset-x-0 bottom-0 px-2 py-1 bg-gradient-to-t from-black/90 via-black/60 to-transparent">
-                  <p className="text-[10px] font-medium text-white truncate">{item.name}</p>
-                  <p className="text-[9px] text-purple-200/80 truncate">
-                    {canDelete ? (item.source === "editor" ? "Editor" : "Upload") : "Bawaan"}
-                  </p>
+                  <div className="absolute inset-x-0 bottom-0 px-2 py-1 bg-gradient-to-t from-black/90 via-black/60 to-transparent">
+                    <p className="text-[10px] font-medium text-white truncate">{item.name}</p>
+                    <p className="text-[9px] text-purple-200/80 truncate">
+                      {item.source === "editor" ? "Editor" : "Upload"}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {overlayUrl && (

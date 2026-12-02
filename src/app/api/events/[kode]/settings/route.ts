@@ -4,9 +4,12 @@ import { db } from "@/db";
 import { activityLogs, events, eventSettings } from "@/db/schema";
 import {
   type EventIdentityConfig,
+  type EventOutputConfig,
   type EventSettingsApiResponse,
+  getOutputRatioPreset,
   isDefaultVideoTemplateUrl,
   normalizeIdentityConfig,
+  normalizeOutputConfig,
 } from "@/lib/event-settings-types";
 import { getSession } from "@/lib/session";
 
@@ -129,6 +132,7 @@ export async function GET(
       },
       settings: {
         identityConfig: normalizeIdentityConfig(settingsRow?.identityConfig),
+        outputConfig: normalizeOutputConfig(settingsRow?.outputConfig),
       },
     });
   } catch (error) {
@@ -201,6 +205,7 @@ export async function PATCH(
       title?: unknown;
       description?: unknown;
       identityConfig?: unknown;
+      outputConfig?: unknown;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -279,7 +284,38 @@ export async function PATCH(
       }
     }
 
-    if (Object.keys(eventUpdates).length === 0 && !normalizedIdentity) {
+    let normalizedOutput: EventOutputConfig | null = null;
+    if (body.outputConfig !== undefined) {
+      if (
+        !body.outputConfig ||
+        typeof body.outputConfig !== "object" ||
+        Array.isArray(body.outputConfig)
+      ) {
+        return NextResponse.json<EventSettingsApiResponse>(
+          { ok: false, error: "Konfigurasi output tidak valid." },
+          { status: 400 }
+        );
+      }
+
+      const rawOutput = body.outputConfig as Record<string, unknown>;
+      if (
+        typeof rawOutput.aspectRatio !== "string" ||
+        !getOutputRatioPreset(rawOutput.aspectRatio.trim())
+      ) {
+        return NextResponse.json<EventSettingsApiResponse>(
+          { ok: false, error: "Output Aspect Ratio tidak valid." },
+          { status: 400 }
+        );
+      }
+
+      normalizedOutput = normalizeOutputConfig(rawOutput);
+    }
+
+    if (
+      Object.keys(eventUpdates).length === 0 &&
+      !normalizedIdentity &&
+      !normalizedOutput
+    ) {
       return NextResponse.json<EventSettingsApiResponse>(
         { ok: false, error: "Tidak ada perubahan yang diberikan." },
         { status: 400 }
@@ -302,46 +338,68 @@ export async function PATCH(
         }
       }
 
-      let savedIdentity: EventIdentityConfig;
+      const [existingRow] = await tx
+        .select()
+        .from(eventSettings)
+        .where(eq(eventSettings.eventId, event.id))
+        .limit(1);
+
+      let finalIdentity: EventIdentityConfig | null = null;
       if (normalizedIdentity) {
-        let finalIdentity = normalizedIdentity;
+        finalIdentity = normalizedIdentity;
         if (!hasCustomBackgroundsField) {
-          const [existingRow] = await tx
-            .select()
-            .from(eventSettings)
-            .where(eq(eventSettings.eventId, event.id))
-            .limit(1);
           const existingConfig = normalizeIdentityConfig(existingRow?.identityConfig);
           finalIdentity = {
             ...normalizedIdentity,
             customBackgrounds: existingConfig.customBackgrounds,
           };
         }
+      }
+
+      let savedSettingsRow = existingRow;
+      if (finalIdentity || normalizedOutput) {
+        const now = new Date();
+        const insertValues: {
+          eventId: string;
+          identityConfig?: Record<string, unknown>;
+          outputConfig?: Record<string, unknown>;
+          updatedAt: Date;
+        } = {
+          eventId: event.id,
+          updatedAt: now,
+        };
+        const updateSet: {
+          identityConfig?: Record<string, unknown>;
+          outputConfig?: Record<string, unknown>;
+          updatedAt: Date;
+        } = {
+          updatedAt: now,
+        };
+
+        if (finalIdentity) {
+          const identityRecord = finalIdentity as unknown as Record<string, unknown>;
+          insertValues.identityConfig = identityRecord;
+          updateSet.identityConfig = identityRecord;
+        }
+        if (normalizedOutput) {
+          const outputRecord = normalizedOutput as unknown as Record<string, unknown>;
+          insertValues.outputConfig = outputRecord;
+          updateSet.outputConfig = outputRecord;
+        }
 
         const [upserted] = await tx
           .insert(eventSettings)
-          .values({
-            eventId: event.id,
-            identityConfig: finalIdentity as unknown as Record<string, unknown>,
-            updatedAt: new Date(),
-          })
+          .values(insertValues)
           .onConflictDoUpdate({
             target: eventSettings.eventId,
-            set: {
-              identityConfig: finalIdentity as unknown as Record<string, unknown>,
-              updatedAt: new Date(),
-            },
+            set: updateSet,
           })
           .returning();
-        savedIdentity = normalizeIdentityConfig(upserted?.identityConfig);
-      } else {
-        const [existingRow] = await tx
-          .select()
-          .from(eventSettings)
-          .where(eq(eventSettings.eventId, event.id))
-          .limit(1);
-        savedIdentity = normalizeIdentityConfig(existingRow?.identityConfig);
+        savedSettingsRow = upserted ?? existingRow;
       }
+
+      const savedIdentity = normalizeIdentityConfig(savedSettingsRow?.identityConfig);
+      const savedOutput = normalizeOutputConfig(savedSettingsRow?.outputConfig);
 
       await tx.insert(activityLogs).values({
         userId: session.sub,
@@ -354,10 +412,11 @@ export async function PATCH(
           code: currentEvent.code,
           title: currentEvent.title,
           backgroundType: savedIdentity.backgroundType,
+          aspectRatio: savedOutput.aspectRatio,
         },
       });
 
-      return { currentEvent, savedIdentity };
+      return { currentEvent, savedIdentity, savedOutput };
     });
 
     return NextResponse.json<EventSettingsApiResponse>({
@@ -371,6 +430,7 @@ export async function PATCH(
       },
       settings: {
         identityConfig: result.savedIdentity,
+        outputConfig: result.savedOutput,
       },
     });
   } catch (error) {
