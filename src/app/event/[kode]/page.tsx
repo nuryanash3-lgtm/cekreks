@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import NextImage from 'next/image';
 import { Orbitron, Inter } from 'next/font/google';
 import { useParams } from 'next/navigation';
@@ -17,6 +18,10 @@ import {
   Download,
   Maximize,
   Minimize,
+  Sliders,
+  Sparkles,
+  GitBranch,
+  LayoutDashboard,
 } from 'lucide-react';
 import type {
   EventIdentityConfig,
@@ -134,6 +139,7 @@ export default function PhotoboothLaunchingPage() {
   const [currentScreen, setCurrentScreen] = useState<ScreenType>('opening');
   const [previousScreen, setPreviousScreen] = useState<ScreenType>('opening');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isSettingsMenuOpen, setIsSettingsMenuOpen] = useState<boolean>(false);
 
   // --- STATE CAROUSEL KONSEP ---
   const [activeConceptIndex, setActiveConceptIndex] = useState<number>(0);
@@ -155,6 +161,7 @@ export default function PhotoboothLaunchingPage() {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const countdownTimerRef = useRef<NodeJS.Timeout | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const settingsMenuRef = useRef<HTMLDivElement | null>(null);
 
   const activeConcept = DEFAULT_CONCEPTS[activeConceptIndex];
 
@@ -216,6 +223,33 @@ export default function PhotoboothLaunchingPage() {
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
+
+  // --- TUTUP MENU PENGATURAN SAAT KLIK DI LUAR / ESCAPE ---
+  useEffect(() => {
+    if (!isSettingsMenuOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        settingsMenuRef.current &&
+        !settingsMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsSettingsMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsSettingsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSettingsMenuOpen]);
 
   const toggleFullScreen = async () => {
     try {
@@ -355,6 +389,7 @@ export default function PhotoboothLaunchingPage() {
 
   // --- HANDLER NAVIGASI ---
   const navigateTo = (target: ScreenType) => {
+    setIsSettingsMenuOpen(false);
     if (currentScreen === 'capture' && target !== 'capture') {
       stopCamera();
       clearCountdownTimer();
@@ -640,53 +675,118 @@ export default function PhotoboothLaunchingPage() {
         }
       `}</style>
 
-      {/* TOP HEADER NAVBAR (Tersembunyi di Opening Screen) */}
-      <header
-        className={`w-full px-6 py-4 flex justify-between items-center z-50 transition-opacity duration-300 ${currentScreen === 'opening'
-            ? 'opacity-0 pointer-events-none'
-            : 'opacity-100 pointer-events-auto'
-          }`}
-      >
-        <button
-          onClick={handleGoBack}
-          className="flex items-center space-x-2 bg-black/60 hover:bg-black/90 border border-white/20 px-4 py-2 rounded-lg text-xs font-tech tracking-wider uppercase transition"
-        >
-          <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
-          <span>BACK</span>
-        </button>
-
-        <div className="flex items-center space-x-4">
+      {/* TOP HEADER NAVBAR (Fullscreen & Gerigi selalu tampil dari Launch Screen hingga selesai) */}
+      <header className="relative w-full px-6 py-4 flex justify-between items-center z-50">
+        {currentScreen !== 'opening' ? (
           <button
+            type="button"
+            onClick={handleGoBack}
+            className="flex items-center space-x-2 bg-black/60 hover:bg-black/90 border border-white/20 px-4 py-2 rounded-lg text-xs font-tech tracking-wider uppercase transition cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
+            <span>BACK</span>
+          </button>
+        ) : (
+          <div />
+        )}
+
+        <div className="flex items-center space-x-3">
+          <button
+            type="button"
             onClick={toggleFullScreen}
-            className="hidden sm:flex items-center gap-1.5 text-xs font-tech text-gray-400 hover:text-white uppercase tracking-wider transition"
+            aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+            className="flex items-center gap-1.5 bg-black/60 hover:bg-black/90 border border-white/20 px-3 py-2 rounded-lg text-xs font-tech text-gray-200 hover:text-white uppercase tracking-wider transition cursor-pointer"
           >
             {isFullscreen ? (
               <>
                 <Minimize className="w-3.5 h-3.5" />
-                <span>EXIT FULL SCREEN</span>
+                <span className="hidden sm:inline">EXIT FULL SCREEN</span>
               </>
             ) : (
               <>
                 <Maximize className="w-3.5 h-3.5" />
-                <span>FULL SCREEN</span>
+                <span className="hidden sm:inline">FULL SCREEN</span>
               </>
             )}
           </button>
 
-          <button
-            onClick={() => navigateTo('gallery')}
-            className="bg-black/60 hover:bg-black/90 border border-white/20 px-4 py-2 rounded-lg text-xs font-tech tracking-wider uppercase transition"
-          >
-            GALLERY
-          </button>
+          {currentScreen !== 'opening' && (
+            <button
+              type="button"
+              onClick={() => navigateTo('gallery')}
+              className="bg-black/60 hover:bg-black/90 border border-white/20 px-4 py-2 rounded-lg text-xs font-tech tracking-wider uppercase transition cursor-pointer"
+            >
+              GALLERY
+            </button>
+          )}
 
-          <button
-            type="button"
-            aria-label="Settings"
-            className="text-gray-400 hover:text-white transition p-1"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
+          <div ref={settingsMenuRef} className="relative">
+            <button
+              type="button"
+              aria-label="Settings Menu"
+              aria-haspopup="menu"
+              aria-expanded={isSettingsMenuOpen}
+              onClick={() => setIsSettingsMenuOpen((prev) => !prev)}
+              className={`bg-black/60 hover:bg-black/90 border px-2.5 py-2 rounded-lg transition cursor-pointer ${
+                isSettingsMenuOpen
+                  ? 'border-purple-400 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)]'
+                  : 'border-white/20 text-gray-200 hover:text-white'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            {isSettingsMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Event Navigation Settings"
+                className="absolute right-0 mt-2 w-56 rounded-xl bg-[#0d0b14]/95 backdrop-blur-md border border-purple-500/30 shadow-[0_10px_40px_rgba(0,0,0,0.75)] py-1.5 z-50"
+              >
+                {kode && (
+                  <>
+                    <Link
+                      href={`/event/${encodeURIComponent(kode)}/settings`}
+                      role="menuitem"
+                      onClick={() => setIsSettingsMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                    >
+                      <Sliders className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                      <span>Settings Event</span>
+                    </Link>
+                    <Link
+                      href={`/event/${encodeURIComponent(kode)}/settings/concepts`}
+                      role="menuitem"
+                      onClick={() => setIsSettingsMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                      <span>Settings Concepts</span>
+                    </Link>
+                    <Link
+                      href={`/event/${encodeURIComponent(kode)}/settings/interactive-flow`}
+                      role="menuitem"
+                      onClick={() => setIsSettingsMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                    >
+                      <GitBranch className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                      <span>Interactive Flow</span>
+                    </Link>
+                    <div className="my-1 border-t border-white/10" />
+                  </>
+                )}
+                <Link
+                  href="/event"
+                  role="menuitem"
+                  onClick={() => setIsSettingsMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                  <span>Dashboard</span>
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -704,9 +804,6 @@ export default function PhotoboothLaunchingPage() {
                   {eventDescription}
                 </p>
               )}
-              <p className="text-xs md:text-sm font-tech tracking-[0.3em] text-gray-300/80 uppercase">
-                CEKREKS.ID • AI PHOTOBOOTH
-              </p>
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-md pt-6">
