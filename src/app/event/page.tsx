@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   Plus, Copy, Play, Image as ImageIcon, Download, Settings,
   Database, Trash2, Coins, Key, CheckCircle2, X, LogOut, AlertTriangle,
-  User2
+  User2, Loader2
 } from 'lucide-react';
 
 interface EventApiRecord {
@@ -74,9 +74,14 @@ export default function EventDashboardPage() {
 
   // State untuk Modal & Form Buat Event Baru
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCreatingEvent, setIsCreatingEvent] = useState(false);
   const [newEventTitle, setNewEventTitle] = useState('');
   const [newEventDesc, setNewEventDesc] = useState('');
   const [language, setLanguage] = useState<'ID' | 'EN'>('ID');
+
+  // State untuk Modal Konfirmasi Hapus Event
+  const [eventToDelete, setEventToDelete] = useState<{ code: string; title: string } | null>(null);
+  const [isDeletingEvent, setIsDeletingEvent] = useState(false);
 
   // State untuk Modal Peringatan Public Event
   const [isPublicModalOpen, setIsPublicModalOpen] = useState(false);
@@ -250,13 +255,14 @@ export default function EventDashboardPage() {
     }
   };
 
-  const handleDeleteEvent = async (code: string, title: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus event "${title}"?`)) {
-      return;
-    }
+  const handleDeleteEvent = (code: string, title: string) => {
+    setEventToDelete({ code, title });
+  };
 
-    if (isSubmitting) return;
-    setIsSubmitting(true);
+  const confirmDeleteEvent = async () => {
+    if (!eventToDelete || isDeletingEvent) return;
+    const { code, title } = eventToDelete;
+    setIsDeletingEvent(true);
 
     try {
       const res = await fetch(`/api/events/${encodeURIComponent(code)}`, {
@@ -272,11 +278,12 @@ export default function EventDashboardPage() {
       }
 
       setEvents((prev) => prev.filter((ev) => ev.code !== code));
+      setEventToDelete(null);
       showToast(`Event ${title} berhasil dihapus!`);
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Gagal menghapus event.');
     } finally {
-      setIsSubmitting(false);
+      setIsDeletingEvent(false);
     }
   };
 
@@ -287,8 +294,8 @@ export default function EventDashboardPage() {
       return;
     }
 
-    if (isSubmitting) return;
-    setIsSubmitting(true);
+    if (isCreatingEvent) return;
+    setIsCreatingEvent(true);
 
     try {
       const res = await fetch('/api/events', {
@@ -318,7 +325,7 @@ export default function EventDashboardPage() {
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Gagal membuat event baru.');
     } finally {
-      setIsSubmitting(false);
+      setIsCreatingEvent(false);
     }
   };
 
@@ -543,15 +550,108 @@ export default function EventDashboardPage() {
         </div>
       )}
 
+      {/* MODAL KONFIRMASI HAPUS EVENT */}
+      {eventToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => {
+            if (!isDeletingEvent) setEventToDelete(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-event-modal-title"
+            className="bg-[#0d0b14] border border-rose-500/30 w-full max-w-md rounded-2xl p-6 shadow-[0_0_40px_rgba(244,63,94,0.2)] relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between pb-4 mb-4 border-b border-white/10">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 id="delete-event-modal-title" className="text-base font-extrabold tracking-wide text-white">
+                    Hapus Event
+                  </h3>
+                  <p className="text-[11px] text-gray-400">
+                    Tindakan ini tidak dapat dibatalkan.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isDeletingEvent}
+                aria-label="Tutup modal hapus event"
+                onClick={() => setEventToDelete(null)}
+                className="text-gray-400 hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs text-gray-300 leading-relaxed mb-6">
+              <p>
+                Apakah Anda yakin ingin menghapus event{' '}
+                <span className="font-bold text-white uppercase">{eventToDelete.title}</span>?
+              </p>
+              <div className="px-3.5 py-2.5 rounded-xl bg-[#13111c] border border-white/10 flex items-center justify-between">
+                <span className="text-[11px] text-gray-400">Kode Event</span>
+                <span className="font-mono font-bold text-rose-400 tracking-wider">{eventToDelete.code}</span>
+              </div>
+              <p className="text-[11px] text-gray-400">
+                Semua pengaturan dan data terkait event ini akan dihapus permanen.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
+              <button
+                type="button"
+                disabled={isDeletingEvent}
+                onClick={() => setEventToDelete(null)}
+                className="px-5 py-2.5 text-xs font-bold uppercase bg-[#13111c] border border-white/10 hover:border-white/30 rounded-xl text-gray-300 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingEvent}
+                onClick={confirmDeleteEvent}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white rounded-xl shadow-[0_0_15px_rgba(244,63,94,0.35)] transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isDeletingEvent ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Menghapus...</span>
+                  </>
+                ) : (
+                  <span>Hapus Event</span>
+                )}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {/* MODAL BUAT EVENT BARU */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#0d0b14] border border-white/10 w-full max-w-lg rounded-2xl p-6 shadow-[0_0_40px_rgba(168,85,247,0.2)] relative">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => {
+            if (!isCreatingEvent) setIsModalOpen(false);
+          }}
+        >
+          <div
+            className="bg-[#0d0b14] border border-white/10 w-full max-w-lg rounded-2xl p-6 shadow-[0_0_40px_rgba(168,85,247,0.2)] relative"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/10">
               <h3 className="text-lg font-extrabold tracking-wider text-white">Buat Event Baru</h3>
               <button
+                type="button"
+                disabled={isCreatingEvent}
                 onClick={() => setIsModalOpen(false)}
-                className="text-gray-400 hover:text-white transition cursor-pointer"
+                className="text-gray-400 hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -567,7 +667,8 @@ export default function EventDashboardPage() {
                   placeholder="Contoh: WEDDING PARTY"
                   value={newEventTitle}
                   onChange={(e) => setNewEventTitle(e.target.value)}
-                  className="w-full bg-[#13111c] border border-white/10 focus:border-purple-500 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none transition"
+                  disabled={isCreatingEvent}
+                  className="w-full bg-[#13111c] border border-white/10 focus:border-purple-500 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none transition disabled:opacity-60"
                   required
                 />
               </div>
@@ -580,25 +681,34 @@ export default function EventDashboardPage() {
                   placeholder="Tulis deskripsi singkat..."
                   value={newEventDesc}
                   onChange={(e) => setNewEventDesc(e.target.value)}
+                  disabled={isCreatingEvent}
                   rows={3}
-                  className="w-full bg-[#13111c] border border-white/10 focus:border-purple-500 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none transition resize-none"
+                  className="w-full bg-[#13111c] border border-white/10 focus:border-purple-500 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none transition resize-none disabled:opacity-60"
                 />
               </div>
 
               <div className="flex items-center justify-end gap-3">
                 <button
                   type="button"
+                  disabled={isCreatingEvent}
                   onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 text-xs font-bold uppercase bg-[#13111c] border border-white/10 hover:border-white/30 rounded-xl text-gray-300 transition cursor-pointer"
+                  className="px-5 py-2.5 text-xs font-bold uppercase bg-[#13111c] border border-white/10 hover:border-white/30 rounded-xl text-gray-300 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
-                  className="px-6 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] text-white rounded-xl shadow-[0_0_15px_rgba(217,70,239,0.4)] hover:scale-105 transition transform cursor-pointer disabled:opacity-50"
+                  disabled={isCreatingEvent}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] text-white rounded-xl shadow-[0_0_15px_rgba(217,70,239,0.4)] hover:scale-105 transition transform cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
-                  Simpan Event
+                  {isCreatingEvent ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <span>Simpan Event</span>
+                  )}
                 </button>
               </div>
             </form>
