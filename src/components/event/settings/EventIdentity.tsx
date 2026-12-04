@@ -1,17 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import NextImage from "next/image";
-import { Info, Play, Film, ImagePlus, Loader2, RotateCcw, CheckCircle2, AlertCircle, Trash2 } from "lucide-react";
 import {
-  type CustomBackgroundMediaItem,
+  AlertCircle,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  BadgeCheck,
+  CheckCircle2,
+  ChevronDown,
+  Film,
+  ImagePlus,
+  Info,
+  Loader2,
+  MousePointerClick,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  Smartphone,
+  Trash2,
+  Type,
+  Upload,
+  X,
+} from "lucide-react";
+import {
+  type AlignType,
+  type ButtonPositionType,
+  type ButtonShapeType,
+  type ButtonSizeType,
+  type ButtonWidthType,
   DEFAULT_EVENT_IDENTITY_CONFIG,
   DEFAULT_VIDEO_TEMPLATES,
+  type CustomBackgroundMediaItem,
   type DefaultVideoTemplate,
   type DeletedEventMediaResponse,
-  type IdentityBackgroundType,
+  type DescFontType,
+  type EventIdentityConfig,
   isDefaultVideoTemplateUrl,
+  type LaunchLayoutType,
+  type LogoPositionType,
   type PresignedEventMediaResponse,
+  type TitleFontType,
+  type TitleVPosType,
   type UploadedEventMediaResponse,
 } from "@/lib/event-settings-types";
 
@@ -46,18 +77,21 @@ interface EventIdentityProps {
   eventDesc: string;
   setEventDesc: (val: string) => void;
   isLoading?: boolean;
-  autoReset: boolean;
-  setAutoReset: (val: boolean) => void;
-  countdown: string;
-  setCountdown: (val: string) => void;
-  backgroundType: IdentityBackgroundType;
-  setBackgroundType: (val: IdentityBackgroundType) => void;
-  backgroundValue: string;
-  setBackgroundValue: (val: string) => void;
-  backgroundName: string;
-  setBackgroundName: (val: string) => void;
-  customBackgrounds: CustomBackgroundMediaItem[];
-  setCustomBackgrounds: (items: CustomBackgroundMediaItem[]) => void;
+  identityConfig: EventIdentityConfig;
+  setIdentityConfig: React.Dispatch<React.SetStateAction<EventIdentityConfig>>;
+}
+
+function stepOption<T extends string | number>(
+  currentVal: T,
+  options: readonly T[],
+  delta: number,
+  onChange: (next: T) => void
+) {
+  const idx = options.indexOf(currentVal);
+  const nextIdx = idx + delta;
+  if (nextIdx >= 0 && nextIdx < options.length) {
+    onChange(options[nextIdx]);
+  }
 }
 
 export default function EventIdentity({
@@ -67,64 +101,102 @@ export default function EventIdentity({
   eventDesc,
   setEventDesc,
   isLoading = false,
-  autoReset,
-  setAutoReset,
-  countdown,
-  setCountdown,
-  backgroundType,
-  setBackgroundType,
-  backgroundValue,
-  setBackgroundValue,
-  backgroundName,
-  setBackgroundName,
-  customBackgrounds,
-  setCustomBackgrounds,
+  identityConfig,
+  setIdentityConfig,
 }: EventIdentityProps) {
-  const numericCountdown = parseInt(countdown) || 60;
-  const countdownOptions = ["30s", "45s", "60s", "90s", "120s"];
+  const {
+    autoReset,
+    autoResetSeconds,
+    backgroundType,
+    backgroundValue,
+    backgroundName,
+    customBackgrounds,
+    backgroundDimmer,
+  } = identityConfig;
 
-  const [uploadingKind, setUploadingKind] = useState<"image" | "video" | null>(null);
+  const countdownOptions = [30, 45, 60, 90, 120] as const;
+
+  const [uploadingKind, setUploadingKind] = useState<"image" | "video" | "logo" | null>(null);
   const [deletingUrl, setDeletingUrl] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [logoLoadError, setLogoLoadError] = useState(false);
+
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const customVideos = customBackgrounds.filter((item) => item.type === "video");
   const customImages = customBackgrounds.filter((item) => item.type === "image");
   const isCustomUploadedActive =
     backgroundType !== "preset" && !isDefaultVideoTemplateUrl(backgroundValue);
 
-  const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setCountdown(`${e.target.value}s`);
+  const updateField = <K extends keyof EventIdentityConfig>(
+    key: K,
+    value: EventIdentityConfig[K]
+  ) => {
+    setIdentityConfig((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleHexInput = (
+    key:
+      | "titleColor"
+      | "descColor"
+      | "primaryBg"
+      | "primaryText"
+      | "secondaryBg"
+      | "secondaryText",
+    raw: string
+  ) => {
+    const formatted = raw.startsWith("#") ? raw : `#${raw}`;
+    if (/^#[0-9A-Fa-f]{0,6}$/.test(formatted)) {
+      if (formatted.length === 7) {
+        updateField(key, formatted.toLowerCase());
+      } else {
+        setIdentityConfig((prev) => ({ ...prev, [key]: formatted }));
+      }
+    }
   };
 
   const handleSelectTemplate = (tplClass: string) => {
-    setBackgroundType("preset");
-    setBackgroundValue(tplClass);
-    setBackgroundName("");
+    setIdentityConfig((prev) => ({
+      ...prev,
+      backgroundType: "preset",
+      backgroundValue: tplClass,
+      backgroundName: "",
+    }));
     setUploadError(null);
     setUploadNotice(null);
   };
 
   const handleSelectDefaultVideo = (tpl: DefaultVideoTemplate) => {
-    setBackgroundType("video");
-    setBackgroundValue(tpl.url);
-    setBackgroundName(tpl.label);
+    setIdentityConfig((prev) => ({
+      ...prev,
+      backgroundType: "video",
+      backgroundValue: tpl.url,
+      backgroundName: tpl.label,
+    }));
     setUploadError(null);
     setUploadNotice(null);
   };
 
   const handleResetToDefault = () => {
-    setBackgroundType(DEFAULT_EVENT_IDENTITY_CONFIG.backgroundType);
-    setBackgroundValue(DEFAULT_EVENT_IDENTITY_CONFIG.backgroundValue);
-    setBackgroundName(DEFAULT_EVENT_IDENTITY_CONFIG.backgroundName);
+    setIdentityConfig((prev) => ({
+      ...prev,
+      backgroundType: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundType,
+      backgroundValue: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundValue,
+      backgroundName: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundName,
+    }));
     setUploadError(null);
     setUploadNotice(null);
   };
 
   const handleSelectCustomMedia = (item: CustomBackgroundMediaItem) => {
-    setBackgroundType(item.type);
-    setBackgroundValue(item.url);
-    setBackgroundName(item.name);
+    setIdentityConfig((prev) => ({
+      ...prev,
+      backgroundType: item.type,
+      backgroundValue: item.url,
+      backgroundName: item.name,
+    }));
     setUploadError(null);
     setUploadNotice(null);
   };
@@ -150,17 +222,23 @@ export default function EventIdentity({
         throw new Error(data?.error || "Gagal menghapus media.");
       }
 
-      if (data.identityConfig) {
-        setCustomBackgrounds(data.identityConfig.customBackgrounds);
-      } else {
-        setCustomBackgrounds(customBackgrounds.filter((bg) => bg.url !== item.url));
-      }
-
-      if (backgroundValue === item.url) {
-        setBackgroundType(DEFAULT_EVENT_IDENTITY_CONFIG.backgroundType);
-        setBackgroundValue(DEFAULT_EVENT_IDENTITY_CONFIG.backgroundValue);
-        setBackgroundName(DEFAULT_EVENT_IDENTITY_CONFIG.backgroundName);
-      }
+      setIdentityConfig((prev) => {
+        const nextCustom = data.identityConfig
+          ? data.identityConfig.customBackgrounds
+          : prev.customBackgrounds.filter((bg) => bg.url !== item.url);
+        const resetBg = prev.backgroundValue === item.url;
+        return {
+          ...prev,
+          customBackgrounds: nextCustom,
+          ...(resetBg
+            ? {
+                backgroundType: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundType,
+                backgroundValue: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundValue,
+                backgroundName: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundName,
+              }
+            : {}),
+        };
+      });
 
       setUploadNotice(`"${item.name}" berhasil dihapus.`);
     } catch (err) {
@@ -213,7 +291,6 @@ export default function EventIdentity({
     try {
       const endpoint = `/api/events/${encodeURIComponent(eventCode)}/upload-media`;
 
-      // 1. Request short-lived presigned PUT URL from server
       const presignRes = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -236,7 +313,6 @@ export default function EventIdentity({
 
       const { uploadUrl, objectKey, mimeType } = presignData.presigned;
 
-      // 2. Upload file directly from browser to Cloudflare R2 (bypasses Vercel 4.5MB payload limit)
       let r2Res: Response;
       try {
         r2Res = await fetch(uploadUrl, {
@@ -258,7 +334,6 @@ export default function EventIdentity({
         );
       }
 
-      // 3. Confirm uploaded object with server so it verifies size/MIME in R2 and saves to DB
       const confirmRes = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -277,18 +352,20 @@ export default function EventIdentity({
         throw new Error(data?.error || `Gagal menyimpan metadata ${type}.`);
       }
 
-      if (Array.isArray(data.customBackgrounds)) {
-        setCustomBackgrounds(data.customBackgrounds);
-      } else if (data.item) {
-        setCustomBackgrounds([
-          ...customBackgrounds.filter((bg) => bg.url !== data.item!.url),
-          data.item,
-        ]);
-      }
-
-      setBackgroundType(data.media.backgroundType);
-      setBackgroundValue(data.media.url);
-      setBackgroundName(data.media.originalName || data.media.fileName);
+      setIdentityConfig((prev) => ({
+        ...prev,
+        customBackgrounds: Array.isArray(data.customBackgrounds)
+          ? data.customBackgrounds
+          : data.item
+            ? [
+                ...prev.customBackgrounds.filter((bg) => bg.url !== data.item!.url),
+                data.item,
+              ]
+            : prev.customBackgrounds,
+        backgroundType: data.media!.backgroundType,
+        backgroundValue: data.media!.url,
+        backgroundName: data.media!.originalName || data.media!.fileName,
+      }));
       setUploadNotice(
         `Berhasil ditambahkan ke template (${data.media.originalName}). Klik Save di kanan atas untuk mengaktifkan sebagai background event.`
       );
@@ -301,14 +378,105 @@ export default function EventIdentity({
     }
   };
 
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setLogoError(null);
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
+    const mime = file.type.trim().toLowerCase();
+    if (!allowed.includes(mime)) {
+      setLogoError("Format logo harus PNG, JPG/JPEG, atau WEBP.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setLogoError("Ukuran logo maksimal 2MB.");
+      return;
+    }
+
+    const readAsDataUrlFallback = () =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") resolve(reader.result);
+          else reject(new Error("Gagal membaca file logo."));
+        };
+        reader.onerror = () => reject(new Error("Gagal membaca file logo."));
+        reader.readAsDataURL(file);
+      });
+
+    setUploadingKind("logo");
+    try {
+      if (eventCode) {
+        const endpoint = `/api/events/${encodeURIComponent(eventCode)}/upload-media`;
+        const presignRes = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "presign",
+            kind: "image",
+            usage: "logo",
+            mimeType: mime,
+            sizeBytes: file.size,
+          }),
+        });
+
+        if (presignRes.ok) {
+          const presignData = (await presignRes.json().catch(() => null)) as
+            | PresignedEventMediaResponse
+            | null;
+          if (presignData?.ok && presignData.presigned) {
+            const r2Res = await fetch(presignData.presigned.uploadUrl, {
+              method: "PUT",
+              headers: { "Content-Type": presignData.presigned.mimeType },
+              body: file,
+            });
+            if (r2Res.ok) {
+              const confirmRes = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "confirm",
+                  objectKey: presignData.presigned.objectKey,
+                  originalName: file.name,
+                  kind: "image",
+                  usage: "logo",
+                }),
+              });
+              const data = (await confirmRes.json().catch(() => null)) as
+                | UploadedEventMediaResponse
+                | null;
+              if (confirmRes.ok && data?.ok && data.media?.url) {
+                setLogoLoadError(false);
+                updateField("logoUrl", data.media.url);
+                return;
+              }
+            }
+          }
+        }
+      }
+
+      const dataUrl = await readAsDataUrlFallback();
+      setLogoLoadError(false);
+      updateField("logoUrl", dataUrl);
+    } catch (err) {
+      setLogoError(
+        err instanceof Error ? err.message : "Gagal mengunggah file logo."
+      );
+    } finally {
+      setUploadingKind(null);
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
+      {/* 1. EVENT IDENTITY INPUTS */}
       <div>
         <h2 className="text-xs font-bold tracking-wider text-purple-400 uppercase mb-4">
           Event Identity
         </h2>
 
-        {/* Input Event Name */}
         <div className="mb-4">
           <label className="block text-[11px] font-bold tracking-wider text-gray-400 uppercase mb-2">
             Event Name
@@ -323,7 +491,6 @@ export default function EventIdentity({
           />
         </div>
 
-        {/* Input Event Description */}
         <div className="mb-6">
           <label className="block text-[11px] font-bold tracking-wider text-gray-400 uppercase mb-2">
             Event Description
@@ -339,10 +506,10 @@ export default function EventIdentity({
         </div>
       </div>
 
-      {/* Inactivity Auto-Reset */}
+      {/* 2. INACTIVITY AUTO-RESET */}
       <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 flex items-center justify-between">
         <div className="flex items-start space-x-3">
-          <Info className="w-5 h-5 text-purple-400 mt-0.5" />
+          <Info className="w-5 h-5 text-purple-400 mt-0.5 shrink-0" />
           <div>
             <h3 className="text-sm font-bold text-white">INACTIVITY AUTO-RESET</h3>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -351,8 +518,9 @@ export default function EventIdentity({
           </div>
         </div>
         <button
-          onClick={() => setAutoReset(!autoReset)}
-          className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
+          type="button"
+          onClick={() => updateField("autoReset", !autoReset)}
+          className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
             autoReset ? "bg-[#8b35ff]" : "bg-gray-700"
           }`}
         >
@@ -365,48 +533,51 @@ export default function EventIdentity({
       </div>
 
       {/* Countdown Duration */}
-      <div className={`space-y-4 transition-all ${!autoReset ? "opacity-40 pointer-events-none" : ""}`}>
+      <div
+        className={`space-y-4 transition-all ${
+          !autoReset ? "opacity-40 pointer-events-none" : ""
+        }`}
+      >
         <div className="flex justify-between items-center mb-3">
           <label className="text-[11px] font-bold tracking-wider text-gray-400 uppercase">
             Auto-Reset Countdown Duration
           </label>
           <span className="bg-[#8b35ff]/20 text-purple-300 border border-purple-500/30 px-3 py-1 rounded-full text-xs font-bold">
-            {numericCountdown} Seconds
+            {autoResetSeconds} Seconds
           </span>
         </div>
 
-        {/* Slider / Range */}
         <input
           type="range"
           min="15"
           max="120"
-          value={numericCountdown}
-          onChange={handleSliderChange}
+          value={autoResetSeconds}
+          onChange={(e) => updateField("autoResetSeconds", Number(e.target.value))}
           className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer mb-3"
         />
 
-        {/* Pilihan Tombol Durasi */}
         <div className="grid grid-cols-5 gap-3">
           {countdownOptions.map((opt) => {
-            const isActive = countdown === opt || countdown.startsWith(opt.replace("s", ""));
+            const isActive = autoResetSeconds === opt;
             return (
               <button
                 key={opt}
-                onClick={() => setCountdown(opt)}
+                type="button"
+                onClick={() => updateField("autoResetSeconds", opt)}
                 className={`py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                   isActive
                     ? "bg-[#8b35ff] border-purple-400 text-white shadow-[0_0_10px_rgba(139,53,255,0.4)]"
                     : "bg-[#130d22] border-white/10 text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                {opt}
+                {opt}s
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* BACKGROUND (APPLIES TO DISPLAY) */}
+      {/* 3. BACKGROUND (APPLIES TO DISPLAY) */}
       <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-4">
         <h3 className="font-bold text-xs tracking-wider text-white uppercase">
           BACKGROUND (APPLIES TO DISPLAY)
@@ -416,7 +587,9 @@ export default function EventIdentity({
           {/* VIDEO TEMPLATES */}
           <div className="bg-[#09090b] border border-white/10 rounded-xl p-3.5 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">VIDEO TEMPLATES</span>
+              <span className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                VIDEO TEMPLATES
+              </span>
               <span className="text-[10px] text-purple-400 font-mono">LOOP MP4</span>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -497,7 +670,9 @@ export default function EventIdentity({
           {/* IMAGE TEMPLATES */}
           <div className="bg-[#09090b] border border-white/10 rounded-xl p-3.5 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">IMAGE TEMPLATES</span>
+              <span className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                IMAGE TEMPLATES
+              </span>
               <span className="text-[10px] text-gray-500 font-mono">STATIC HD</span>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -580,7 +755,8 @@ export default function EventIdentity({
             {isCustomUploadedActive && backgroundValue ? (
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-mono text-emerald-300">
-                  Active ({backgroundType.toUpperCase()}): {backgroundName || "Custom Media"}
+                  Active ({backgroundType.toUpperCase()}):{" "}
+                  {backgroundName || "Custom Media"}
                 </span>
                 <button
                   type="button"
@@ -593,7 +769,10 @@ export default function EventIdentity({
               </div>
             ) : (
               <span className="text-[11px] font-mono text-purple-300">
-                Template: {backgroundName || backgroundValue || DEFAULT_EVENT_IDENTITY_CONFIG.backgroundName}
+                Template:{" "}
+                {backgroundName ||
+                  backgroundValue ||
+                  DEFAULT_EVENT_IDENTITY_CONFIG.backgroundName}
               </span>
             )}
           </div>
@@ -695,11 +874,1278 @@ export default function EventIdentity({
         </div>
       </div>
 
+      {/* 4. BACKGROUND DIMMER / OVERLAY (Tepat di bawah Background Applies To Display) */}
+      <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4 text-purple-400" />
+            <h3 className="font-bold text-xs tracking-wider text-white uppercase">
+              BACKGROUND DIMMER / OVERLAY
+            </h3>
+          </div>
+          <span className="bg-[#8b35ff]/20 text-purple-300 border border-purple-500/30 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold">
+            {backgroundDimmer}%
+          </span>
+        </div>
+
+        <div className="grid grid-cols-6 gap-2">
+          {[0, 20, 30, 40, 70, 90].map((dim) => (
+            <button
+              key={dim}
+              type="button"
+              onClick={() => updateField("backgroundDimmer", dim)}
+              className={`py-2 rounded-xl text-xs font-mono border transition cursor-pointer ${
+                backgroundDimmer === dim
+                  ? "bg-[#8b35ff] border-purple-400 text-white font-bold shadow-[0_0_10px_rgba(139,53,255,0.4)]"
+                  : "bg-[#09090b] border-white/10 text-gray-400 hover:text-white hover:bg-white/5"
+              }`}
+            >
+              {dim}%
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-gray-400">
+          Controls how dark the background overlay is (0% is fully clear).
+        </p>
+      </div>
+
+      {/* 5. LAUNCH SCREEN VISIBILITY, LAYOUT & BUTTON LABELS */}
+      <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-5">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400">
+            <Smartphone className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="text-xs font-bold tracking-wider text-white uppercase">
+              LAUNCH SCREEN ELEMENTS &amp; LAYOUT
+            </h3>
+            <p className="text-[11px] text-gray-400">
+              Atur elemen yang muncul di layar pembuka (/event/{eventCode || "KODE"}).
+            </p>
+          </div>
+        </div>
+
+        {/* Visibility Checkboxes (1-5) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+          {(
+            [
+              { key: "enableEventName", label: "Enable Event Name" },
+              { key: "enableEventDesc", label: "Enable Event Description" },
+              { key: "enableGalleryBtn", label: "Enable Gallery Button" },
+              { key: "enableSettingsBtn", label: "Enable Settings Gear Button" },
+              { key: "enableFullscreenBtn", label: "Enable Fullscreen Button" },
+            ] as const
+          ).map((item) => (
+            <label
+              key={item.key}
+              className="flex items-center gap-3 bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 cursor-pointer hover:border-purple-500/40 transition"
+            >
+              <input
+                type="checkbox"
+                checked={identityConfig[item.key]}
+                onChange={(e) => updateField(item.key, e.target.checked)}
+                className="w-4 h-4 rounded accent-[#8b35ff] cursor-pointer"
+              />
+              <span className="text-xs font-medium text-gray-200">{item.label}</span>
+            </label>
+          ))}
+        </div>
+
+        {/* Standard Launch Layout (6) */}
+        <div className="space-y-2.5 pt-2 border-t border-white/10">
+          <label className="block text-[11px] font-bold tracking-wider text-gray-400 uppercase">
+            STANDARD LAUNCH LAYOUT
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {(
+              [
+                { id: "launch-gallery", label: "USE LAUNCH & GALLERY BUTTON" },
+                { id: "launch-only", label: "USE LAUNCH BUTTON ONLY" },
+                { id: "custom-text", label: "USE CUSTOM TEXT TO START" },
+                { id: "touch-anywhere", label: "TOUCH ANYWHERE TO START" },
+              ] as const
+            ).map((lay) => {
+              const isSelected = identityConfig.launchLayout === lay.id;
+              return (
+                <button
+                  key={lay.id}
+                  type="button"
+                  onClick={() => updateField("launchLayout", lay.id as LaunchLayoutType)}
+                  className={`text-left py-3 px-3.5 rounded-xl text-[11px] font-bold tracking-wider uppercase border transition cursor-pointer ${
+                    isSelected
+                      ? "border-purple-400 bg-[#8b35ff]/20 text-white shadow-[0_0_12px_rgba(139,53,255,0.3)]"
+                      : "border-white/10 bg-[#09090b] text-gray-400 hover:text-white hover:bg-white/5"
+                  }`}
+                >
+                  {lay.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Custom Start Prompt Text */}
+        {identityConfig.launchLayout === "custom-text" && (
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold tracking-wider text-purple-300 uppercase">
+              CUSTOM START PROMPT TEXT
+            </label>
+            <input
+              type="text"
+              value={identityConfig.customStartText}
+              onChange={(e) => updateField("customStartText", e.target.value)}
+              placeholder="TAP SCREEN TO START"
+              className="w-full bg-[#09090b] border border-purple-500/40 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#8b35ff]"
+            />
+          </div>
+        )}
+
+        {/* Button Labels (7) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold tracking-wider text-gray-400 uppercase">
+              LAUNCH BUTTON LABEL
+            </label>
+            <input
+              type="text"
+              value={identityConfig.launchLabel}
+              onChange={(e) => updateField("launchLabel", e.target.value)}
+              placeholder="LAUNCH"
+              className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white focus:outline-none focus:border-[#8b35ff] transition"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold tracking-wider text-gray-400 uppercase">
+              GALLERY BUTTON LABEL
+            </label>
+            <input
+              type="text"
+              value={identityConfig.galleryLabel}
+              onChange={(e) => updateField("galleryLabel", e.target.value)}
+              placeholder="GALLERY"
+              className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white focus:outline-none focus:border-[#8b35ff] transition"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 6. EVENT NAME & DESCRIPTION TYPOGRAPHY (8) */}
+      <section className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              updateField("typographyEnabled", !identityConfig.typographyEnabled)
+            }
+            className="flex items-start gap-3 text-left flex-1 cursor-pointer"
+          >
+            <div className="p-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 mt-0.5">
+              <Type className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-xs font-bold tracking-wider text-white uppercase">
+                  EVENT NAME &amp; DESCRIPTION TYPOGRAPHY
+                </h3>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-purple-400 transition-transform ${
+                    identityConfig.typographyEnabled ? "" : "-rotate-90"
+                  }`}
+                />
+              </div>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                Configure font sizes, alignment, colors, position, and opacity.
+              </p>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className={`text-[10px] font-mono font-bold uppercase ${
+                identityConfig.typographyEnabled ? "text-purple-400" : "text-gray-500"
+              }`}
+            >
+              {identityConfig.typographyEnabled ? "ON" : "OFF"}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                updateField("typographyEnabled", !identityConfig.typographyEnabled)
+              }
+              aria-label="Toggle Typography Section"
+              className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
+                identityConfig.typographyEnabled ? "bg-[#8b35ff]" : "bg-gray-700"
+              }`}
+            >
+              <div
+                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
+                  identityConfig.typographyEnabled ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {identityConfig.typographyEnabled && (
+          <div className="space-y-4 pt-3 border-t border-white/10">
+            {/* Sub-Card: EVENT NAME (TITLE) */}
+            <div className="bg-[#09090b] border border-white/10 rounded-xl p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold tracking-wider text-gray-200 uppercase">
+                  EVENT NAME (TITLE)
+                </span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={identityConfig.titleGlow}
+                    onChange={(e) => updateField("titleGlow", e.target.checked)}
+                    className="w-4 h-4 rounded accent-[#8b35ff] cursor-pointer"
+                  />
+                  <span className="text-[11px] text-gray-300">Neon Glow</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    SIZE PRESET
+                  </label>
+                  <div className="flex items-center bg-[#130d22] border border-white/10 rounded-lg overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        stepOption(
+                          identityConfig.titleSize,
+                          [22, 28, 36, 44] as const,
+                          -1,
+                          (v) => updateField("titleSize", v)
+                        )
+                      }
+                      className="px-2.5 py-2 text-gray-400 hover:text-white hover:bg-white/5 transition text-xs font-bold cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <select
+                      value={identityConfig.titleSize}
+                      onChange={(e) => updateField("titleSize", Number(e.target.value))}
+                      className="w-full bg-transparent text-xs text-gray-200 px-1 py-2 focus:outline-none"
+                    >
+                      <option value={22} className="bg-[#130d22]">
+                        SM - Small (22px)
+                      </option>
+                      <option value={28} className="bg-[#130d22]">
+                        MD - Medium (28px)
+                      </option>
+                      <option value={36} className="bg-[#130d22]">
+                        XL - Extra Large (36px)
+                      </option>
+                      <option value={44} className="bg-[#130d22]">
+                        2XL - Massive (44px)
+                      </option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        stepOption(
+                          identityConfig.titleSize,
+                          [22, 28, 36, 44] as const,
+                          1,
+                          (v) => updateField("titleSize", v)
+                        )
+                      }
+                      className="px-2.5 py-2 text-gray-400 hover:text-white hover:bg-white/5 transition text-xs font-bold cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    FONT FAMILY
+                  </label>
+                  <select
+                    value={identityConfig.titleFont}
+                    onChange={(e) =>
+                      updateField("titleFont", e.target.value as TitleFontType)
+                    }
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                  >
+                    <option value="font-display" className="bg-[#130d22]">
+                      Orbitron (Cyber)
+                    </option>
+                    <option value="font-sans" className="bg-[#130d22]">
+                      Inter (Modern)
+                    </option>
+                    <option value="font-mono" className="bg-[#130d22]">
+                      JetBrains (Tech)
+                    </option>
+                    <option value="font-serif" className="bg-[#130d22]">
+                      Cinzel (Luxury)
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    VERTICAL POSITION
+                  </label>
+                  <select
+                    value={identityConfig.titleVPos}
+                    onChange={(e) =>
+                      updateField("titleVPos", e.target.value as TitleVPosType)
+                    }
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                  >
+                    <option value="top" className="bg-[#130d22]">
+                      Top / Upper
+                    </option>
+                    <option value="center" className="bg-[#130d22]">
+                      Middle / Center
+                    </option>
+                    <option value="bottom" className="bg-[#130d22]">
+                      Bottom / Lower
+                    </option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    HORIZONTAL ALIGN
+                  </label>
+                  <div className="grid grid-cols-3 gap-1 bg-[#130d22] p-1 rounded-lg border border-white/10">
+                    {(
+                      [
+                        { id: "left", Icon: AlignLeft },
+                        { id: "center", Icon: AlignCenter },
+                        { id: "right", Icon: AlignRight },
+                      ] as const
+                    ).map(({ id, Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => updateField("titleAlign", id as AlignType)}
+                        className={`py-1.5 rounded-md flex items-center justify-center transition cursor-pointer ${
+                          identityConfig.titleAlign === id
+                            ? "bg-[#8b35ff] text-white shadow"
+                            : "text-gray-400 hover:text-white"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    TEXT COLOR
+                  </label>
+                  <div className="flex items-center gap-2 bg-[#130d22] border border-white/10 rounded-lg px-2.5 py-1.5">
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-f]{6}$/i.test(identityConfig.titleColor)
+                          ? identityConfig.titleColor
+                          : "#ffffff"
+                      }
+                      onChange={(e) => updateField("titleColor", e.target.value)}
+                      className="w-6 h-6 cursor-pointer bg-transparent border-0"
+                    />
+                    <input
+                      type="text"
+                      value={identityConfig.titleColor.toUpperCase()}
+                      onChange={(e) => handleHexInput("titleColor", e.target.value)}
+                      className="w-full bg-transparent text-xs font-mono text-gray-200 uppercase focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                      TEXT OPACITY
+                    </label>
+                    <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                      {identityConfig.titleOpacity}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    value={identityConfig.titleOpacity}
+                    onChange={(e) => updateField("titleOpacity", Number(e.target.value))}
+                    className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Sub-Card: EVENT DESCRIPTION (SUBTITLE) */}
+            <div className="bg-[#09090b] border border-white/10 rounded-xl p-4 space-y-3.5">
+              <span className="block text-[11px] font-bold tracking-wider text-gray-200 uppercase">
+                EVENT DESCRIPTION (SUBTITLE)
+              </span>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    SIZE PRESET
+                  </label>
+                  <div className="flex items-center bg-[#130d22] border border-white/10 rounded-lg overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        stepOption(
+                          identityConfig.descSize,
+                          [10, 12, 15, 18] as const,
+                          -1,
+                          (v) => updateField("descSize", v)
+                        )
+                      }
+                      className="px-2.5 py-2 text-gray-400 hover:text-white hover:bg-white/5 transition text-xs font-bold cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <select
+                      value={identityConfig.descSize}
+                      onChange={(e) => updateField("descSize", Number(e.target.value))}
+                      className="w-full bg-transparent text-xs text-gray-200 px-1 py-2 focus:outline-none"
+                    >
+                      <option value={10} className="bg-[#130d22]">
+                        XS - Micro (10px)
+                      </option>
+                      <option value={12} className="bg-[#130d22]">
+                        SM - Small (12px)
+                      </option>
+                      <option value={15} className="bg-[#130d22]">
+                        MD - Medium (15px)
+                      </option>
+                      <option value={18} className="bg-[#130d22]">
+                        LG - Large (18px)
+                      </option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        stepOption(
+                          identityConfig.descSize,
+                          [10, 12, 15, 18] as const,
+                          1,
+                          (v) => updateField("descSize", v)
+                        )
+                      }
+                      className="px-2.5 py-2 text-gray-400 hover:text-white hover:bg-white/5 transition text-xs font-bold cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    FONT FAMILY
+                  </label>
+                  <select
+                    value={identityConfig.descFont}
+                    onChange={(e) =>
+                      updateField("descFont", e.target.value as DescFontType)
+                    }
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                  >
+                    <option value="font-sans" className="bg-[#130d22]">
+                      Inter (Clean Sans)
+                    </option>
+                    <option value="font-mono" className="bg-[#130d22]">
+                      JetBrains (Mono)
+                    </option>
+                    <option value="font-display" className="bg-[#130d22]">
+                      Orbitron (Tech)
+                    </option>
+                    <option value="font-editorial" className="bg-[#130d22]">
+                      Playfair (Editorial)
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    LETTER SPACING
+                  </label>
+                  <select
+                    value={identityConfig.descSpacing}
+                    onChange={(e) => updateField("descSpacing", e.target.value)}
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                  >
+                    <option value="0.02em" className="bg-[#130d22]">
+                      Normal (0.02em)
+                    </option>
+                    <option value="0.15em" className="bg-[#130d22]">
+                      Wide (0.15em)
+                    </option>
+                    <option value="0.28em" className="bg-[#130d22]">
+                      Ultra Wide (0.28em)
+                    </option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    HORIZONTAL ALIGN
+                  </label>
+                  <div className="grid grid-cols-3 gap-1 bg-[#130d22] p-1 rounded-lg border border-white/10">
+                    {(
+                      [
+                        { id: "left", Icon: AlignLeft },
+                        { id: "center", Icon: AlignCenter },
+                        { id: "right", Icon: AlignRight },
+                      ] as const
+                    ).map(({ id, Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => updateField("descAlign", id as AlignType)}
+                        className={`py-1.5 rounded-md flex items-center justify-center transition cursor-pointer ${
+                          identityConfig.descAlign === id
+                            ? "bg-[#8b35ff] text-white shadow"
+                            : "text-gray-400 hover:text-white"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    TEXT COLOR
+                  </label>
+                  <div className="flex items-center gap-2 bg-[#130d22] border border-white/10 rounded-lg px-2.5 py-1.5">
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-f]{6}$/i.test(identityConfig.descColor)
+                          ? identityConfig.descColor
+                          : "#d1d5db"
+                      }
+                      onChange={(e) => updateField("descColor", e.target.value)}
+                      className="w-6 h-6 cursor-pointer bg-transparent border-0"
+                    />
+                    <input
+                      type="text"
+                      value={identityConfig.descColor.toUpperCase()}
+                      onChange={(e) => handleHexInput("descColor", e.target.value)}
+                      className="w-full bg-transparent text-xs font-mono text-gray-200 uppercase focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                      TEXT OPACITY
+                    </label>
+                    <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                      {identityConfig.descOpacity}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    value={identityConfig.descOpacity}
+                    onChange={(e) => updateField("descOpacity", Number(e.target.value))}
+                    className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 7. LOGO (OPTIONAL) CONFIGURATION (10) */}
+      <section className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => updateField("logoEnabled", !identityConfig.logoEnabled)}
+            className="flex items-start gap-3 text-left flex-1 cursor-pointer"
+          >
+            <div className="p-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 mt-0.5">
+              <BadgeCheck className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-xs font-bold tracking-wider text-white uppercase">
+                  LOGO (OPTIONAL) CONFIGURATION
+                </h3>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-purple-400 transition-transform ${
+                    identityConfig.logoEnabled ? "" : "-rotate-90"
+                  }`}
+                />
+              </div>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                Upload or link your brand logo, adjust size, position, and opacity.
+              </p>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className={`text-[10px] font-mono font-bold uppercase ${
+                identityConfig.logoEnabled ? "text-purple-400" : "text-gray-500"
+              }`}
+            >
+              {identityConfig.logoEnabled ? "ON" : "OFF"}
+            </span>
+            <button
+              type="button"
+              onClick={() => updateField("logoEnabled", !identityConfig.logoEnabled)}
+              aria-label="Toggle Logo Section"
+              className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
+                identityConfig.logoEnabled ? "bg-[#8b35ff]" : "bg-gray-700"
+              }`}
+            >
+              <div
+                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
+                  identityConfig.logoEnabled ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {identityConfig.logoEnabled && (
+          <div className="space-y-4 pt-3 border-t border-white/10">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              <div className="w-20 h-20 rounded-xl bg-[#09090b] border border-dashed border-white/20 flex flex-col items-center justify-center text-gray-500 shrink-0 overflow-hidden relative">
+                {identityConfig.logoUrl && !logoLoadError ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={identityConfig.logoUrl}
+                    alt="Logo preview"
+                    className="w-full h-full object-contain p-1.5"
+                    onError={() => setLogoLoadError(true)}
+                  />
+                ) : logoLoadError ? (
+                  <span className="text-[10px] text-rose-400 text-center px-1">
+                    Invalid URL
+                  </span>
+                ) : (
+                  <>
+                    <ImagePlus className="w-5 h-5 mb-1" />
+                    <span className="text-[9px] uppercase tracking-wider">NO LOGO</span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex-1 w-full space-y-2.5">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => void handleLogoUpload(e)}
+                />
+                <button
+                  type="button"
+                  disabled={uploadingKind !== null || isLoading}
+                  onClick={() => logoInputRef.current?.click()}
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#8b35ff]/20 hover:bg-[#8b35ff]/30 disabled:opacity-60 border border-purple-500/40 text-purple-200 text-xs font-bold tracking-wider uppercase flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  {uploadingKind === "logo" ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {uploadingKind === "logo"
+                      ? "UPLOADING LOGO..."
+                      : "UPLOAD LOGO FILE (MAX 2MB)"}
+                  </span>
+                </button>
+
+                <div>
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase mb-1">
+                    OR DIRECT IMAGE URL
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      placeholder="https://example.com/logo.png"
+                      value={identityConfig.logoUrl}
+                      onChange={(e) => {
+                        setLogoLoadError(false);
+                        setLogoError(null);
+                        updateField("logoUrl", e.target.value);
+                      }}
+                      className="w-full bg-[#09090b] border border-white/10 rounded-lg px-3 py-2 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#8b35ff]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLogoLoadError(false);
+                        setLogoError(null);
+                        updateField("logoUrl", "");
+                      }}
+                      title="Hapus Logo"
+                      className="px-2.5 bg-[#09090b] hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/40 rounded-lg text-gray-400 hover:text-rose-300 transition cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {logoError && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{logoError}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                  LOGO SIZE
+                </label>
+                <div className="flex items-center bg-[#09090b] border border-white/10 rounded-lg overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      stepOption(
+                        identityConfig.logoSize,
+                        [32, 48, 64, 88, 112] as const,
+                        -1,
+                        (v) => updateField("logoSize", v)
+                      )
+                    }
+                    className="px-2.5 py-2 text-gray-400 hover:text-white hover:bg-white/5 transition text-xs font-bold cursor-pointer"
+                  >
+                    -
+                  </button>
+                  <select
+                    value={identityConfig.logoSize}
+                    onChange={(e) => updateField("logoSize", Number(e.target.value))}
+                    className="w-full bg-transparent text-xs text-gray-200 px-1 py-2 focus:outline-none"
+                  >
+                    <option value={32} className="bg-[#130d22]">
+                      XS - 32px
+                    </option>
+                    <option value={48} className="bg-[#130d22]">
+                      SM - 48px
+                    </option>
+                    <option value={64} className="bg-[#130d22]">
+                      MD - 64px
+                    </option>
+                    <option value={88} className="bg-[#130d22]">
+                      LG - 88px
+                    </option>
+                    <option value={112} className="bg-[#130d22]">
+                      XL - 112px
+                    </option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      stepOption(
+                        identityConfig.logoSize,
+                        [32, 48, 64, 88, 112] as const,
+                        1,
+                        (v) => updateField("logoSize", v)
+                      )
+                    }
+                    className="px-2.5 py-2 text-gray-400 hover:text-white hover:bg-white/5 transition text-xs font-bold cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                  LOGO POSITION
+                </label>
+                <select
+                  value={identityConfig.logoPos}
+                  onChange={(e) =>
+                    updateField("logoPos", e.target.value as LogoPositionType)
+                  }
+                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                >
+                  <option value="top" className="bg-[#130d22]">
+                    Top (Above Title)
+                  </option>
+                  <option value="below-title" className="bg-[#130d22]">
+                    Below Title
+                  </option>
+                  <option value="bottom" className="bg-[#130d22]">
+                    Bottom Footer
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                  ALIGNMENT
+                </label>
+                <div className="grid grid-cols-3 gap-1 bg-[#09090b] p-1 rounded-lg border border-white/10">
+                  {(
+                    [
+                      { id: "left", Icon: AlignLeft },
+                      { id: "center", Icon: AlignCenter },
+                      { id: "right", Icon: AlignRight },
+                    ] as const
+                  ).map(({ id, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => updateField("logoAlign", id as AlignType)}
+                      className={`py-1.5 rounded-md flex items-center justify-center transition cursor-pointer ${
+                        identityConfig.logoAlign === id
+                          ? "bg-[#8b35ff] text-white shadow"
+                          : "text-gray-400 hover:text-white"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between items-center">
+                  <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    LOGO OPACITY
+                  </label>
+                  <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                    {identityConfig.logoOpacity}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  value={identityConfig.logoOpacity}
+                  onChange={(e) => updateField("logoOpacity", Number(e.target.value))}
+                  className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 8. BUTTONS STYLING & SHAPE (11) */}
+      <section className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              updateField("buttonsEnabled", !identityConfig.buttonsEnabled)
+            }
+            className="flex items-start gap-3 text-left flex-1 cursor-pointer"
+          >
+            <div className="p-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 mt-0.5">
+              <MousePointerClick className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-xs font-bold tracking-wider text-white uppercase">
+                  BUTTONS STYLING &amp; SHAPE
+                </h3>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-purple-400 transition-transform ${
+                    identityConfig.buttonsEnabled ? "" : "-rotate-90"
+                  }`}
+                />
+              </div>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                Dimensions, shapes, borders, glow effects, opacity, and colors.
+              </p>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className={`text-[10px] font-mono font-bold uppercase ${
+                identityConfig.buttonsEnabled ? "text-purple-400" : "text-gray-500"
+              }`}
+            >
+              {identityConfig.buttonsEnabled ? "ON" : "OFF"}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                updateField("buttonsEnabled", !identityConfig.buttonsEnabled)
+              }
+              aria-label="Toggle Buttons Section"
+              className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
+                identityConfig.buttonsEnabled ? "bg-[#8b35ff]" : "bg-gray-700"
+              }`}
+            >
+              <div
+                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
+                  identityConfig.buttonsEnabled ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {identityConfig.buttonsEnabled && (
+          <div className="space-y-4 pt-3 border-t border-white/10">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                  BUTTON SIZE
+                </label>
+                <div className="flex items-center bg-[#09090b] border border-white/10 rounded-lg overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      stepOption(
+                        identityConfig.btnSize,
+                        ["sm", "md", "lg"] as const,
+                        -1,
+                        (v) => updateField("btnSize", v)
+                      )
+                    }
+                    className="px-2.5 py-2 text-gray-400 hover:text-white hover:bg-white/5 transition text-xs font-bold cursor-pointer"
+                  >
+                    -
+                  </button>
+                  <select
+                    value={identityConfig.btnSize}
+                    onChange={(e) =>
+                      updateField("btnSize", e.target.value as ButtonSizeType)
+                    }
+                    className="w-full bg-transparent text-xs text-gray-200 px-1 py-2 focus:outline-none"
+                  >
+                    <option value="sm" className="bg-[#130d22]">
+                      SM (Compact)
+                    </option>
+                    <option value="md" className="bg-[#130d22]">
+                      MD (Standard)
+                    </option>
+                    <option value="lg" className="bg-[#130d22]">
+                      LG (Large)
+                    </option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      stepOption(
+                        identityConfig.btnSize,
+                        ["sm", "md", "lg"] as const,
+                        1,
+                        (v) => updateField("btnSize", v)
+                      )
+                    }
+                    className="px-2.5 py-2 text-gray-400 hover:text-white hover:bg-white/5 transition text-xs font-bold cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                  BUTTON WIDTH
+                </label>
+                <select
+                  value={identityConfig.btnWidth}
+                  onChange={(e) =>
+                    updateField("btnWidth", e.target.value as ButtonWidthType)
+                  }
+                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                >
+                  <option value="auto" className="bg-[#130d22]">
+                    Auto Fit
+                  </option>
+                  <option value="medium" className="bg-[#130d22]">
+                    Medium (120px)
+                  </option>
+                  <option value="wide" className="bg-[#130d22]">
+                    Wide (160px)
+                  </option>
+                  <option value="full" className="bg-[#130d22]">
+                    Full Width
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                  CORNER RADIUS / SHAPE
+                </label>
+                <select
+                  value={identityConfig.btnShape}
+                  onChange={(e) =>
+                    updateField("btnShape", e.target.value as ButtonShapeType)
+                  }
+                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                >
+                  <option value="sharp" className="bg-[#130d22]">
+                    Sharp / Cyber (4px)
+                  </option>
+                  <option value="rounded" className="bg-[#130d22]">
+                    Rounded (10px)
+                  </option>
+                  <option value="pill" className="bg-[#130d22]">
+                    Pill / Capsule (99px)
+                  </option>
+                  <option value="square" className="bg-[#130d22]">
+                    Brutalist Square (0px)
+                  </option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                  BUTTON POSITION
+                </label>
+                <select
+                  value={identityConfig.btnPos}
+                  onChange={(e) =>
+                    updateField("btnPos", e.target.value as ButtonPositionType)
+                  }
+                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                >
+                  <option value="below-title" className="bg-[#130d22]">
+                    Center (Below Title)
+                  </option>
+                  <option value="bottom" className="bg-[#130d22]">
+                    Bottom Docked
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            {/* Sub-Card: PRIMARY LAUNCH BUTTON COLORS */}
+            <div className="bg-[#09090b] border border-white/10 rounded-xl p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold tracking-wider text-gray-200 uppercase">
+                  PRIMARY LAUNCH BUTTON COLORS
+                </span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={identityConfig.btnGlow}
+                    onChange={(e) => updateField("btnGlow", e.target.checked)}
+                    className="w-4 h-4 rounded accent-[#8b35ff] cursor-pointer"
+                  />
+                  <span className="text-[11px] text-gray-300">Button Glow</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    BACKGROUND COLOR
+                  </label>
+                  <div className="flex items-center gap-2 bg-[#130d22] border border-white/10 rounded-lg px-2.5 py-1.5">
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-f]{6}$/i.test(identityConfig.primaryBg)
+                          ? identityConfig.primaryBg
+                          : "#9333ea"
+                      }
+                      onChange={(e) => updateField("primaryBg", e.target.value)}
+                      className="w-6 h-6 cursor-pointer bg-transparent border-0"
+                    />
+                    <input
+                      type="text"
+                      value={identityConfig.primaryBg.toUpperCase()}
+                      onChange={(e) => handleHexInput("primaryBg", e.target.value)}
+                      className="w-full bg-transparent text-xs font-mono text-gray-200 uppercase focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    TEXT COLOR
+                  </label>
+                  <div className="flex items-center gap-2 bg-[#130d22] border border-white/10 rounded-lg px-2.5 py-1.5">
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-f]{6}$/i.test(identityConfig.primaryText)
+                          ? identityConfig.primaryText
+                          : "#ffffff"
+                      }
+                      onChange={(e) => updateField("primaryText", e.target.value)}
+                      className="w-6 h-6 cursor-pointer bg-transparent border-0"
+                    />
+                    <input
+                      type="text"
+                      value={identityConfig.primaryText.toUpperCase()}
+                      onChange={(e) => handleHexInput("primaryText", e.target.value)}
+                      className="w-full bg-transparent text-xs font-mono text-gray-200 uppercase focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                      BACKGROUND OPACITY
+                    </label>
+                    <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                      {identityConfig.primaryOpacity}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    value={identityConfig.primaryOpacity}
+                    onChange={(e) =>
+                      updateField("primaryOpacity", Number(e.target.value))
+                    }
+                    className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    BORDER WIDTH
+                  </label>
+                  <select
+                    value={identityConfig.primaryBorder}
+                    onChange={(e) =>
+                      updateField("primaryBorder", Number(e.target.value))
+                    }
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                  >
+                    <option value={0} className="bg-[#130d22]">
+                      None (0px)
+                    </option>
+                    <option value={1} className="bg-[#130d22]">
+                      Standard (1px)
+                    </option>
+                    <option value={2} className="bg-[#130d22]">
+                      Thick (2px)
+                    </option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Sub-Card: SECONDARY GALLERY BUTTON COLORS */}
+            <div className="bg-[#09090b] border border-white/10 rounded-xl p-4 space-y-3.5">
+              <span className="block text-[11px] font-bold tracking-wider text-gray-200 uppercase">
+                SECONDARY GALLERY BUTTON COLORS
+              </span>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    BACKGROUND COLOR
+                  </label>
+                  <div className="flex items-center gap-2 bg-[#130d22] border border-white/10 rounded-lg px-2.5 py-1.5">
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-f]{6}$/i.test(identityConfig.secondaryBg)
+                          ? identityConfig.secondaryBg
+                          : "#121216"
+                      }
+                      onChange={(e) => updateField("secondaryBg", e.target.value)}
+                      className="w-6 h-6 cursor-pointer bg-transparent border-0"
+                    />
+                    <input
+                      type="text"
+                      value={identityConfig.secondaryBg.toUpperCase()}
+                      onChange={(e) => handleHexInput("secondaryBg", e.target.value)}
+                      className="w-full bg-transparent text-xs font-mono text-gray-200 uppercase focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    TEXT COLOR
+                  </label>
+                  <div className="flex items-center gap-2 bg-[#130d22] border border-white/10 rounded-lg px-2.5 py-1.5">
+                    <input
+                      type="color"
+                      value={
+                        /^#[0-9a-f]{6}$/i.test(identityConfig.secondaryText)
+                          ? identityConfig.secondaryText
+                          : "#ffffff"
+                      }
+                      onChange={(e) => updateField("secondaryText", e.target.value)}
+                      className="w-6 h-6 cursor-pointer bg-transparent border-0"
+                    />
+                    <input
+                      type="text"
+                      value={identityConfig.secondaryText.toUpperCase()}
+                      onChange={(e) =>
+                        handleHexInput("secondaryText", e.target.value)
+                      }
+                      className="w-full bg-transparent text-xs font-mono text-gray-200 uppercase focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between items-center">
+                  <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+                    BACKGROUND OPACITY
+                  </label>
+                  <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                    {identityConfig.secondaryOpacity}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  value={identityConfig.secondaryOpacity}
+                  onChange={(e) =>
+                    updateField("secondaryOpacity", Number(e.target.value))
+                  }
+                  className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Info Panduan Bawah */}
       <div className="bg-[#130d22]/50 border border-white/5 rounded-xl p-4 flex items-start space-x-3 text-xs text-gray-400">
         <span className="text-yellow-400 font-bold">💡</span>
         <p>
-          <strong className="text-white">How it works:</strong> If a guest touches the screen, chooses templates or begins session, but walks away without touching the screen for <strong className="text-white">{numericCountdown} seconds</strong>, the booth automatically cancels and returns to the initial home screen. Strictly exempt during AI rendering, photo processing, and the final render result screen.
+          <strong className="text-white">How it works:</strong> If a guest touches the
+          screen, chooses templates or begins session, but walks away without touching
+          the screen for{" "}
+          <strong className="text-white">{autoResetSeconds} seconds</strong>, the booth
+          automatically cancels and returns to the initial home screen. Strictly exempt
+          during AI rendering, photo processing, and the final render result screen.
         </p>
       </div>
     </div>

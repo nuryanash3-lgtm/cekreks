@@ -23,10 +23,20 @@ import {
   GitBranch,
   LayoutDashboard,
 } from 'lucide-react';
-import type {
-  EventIdentityConfig,
-  EventSettingsApiResponse,
+import {
+  DEFAULT_EVENT_IDENTITY_CONFIG,
+  type EventIdentityConfig,
+  type EventSettingsApiResponse,
+  type LogoPositionType,
 } from '@/lib/event-settings-types';
+import {
+  getJustifyAlignClass,
+  getLaunchButtonRadius,
+  getLaunchButtonSizeClasses,
+  getLaunchButtonWidthClasses,
+  getLaunchFontFamily,
+  hexToRgba,
+} from '@/lib/launch-ui-helpers';
 
 // --- KONFIGURASI FONT NEXT.JS ---
 const orbitron = Orbitron({
@@ -557,12 +567,132 @@ export default function PhotoboothLaunchingPage() {
     triggerPhotoDownload(url, conceptName);
   }, []);
 
-  const launchBgType = identityConfig?.backgroundType;
-  const launchBgValue = identityConfig?.backgroundValue?.trim() ?? '';
+  const launchConfig = identityConfig ?? DEFAULT_EVENT_IDENTITY_CONFIG;
+  const launchBgType = launchConfig.backgroundType;
+  const launchBgValue = launchConfig.backgroundValue?.trim() ?? '';
   const launchPresetClass =
     launchBgType === 'preset' && /^tpl-[a-z0-9-]+$/i.test(launchBgValue)
       ? launchBgValue
       : null;
+
+  const renderLaunchLogo = (slot: LogoPositionType) => {
+    if (
+      !launchConfig.logoEnabled ||
+      !launchConfig.logoUrl ||
+      launchConfig.logoPos !== slot
+    ) {
+      return null;
+    }
+
+    const justifyClass = getJustifyAlignClass(launchConfig.logoAlign);
+    const spacingClass =
+      slot === 'top' ? 'mb-5' : slot === 'below-title' ? 'mt-5' : 'w-full';
+
+    return (
+      <div className={`w-full flex ${justifyClass} ${spacingClass}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={launchConfig.logoUrl}
+          alt={`${eventTitle} Logo`}
+          style={{
+            height: `${launchConfig.logoSize}px`,
+            opacity: launchConfig.logoOpacity / 100,
+          }}
+          className="object-contain max-w-full transition-all duration-200"
+        />
+      </div>
+    );
+  };
+
+  const renderLaunchButtons = () => {
+    if (!launchConfig.buttonsEnabled) return null;
+
+    if (launchConfig.launchLayout === 'custom-text') {
+      return (
+        <button
+          type="button"
+          onClick={() => navigateTo('concept')}
+          className="px-6 py-3 text-sm md:text-base font-tech font-bold tracking-[0.25em] text-white uppercase animate-pulse hover:text-purple-300 transition cursor-pointer"
+        >
+          {launchConfig.customStartText || 'TAP SCREEN TO START'}
+        </button>
+      );
+    }
+
+    if (launchConfig.launchLayout === 'touch-anywhere') {
+      return (
+        <div className="flex flex-col items-center gap-2 text-gray-200 animate-pulse pointer-events-none">
+          <Sparkles className="w-7 h-7 text-purple-400" />
+          <span className="text-xs font-mono tracking-[0.25em] uppercase">
+            TOUCH ANYWHERE TO START
+          </span>
+        </div>
+      );
+    }
+
+    const sizeClass = getLaunchButtonSizeClasses(launchConfig.btnSize, 'full');
+    const widthClass = getLaunchButtonWidthClasses(launchConfig.btnWidth, 'full');
+    const radiusStyle = getLaunchButtonRadius(launchConfig.btnShape);
+    const primaryBgRgba = hexToRgba(
+      launchConfig.primaryBg,
+      launchConfig.primaryOpacity
+    );
+    const primaryGlow = launchConfig.btnGlow
+      ? `0 0 24px ${hexToRgba(launchConfig.primaryBg, 0.75)}`
+      : 'none';
+    const secBgRgba = hexToRgba(
+      launchConfig.secondaryBg,
+      launchConfig.secondaryOpacity
+    );
+
+    return (
+      <div
+        className={`flex flex-col sm:flex-row items-center justify-center gap-4 ${
+          launchConfig.btnWidth === 'full' ? 'w-full max-w-xl' : 'w-full max-w-lg'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => navigateTo('concept')}
+          style={{
+            backgroundColor: primaryBgRgba,
+            color: launchConfig.primaryText,
+            borderRadius: radiusStyle,
+            border: `${launchConfig.primaryBorder}px solid rgba(255,255,255,0.25)`,
+            boxShadow: primaryGlow,
+          }}
+          className={`${sizeClass} ${widthClass} font-tech font-bold tracking-widest uppercase transition-transform active:scale-95 hover:brightness-110 flex items-center justify-center cursor-pointer`}
+        >
+          {launchConfig.launchLabel || 'LAUNCH'}
+        </button>
+
+        {launchConfig.launchLayout === 'launch-gallery' &&
+          launchConfig.enableGalleryBtn && (
+            <button
+              type="button"
+              onClick={() => navigateTo('gallery')}
+              style={{
+                backgroundColor: secBgRgba,
+                color: launchConfig.secondaryText,
+                borderRadius: radiusStyle,
+                border: '1px solid rgba(255,255,255,0.25)',
+              }}
+              className={`${sizeClass} ${widthClass} font-tech font-bold tracking-widest uppercase backdrop-blur-md transition-transform active:scale-95 hover:brightness-110 flex items-center justify-center cursor-pointer`}
+            >
+              {launchConfig.galleryLabel || 'GALLERY'}
+            </button>
+          )}
+      </div>
+    );
+  };
+
+  const openingVerticalClass =
+    (launchConfig.typographyEnabled ? launchConfig.titleVPos : 'center') === 'top'
+      ? 'justify-start pt-6 md:pt-10'
+      : (launchConfig.typographyEnabled ? launchConfig.titleVPos : 'center') ===
+          'bottom'
+        ? 'justify-end pb-6 md:pb-10'
+        : 'justify-center';
 
   return (
     <div
@@ -598,7 +728,10 @@ export default function PhotoboothLaunchingPage() {
               className="w-full h-full object-cover"
             />
           ) : null}
-          <div className="absolute inset-0 bg-black/45" />
+          <div
+            className="absolute inset-0 bg-black transition-opacity duration-200"
+            style={{ opacity: (launchConfig.backgroundDimmer ?? 40) / 100 }}
+          />
         </div>
       )}
       {/* GLOBAL CUSTOM STYLES FOR NEON & POLYGONAL THEME */}
@@ -691,25 +824,27 @@ export default function PhotoboothLaunchingPage() {
         )}
 
         <div className="flex items-center space-x-3">
-          <button
-            type="button"
-            onClick={toggleFullScreen}
-            aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
-            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
-            className="flex items-center gap-1.5 bg-black/60 hover:bg-black/90 border border-white/20 px-3 py-2 rounded-lg text-xs font-tech text-gray-200 hover:text-white uppercase tracking-wider transition cursor-pointer"
-          >
-            {isFullscreen ? (
-              <>
-                <Minimize className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">EXIT FULL SCREEN</span>
-              </>
-            ) : (
-              <>
-                <Maximize className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">FULL SCREEN</span>
-              </>
-            )}
-          </button>
+          {(currentScreen !== 'opening' || launchConfig.enableFullscreenBtn) && (
+            <button
+              type="button"
+              onClick={toggleFullScreen}
+              aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+              title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+              className="flex items-center gap-1.5 bg-black/60 hover:bg-black/90 border border-white/20 px-3 py-2 rounded-lg text-xs font-tech text-gray-200 hover:text-white uppercase tracking-wider transition cursor-pointer"
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">EXIT FULL SCREEN</span>
+                </>
+              ) : (
+                <>
+                  <Maximize className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">FULL SCREEN</span>
+                </>
+              )}
+            </button>
+          )}
 
           {currentScreen !== 'opening' && (
             <button
@@ -721,104 +856,177 @@ export default function PhotoboothLaunchingPage() {
             </button>
           )}
 
-          <div ref={settingsMenuRef} className="relative">
-            <button
-              type="button"
-              aria-label="Settings Menu"
-              aria-haspopup="menu"
-              aria-expanded={isSettingsMenuOpen}
-              onClick={() => setIsSettingsMenuOpen((prev) => !prev)}
-              className={`bg-black/60 hover:bg-black/90 border px-2.5 py-2 rounded-lg transition cursor-pointer ${
-                isSettingsMenuOpen
-                  ? 'border-purple-400 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)]'
-                  : 'border-white/20 text-gray-200 hover:text-white'
-              }`}
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-
-            {isSettingsMenuOpen && (
-              <div
-                role="menu"
-                aria-label="Event Navigation Settings"
-                className="absolute right-0 mt-2 w-56 rounded-xl bg-[#0d0b14]/95 backdrop-blur-md border border-purple-500/30 shadow-[0_10px_40px_rgba(0,0,0,0.75)] py-1.5 z-50"
+          {(currentScreen !== 'opening' || launchConfig.enableSettingsBtn) && (
+            <div ref={settingsMenuRef} className="relative">
+              <button
+                type="button"
+                aria-label="Settings Menu"
+                aria-haspopup="menu"
+                aria-expanded={isSettingsMenuOpen}
+                onClick={() => setIsSettingsMenuOpen((prev) => !prev)}
+                className={`bg-black/60 hover:bg-black/90 border px-2.5 py-2 rounded-lg transition cursor-pointer ${
+                  isSettingsMenuOpen
+                    ? 'border-purple-400 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)]'
+                    : 'border-white/20 text-gray-200 hover:text-white'
+                }`}
               >
-                {kode && (
-                  <>
-                    <Link
-                      href={`/event/${encodeURIComponent(kode)}/settings`}
-                      role="menuitem"
-                      onClick={() => setIsSettingsMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
-                    >
-                      <Sliders className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <span>Settings Event</span>
-                    </Link>
-                    <Link
-                      href={`/event/${encodeURIComponent(kode)}/settings/concepts`}
-                      role="menuitem"
-                      onClick={() => setIsSettingsMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <span>Settings Concepts</span>
-                    </Link>
-                    <Link
-                      href={`/event/${encodeURIComponent(kode)}/settings/interactive-flow`}
-                      role="menuitem"
-                      onClick={() => setIsSettingsMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
-                    >
-                      <GitBranch className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <span>Interactive Flow</span>
-                    </Link>
-                    <div className="my-1 border-t border-white/10" />
-                  </>
-                )}
-                <Link
-                  href="/event"
-                  role="menuitem"
-                  onClick={() => setIsSettingsMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                <Settings className="w-4 h-4" />
+              </button>
+
+              {isSettingsMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Event Navigation Settings"
+                  className="absolute right-0 mt-2 w-56 rounded-xl bg-[#0d0b14]/95 backdrop-blur-md border border-purple-500/30 shadow-[0_10px_40px_rgba(0,0,0,0.75)] py-1.5 z-50"
                 >
-                  <LayoutDashboard className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                  <span>Dashboard</span>
-                </Link>
-              </div>
-            )}
-          </div>
+                  {kode && (
+                    <>
+                      <Link
+                        href={`/event/${encodeURIComponent(kode)}/settings`}
+                        role="menuitem"
+                        onClick={() => setIsSettingsMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                      >
+                        <Sliders className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                        <span>Settings Event</span>
+                      </Link>
+                      <Link
+                        href={`/event/${encodeURIComponent(kode)}/settings/concepts`}
+                        role="menuitem"
+                        onClick={() => setIsSettingsMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                        <span>Settings Concepts</span>
+                      </Link>
+                      <Link
+                        href={`/event/${encodeURIComponent(kode)}/settings/interactive-flow`}
+                        role="menuitem"
+                        onClick={() => setIsSettingsMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                      >
+                        <GitBranch className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                        <span>Interactive Flow</span>
+                      </Link>
+                      <div className="my-1 border-t border-white/10" />
+                    </>
+                  )}
+                  <Link
+                    href="/event"
+                    role="menuitem"
+                    onClick={() => setIsSettingsMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                  >
+                    <LayoutDashboard className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                    <span>Dashboard</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </header>
 
       {/* MAIN CONTAINER FOR SCREENS */}
-      <main className="relative z-10 flex-1 flex items-center justify-center w-full px-4 py-2">
+      <main
+        onClick={() => {
+          if (
+            currentScreen === 'opening' &&
+            launchConfig.launchLayout === 'touch-anywhere'
+          ) {
+            navigateTo('concept');
+          }
+        }}
+        className={`relative z-10 flex-1 flex items-center justify-center w-full px-4 py-2 ${
+          currentScreen === 'opening' &&
+          launchConfig.launchLayout === 'touch-anywhere'
+            ? 'cursor-pointer'
+            : ''
+        }`}
+      >
         {/* 1. OPENING SCREEN */}
         {currentScreen === 'opening' && (
-          <section className="w-full max-w-4xl flex flex-col items-center justify-center text-center space-y-8 py-12 transition-all duration-500">
-            <div className="space-y-3">
-              <h1 className="text-5xl md:text-7xl font-black font-tech tracking-wider italic neon-text-purple">
-                {eventTitle}
-              </h1>
-              {eventDescription && (
-                <p className="text-sm md:text-base text-gray-200/90 max-w-xl mx-auto drop-shadow">
-                  {eventDescription}
-                </p>
+          <section className="w-full max-w-4xl min-h-[calc(100vh-140px)] flex flex-col justify-between py-6 transition-all duration-500">
+            <div className={`flex-1 flex flex-col w-full ${openingVerticalClass}`}>
+              {renderLaunchLogo('top')}
+
+              <div className="space-y-3 w-full">
+                {launchConfig.enableEventName && (
+                  <h1
+                    style={
+                      launchConfig.typographyEnabled
+                        ? {
+                            fontFamily: getLaunchFontFamily(launchConfig.titleFont),
+                            fontSize: `clamp(${Math.round(
+                              launchConfig.titleSize * 0.85
+                            )}px, 5vw, ${Math.round(launchConfig.titleSize * 1.45)}px)`,
+                            color: launchConfig.titleColor,
+                            opacity: launchConfig.titleOpacity / 100,
+                            textAlign: launchConfig.titleAlign,
+                            textShadow: launchConfig.titleGlow
+                              ? `0 0 22px ${hexToRgba(
+                                  launchConfig.primaryBg,
+                                  0.85
+                                )}, 0 4px 16px rgba(0,0,0,0.9)`
+                              : '0 2px 10px rgba(0,0,0,0.8)',
+                          }
+                        : {
+                            fontFamily: 'var(--font-inter), sans-serif',
+                            fontSize: 'clamp(28px, 5vw, 52px)',
+                            color: '#ffffff',
+                            opacity: 1,
+                            textAlign: 'center',
+                          }
+                    }
+                    className="font-black uppercase tracking-wider leading-tight break-words w-full"
+                  >
+                    {eventTitle}
+                  </h1>
+                )}
+
+                {launchConfig.enableEventDesc && eventDescription && (
+                  <p
+                    style={
+                      launchConfig.typographyEnabled
+                        ? {
+                            fontFamily: getLaunchFontFamily(launchConfig.descFont),
+                            fontSize: `${Math.round(launchConfig.descSize * 1.15)}px`,
+                            letterSpacing: launchConfig.descSpacing,
+                            color: launchConfig.descColor,
+                            opacity: launchConfig.descOpacity / 100,
+                            textAlign: launchConfig.descAlign,
+                          }
+                        : {
+                            fontFamily: 'var(--font-inter), sans-serif',
+                            fontSize: '14px',
+                            color: '#e5e7eb',
+                            opacity: 0.9,
+                            textAlign: 'center',
+                          }
+                    }
+                    className="uppercase leading-relaxed break-words w-full drop-shadow"
+                  >
+                    {eventDescription}
+                  </p>
+                )}
+              </div>
+
+              {renderLaunchLogo('below-title')}
+
+              {launchConfig.buttonsEnabled && launchConfig.btnPos === 'below-title' && (
+                <div className="mt-8 flex justify-center w-full">
+                  {renderLaunchButtons()}
+                </div>
               )}
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-md pt-6">
-              <button
-                onClick={() => navigateTo('concept')}
-                className="w-full sm:w-1/2 py-3.5 px-6 neon-btn-purple text-white font-tech font-bold text-sm tracking-widest uppercase rounded-md"
-              >
-                LAUNCH
-              </button>
-              <button
-                onClick={() => navigateTo('gallery')}
-                className="w-full sm:w-1/2 py-3.5 px-6 bg-transparent hover:bg-white/5 border border-white/30 text-white font-tech font-bold text-sm tracking-widest uppercase rounded-md transition"
-              >
-                GALLERY
-              </button>
+            <div className="w-full flex flex-col items-center gap-4 pt-6">
+              {launchConfig.buttonsEnabled && launchConfig.btnPos === 'bottom' && (
+                <div className="w-full flex justify-center">
+                  {renderLaunchButtons()}
+                </div>
+              )}
+              {renderLaunchLogo('bottom')}
             </div>
           </section>
         )}

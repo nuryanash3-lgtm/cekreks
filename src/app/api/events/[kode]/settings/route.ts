@@ -10,6 +10,8 @@ import {
   isDefaultVideoTemplateUrl,
   normalizeIdentityConfig,
   normalizeOutputConfig,
+  normalizeScreenKonvensionalConfig,
+  type ScreenKonvensionalConfig,
 } from "@/lib/event-settings-types";
 import { getSession } from "@/lib/session";
 
@@ -41,6 +43,27 @@ function isAllowedMediaValue(
   try {
     const parsed = new URL(value);
     return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedLogoUrl(value: string): boolean {
+  if (!value) return true;
+  if (value.startsWith("/uploads/events/") && !value.includes("..")) {
+    return true;
+  }
+  if (
+    /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,[a-z0-9+/=]+$/i.test(
+      value
+    ) &&
+    value.length <= 3_000_000
+  ) {
+    return true;
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
   } catch {
     return false;
   }
@@ -133,6 +156,9 @@ export async function GET(
       settings: {
         identityConfig: normalizeIdentityConfig(settingsRow?.identityConfig),
         outputConfig: normalizeOutputConfig(settingsRow?.outputConfig),
+        screenEditorConfig: normalizeScreenKonvensionalConfig(
+          settingsRow?.screenEditorConfig
+        ),
       },
     });
   } catch (error) {
@@ -206,6 +232,7 @@ export async function PATCH(
       description?: unknown;
       identityConfig?: unknown;
       outputConfig?: unknown;
+      screenEditorConfig?: unknown;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -282,6 +309,16 @@ export async function PATCH(
           { status: 400 }
         );
       }
+
+      if (!isAllowedLogoUrl(normalizedIdentity.logoUrl)) {
+        return NextResponse.json<EventSettingsApiResponse>(
+          {
+            ok: false,
+            error: "URL logo tidak valid atau ukuran file terlalu besar.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     let normalizedOutput: EventOutputConfig | null = null;
@@ -311,10 +348,26 @@ export async function PATCH(
       normalizedOutput = normalizeOutputConfig(rawOutput);
     }
 
+    let normalizedScreen: ScreenKonvensionalConfig | null = null;
+    if (body.screenEditorConfig !== undefined) {
+      if (
+        !body.screenEditorConfig ||
+        typeof body.screenEditorConfig !== "object" ||
+        Array.isArray(body.screenEditorConfig)
+      ) {
+        return NextResponse.json<EventSettingsApiResponse>(
+          { ok: false, error: "Konfigurasi Screen Konvensional tidak valid." },
+          { status: 400 }
+        );
+      }
+      normalizedScreen = normalizeScreenKonvensionalConfig(body.screenEditorConfig);
+    }
+
     if (
       Object.keys(eventUpdates).length === 0 &&
       !normalizedIdentity &&
-      !normalizedOutput
+      !normalizedOutput &&
+      !normalizedScreen
     ) {
       return NextResponse.json<EventSettingsApiResponse>(
         { ok: false, error: "Tidak ada perubahan yang diberikan." },
@@ -357,12 +410,13 @@ export async function PATCH(
       }
 
       let savedSettingsRow = existingRow;
-      if (finalIdentity || normalizedOutput) {
+      if (finalIdentity || normalizedOutput || normalizedScreen) {
         const now = new Date();
         const insertValues: {
           eventId: string;
           identityConfig?: Record<string, unknown>;
           outputConfig?: Record<string, unknown>;
+          screenEditorConfig?: Record<string, unknown>;
           updatedAt: Date;
         } = {
           eventId: event.id,
@@ -371,6 +425,7 @@ export async function PATCH(
         const updateSet: {
           identityConfig?: Record<string, unknown>;
           outputConfig?: Record<string, unknown>;
+          screenEditorConfig?: Record<string, unknown>;
           updatedAt: Date;
         } = {
           updatedAt: now,
@@ -386,6 +441,11 @@ export async function PATCH(
           insertValues.outputConfig = outputRecord;
           updateSet.outputConfig = outputRecord;
         }
+        if (normalizedScreen) {
+          const screenRecord = normalizedScreen as unknown as Record<string, unknown>;
+          insertValues.screenEditorConfig = screenRecord;
+          updateSet.screenEditorConfig = screenRecord;
+        }
 
         const [upserted] = await tx
           .insert(eventSettings)
@@ -400,6 +460,9 @@ export async function PATCH(
 
       const savedIdentity = normalizeIdentityConfig(savedSettingsRow?.identityConfig);
       const savedOutput = normalizeOutputConfig(savedSettingsRow?.outputConfig);
+      const savedScreen = normalizeScreenKonvensionalConfig(
+        savedSettingsRow?.screenEditorConfig
+      );
 
       await tx.insert(activityLogs).values({
         userId: session.sub,
@@ -413,10 +476,11 @@ export async function PATCH(
           title: currentEvent.title,
           backgroundType: savedIdentity.backgroundType,
           aspectRatio: savedOutput.aspectRatio,
+          activeCaptureMode: savedScreen.activeMode,
         },
       });
 
-      return { currentEvent, savedIdentity, savedOutput };
+      return { currentEvent, savedIdentity, savedOutput, savedScreen };
     });
 
     return NextResponse.json<EventSettingsApiResponse>({
@@ -431,6 +495,7 @@ export async function PATCH(
       settings: {
         identityConfig: result.savedIdentity,
         outputConfig: result.savedOutput,
+        screenEditorConfig: result.savedScreen,
       },
     });
   } catch (error) {
