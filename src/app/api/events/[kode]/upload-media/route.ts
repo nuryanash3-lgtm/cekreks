@@ -91,12 +91,32 @@ async function persistUploadedMediaItem(params: {
   };
   originalName: string;
   storageProvider: "cloudflare-r2" | "cloudflare-r2-presigned";
+  usage?: "background" | "logo";
 }): Promise<{
-  newItem: CustomBackgroundMediaItem;
-  customBackgrounds: CustomBackgroundMediaItem[];
+  newItem?: CustomBackgroundMediaItem;
+  customBackgrounds?: CustomBackgroundMediaItem[];
 }> {
-  const { session, event, saved, originalName, storageProvider } = params;
+  const { session, event, saved, originalName, storageProvider, usage = "background" } = params;
   const displayName = originalName.trim() || saved.fileName;
+
+  if (usage === "logo") {
+    await db.insert(activityLogs).values({
+      userId: session.sub,
+      eventId: event.id,
+      actorName: session.name,
+      action: "UPLOAD_EVENT_LOGO",
+      tokensDelta: 0,
+      status: "success",
+      metadata: {
+        code: event.code,
+        url: saved.url,
+        sizeBytes: saved.sizeBytes,
+        originalName: displayName,
+        storageProvider,
+      },
+    });
+    return {};
+  }
 
   const newItem: CustomBackgroundMediaItem = {
     id: crypto.randomUUID(),
@@ -216,6 +236,7 @@ export async function POST(
       const body = (await req.json().catch(() => null)) as {
         action?: unknown;
         kind?: unknown;
+        usage?: unknown;
         mimeType?: unknown;
         sizeBytes?: unknown;
         objectKey?: unknown;
@@ -229,8 +250,13 @@ export async function POST(
         );
       }
 
+      const usage = body.usage === "logo" ? "logo" : "background";
       const expectedKind =
-        body.kind === "image" || body.kind === "video" ? body.kind : undefined;
+        usage === "logo"
+          ? "image"
+          : body.kind === "image" || body.kind === "video"
+            ? body.kind
+            : undefined;
 
       if (body.action === "presign") {
         const mimeType =
@@ -306,6 +332,7 @@ export async function POST(
           saved: verified,
           originalName,
           storageProvider: "cloudflare-r2-presigned",
+          usage,
         });
 
         return NextResponse.json<UploadedEventMediaResponse>({
@@ -318,8 +345,8 @@ export async function POST(
             mimeType: verified.mimeType,
             sizeBytes: verified.sizeBytes,
           },
-          item: newItem,
-          customBackgrounds,
+          ...(newItem ? { item: newItem } : {}),
+          ...(customBackgrounds ? { customBackgrounds } : {}),
         });
       }
 
@@ -347,8 +374,14 @@ export async function POST(
     }
 
     const rawKind = formData.get("kind");
+    const rawUsage = formData.get("usage");
+    const usage = rawUsage === "logo" ? "logo" : "background";
     const expectedKind =
-      rawKind === "image" || rawKind === "video" ? rawKind : undefined;
+      usage === "logo"
+        ? "image"
+        : rawKind === "image" || rawKind === "video"
+          ? rawKind
+          : undefined;
 
     const mimeType = rawFile.type.trim().toLowerCase();
     const validationError = validateKindAndMime(
@@ -377,6 +410,7 @@ export async function POST(
       saved,
       originalName: rawFile.name,
       storageProvider: "cloudflare-r2",
+      usage,
     });
 
     return NextResponse.json<UploadedEventMediaResponse>({
@@ -389,8 +423,8 @@ export async function POST(
         mimeType: saved.mimeType,
         sizeBytes: saved.sizeBytes,
       },
-      item: newItem,
-      customBackgrounds,
+      ...(newItem ? { item: newItem } : {}),
+      ...(customBackgrounds ? { customBackgrounds } : {}),
     });
   } catch (error) {
     if (

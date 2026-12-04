@@ -81,6 +81,21 @@ export interface CustomBackgroundMediaItem {
   createdAt?: string;
 }
 
+export type LaunchLayoutType =
+  | "launch-gallery"
+  | "launch-only"
+  | "custom-text"
+  | "touch-anywhere";
+export type AlignType = "left" | "center" | "right";
+export type TitleVPosType = "top" | "center" | "bottom";
+export type LogoPositionType = "top" | "below-title" | "bottom";
+export type ButtonSizeType = "sm" | "md" | "lg";
+export type ButtonWidthType = "auto" | "medium" | "wide" | "full";
+export type ButtonShapeType = "sharp" | "rounded" | "pill" | "square";
+export type ButtonPositionType = "below-title" | "bottom";
+export type TitleFontType = "font-display" | "font-sans" | "font-mono" | "font-serif";
+export type DescFontType = "font-sans" | "font-mono" | "font-display" | "font-editorial";
+
 export interface EventIdentityConfig {
   autoReset: boolean;
   autoResetSeconds: number;
@@ -88,6 +103,58 @@ export interface EventIdentityConfig {
   backgroundValue: string;
   backgroundName: string;
   customBackgrounds: CustomBackgroundMediaItem[];
+  backgroundDimmer: number;
+
+  // Launch Screen Visibility & Layout
+  enableEventName: boolean;
+  enableEventDesc: boolean;
+  enableGalleryBtn: boolean;
+  enableSettingsBtn: boolean;
+  enableFullscreenBtn: boolean;
+  launchLayout: LaunchLayoutType;
+  customStartText: string;
+  launchLabel: string;
+  galleryLabel: string;
+
+  // Event Name & Description Typography
+  typographyEnabled: boolean;
+  titleGlow: boolean;
+  titleSize: number;
+  titleFont: TitleFontType;
+  titleVPos: TitleVPosType;
+  titleAlign: AlignType;
+  titleColor: string;
+  titleOpacity: number;
+
+  descSize: number;
+  descFont: DescFontType;
+  descSpacing: string;
+  descAlign: AlignType;
+  descColor: string;
+  descOpacity: number;
+
+  // Logo Configuration
+  logoEnabled: boolean;
+  logoUrl: string;
+  logoSize: number;
+  logoPos: LogoPositionType;
+  logoAlign: AlignType;
+  logoOpacity: number;
+
+  // Buttons Styling & Shape
+  buttonsEnabled: boolean;
+  btnSize: ButtonSizeType;
+  btnWidth: ButtonWidthType;
+  btnShape: ButtonShapeType;
+  btnPos: ButtonPositionType;
+  btnGlow: boolean;
+  primaryBg: string;
+  primaryText: string;
+  primaryOpacity: number;
+  primaryBorder: number;
+  secondaryBg: string;
+  secondaryText: string;
+  secondaryOpacity: number;
 }
 
 export const DEFAULT_EVENT_IDENTITY_CONFIG: EventIdentityConfig = {
@@ -97,6 +164,166 @@ export const DEFAULT_EVENT_IDENTITY_CONFIG: EventIdentityConfig = {
   backgroundValue: buildDefaultVideoTemplateUrl("video1.mp4"),
   backgroundName: "Video 1",
   customBackgrounds: [],
+  backgroundDimmer: 40,
+
+  enableEventName: true,
+  enableEventDesc: true,
+  enableGalleryBtn: true,
+  enableSettingsBtn: true,
+  enableFullscreenBtn: true,
+  launchLayout: "launch-gallery",
+  customStartText: "TAP SCREEN TO START",
+  launchLabel: "LAUNCH",
+  galleryLabel: "GALLERY",
+
+  typographyEnabled: true,
+  titleGlow: true,
+  titleSize: 36,
+  titleFont: "font-display",
+  titleVPos: "center",
+  titleAlign: "center",
+  titleColor: "#ffffff",
+  titleOpacity: 100,
+
+  descSize: 12,
+  descFont: "font-sans",
+  descSpacing: "0.15em",
+  descAlign: "center",
+  descColor: "#d1d5db",
+  descOpacity: 85,
+
+  logoEnabled: true,
+  logoUrl: "",
+  logoSize: 64,
+  logoPos: "top",
+  logoAlign: "center",
+  logoOpacity: 100,
+
+  buttonsEnabled: true,
+  btnSize: "md",
+  btnWidth: "medium",
+  btnShape: "sharp",
+  btnPos: "below-title",
+  btnGlow: true,
+  primaryBg: "#9333ea",
+  primaryText: "#ffffff",
+  primaryOpacity: 100,
+  primaryBorder: 1,
+  secondaryBg: "#121216",
+  secondaryText: "#ffffff",
+  secondaryOpacity: 80,
+};
+
+export type CaptureMode = "photo" | "gif" | "boomerang" | "video";
+export type KonvensionalAspectRatio = "9:16" | "3:4" | "1:1" | "16:9";
+export type KonvensionalRotation = "0" | "90" | "180" | "270";
+
+export interface ScreenKonvensionalConfig {
+  activeMode: CaptureMode;
+  orientation: "portrait" | "landscape";
+  aspectRatio: KonvensionalAspectRatio;
+  showLive: boolean;
+  cropLive: boolean;
+  mirrorLive: boolean;
+  rotation: KonvensionalRotation;
+  autoTrigger: boolean;
+  flashWhite: boolean;
+  cancelBtn: boolean;
+  countdownColor: string;
+  thumbnails: boolean;
+  thumbPos: "bottom" | "top";
+  modesEnabled: {
+    photo: boolean;
+    gif: boolean;
+    boomerang: boolean;
+    video: boolean;
+  };
+  photoSettings: {
+    before1: number;
+    beforeOther: number;
+    preview: number;
+    alsoGif: boolean;
+  };
+  gifSettings: {
+    size: string;
+    before1: number;
+    beforeOther: number;
+    preview: number;
+    delay: number;
+    reverse: boolean;
+    photosToCapture: number;
+  };
+  boomSettings: {
+    size: string;
+    countdown: number;
+    delay: number;
+    duration: number;
+  };
+  videoSettings: {
+    orientation: string;
+    size: string;
+    quality: number;
+    type: "video" | "360";
+    clips: number;
+    countdown1: number;
+    countdownOther: number;
+    recordOnMotion: boolean;
+    duration: number;
+  };
+}
+
+export const DEFAULT_SCREEN_KONVENSIONAL_CONFIG: ScreenKonvensionalConfig = {
+  activeMode: "photo",
+  orientation: "portrait",
+  aspectRatio: "9:16",
+  showLive: true,
+  cropLive: true,
+  mirrorLive: true,
+  rotation: "0",
+  autoTrigger: true,
+  flashWhite: true,
+  cancelBtn: true,
+  countdownColor: "#ffffff",
+  thumbnails: true,
+  thumbPos: "bottom",
+  modesEnabled: {
+    photo: true,
+    gif: false,
+    boomerang: false,
+    video: false,
+  },
+  photoSettings: {
+    before1: 2,
+    beforeOther: 4,
+    preview: 2,
+    alsoGif: false,
+  },
+  gifSettings: {
+    size: "Regular (720x480)",
+    before1: 5,
+    beforeOther: 5,
+    preview: 3,
+    delay: 500,
+    reverse: false,
+    photosToCapture: 4,
+  },
+  boomSettings: {
+    size: "Regular (720x480)",
+    countdown: 5,
+    delay: 24,
+    duration: 2,
+  },
+  videoSettings: {
+    orientation: "0 degrees",
+    size: "1280x720",
+    quality: 80,
+    type: "video",
+    clips: 1,
+    countdown1: 5,
+    countdownOther: 3,
+    recordOnMotion: false,
+    duration: 10,
+  },
 };
 
 export const OUTPUT_ASPECT_RATIOS = [
@@ -179,6 +406,7 @@ export interface EventSettingsApiResponse {
   settings?: {
     identityConfig: EventIdentityConfig;
     outputConfig: EventOutputConfig;
+    screenEditorConfig?: ScreenKonvensionalConfig;
   };
 }
 
@@ -249,6 +477,46 @@ function normalizeCustomBackgrounds(raw: unknown): CustomBackgroundMediaItem[] {
   return items;
 }
 
+function normalizeBool(value: unknown, fallback: boolean): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function normalizeStr(value: unknown, fallback: string, maxLen = 200): string {
+  if (typeof value !== "string") return fallback;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, maxLen) : fallback;
+}
+
+function normalizeHexColor(value: unknown, fallback: string): string {
+  if (typeof value !== "string") return fallback;
+  let clean = value.trim();
+  if (!clean.startsWith("#")) clean = `#${clean}`;
+  if (/^#[0-9a-f]{3}$/i.test(clean)) {
+    const [r, g, b] = clean.slice(1).split("");
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  return /^#[0-9a-f]{6}$/i.test(clean) ? clean.toLowerCase() : fallback;
+}
+
+function normalizeRange(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(num)));
+}
+
+function normalizeChoice<T extends string | number>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: T
+): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
+}
+
 export function normalizeIdentityConfig(raw: unknown): EventIdentityConfig {
   if (!raw || typeof raw !== "object") {
     return {
@@ -258,16 +526,16 @@ export function normalizeIdentityConfig(raw: unknown): EventIdentityConfig {
   }
 
   const obj = raw as Record<string, unknown>;
-  const autoReset =
-    typeof obj.autoReset === "boolean"
-      ? obj.autoReset
-      : DEFAULT_EVENT_IDENTITY_CONFIG.autoReset;
-
-  const rawSeconds = Number(obj.autoResetSeconds);
-  const autoResetSeconds =
-    Number.isFinite(rawSeconds) && rawSeconds >= 15 && rawSeconds <= 120
-      ? Math.round(rawSeconds)
-      : DEFAULT_EVENT_IDENTITY_CONFIG.autoResetSeconds;
+  const autoReset = normalizeBool(
+    obj.autoReset,
+    DEFAULT_EVENT_IDENTITY_CONFIG.autoReset
+  );
+  const autoResetSeconds = normalizeRange(
+    obj.autoResetSeconds,
+    15,
+    120,
+    DEFAULT_EVENT_IDENTITY_CONFIG.autoResetSeconds
+  );
 
   const backgroundType: IdentityBackgroundType =
     obj.backgroundType === "image" ||
@@ -298,5 +566,370 @@ export function normalizeIdentityConfig(raw: unknown): EventIdentityConfig {
     backgroundValue,
     backgroundName,
     customBackgrounds,
+    backgroundDimmer: normalizeRange(
+      obj.backgroundDimmer,
+      0,
+      95,
+      DEFAULT_EVENT_IDENTITY_CONFIG.backgroundDimmer
+    ),
+
+    enableEventName: normalizeBool(
+      obj.enableEventName,
+      DEFAULT_EVENT_IDENTITY_CONFIG.enableEventName
+    ),
+    enableEventDesc: normalizeBool(
+      obj.enableEventDesc,
+      DEFAULT_EVENT_IDENTITY_CONFIG.enableEventDesc
+    ),
+    enableGalleryBtn: normalizeBool(
+      obj.enableGalleryBtn,
+      DEFAULT_EVENT_IDENTITY_CONFIG.enableGalleryBtn
+    ),
+    enableSettingsBtn: normalizeBool(
+      obj.enableSettingsBtn,
+      DEFAULT_EVENT_IDENTITY_CONFIG.enableSettingsBtn
+    ),
+    enableFullscreenBtn: normalizeBool(
+      obj.enableFullscreenBtn,
+      DEFAULT_EVENT_IDENTITY_CONFIG.enableFullscreenBtn
+    ),
+    launchLayout: normalizeChoice(
+      obj.launchLayout,
+      ["launch-gallery", "launch-only", "custom-text", "touch-anywhere"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.launchLayout
+    ),
+    customStartText: normalizeStr(
+      obj.customStartText,
+      DEFAULT_EVENT_IDENTITY_CONFIG.customStartText,
+      120
+    ),
+    launchLabel: normalizeStr(
+      obj.launchLabel,
+      DEFAULT_EVENT_IDENTITY_CONFIG.launchLabel,
+      60
+    ),
+    galleryLabel: normalizeStr(
+      obj.galleryLabel,
+      DEFAULT_EVENT_IDENTITY_CONFIG.galleryLabel,
+      60
+    ),
+
+    typographyEnabled: normalizeBool(
+      obj.typographyEnabled,
+      DEFAULT_EVENT_IDENTITY_CONFIG.typographyEnabled
+    ),
+    titleGlow: normalizeBool(
+      obj.titleGlow,
+      DEFAULT_EVENT_IDENTITY_CONFIG.titleGlow
+    ),
+    titleSize: normalizeChoice(
+      Number(obj.titleSize),
+      [22, 28, 36, 44] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.titleSize
+    ),
+    titleFont: normalizeChoice(
+      obj.titleFont,
+      ["font-display", "font-sans", "font-mono", "font-serif"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.titleFont
+    ),
+    titleVPos: normalizeChoice(
+      obj.titleVPos,
+      ["top", "center", "bottom"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.titleVPos
+    ),
+    titleAlign: normalizeChoice(
+      obj.titleAlign,
+      ["left", "center", "right"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.titleAlign
+    ),
+    titleColor: normalizeHexColor(
+      obj.titleColor,
+      DEFAULT_EVENT_IDENTITY_CONFIG.titleColor
+    ),
+    titleOpacity: normalizeRange(
+      obj.titleOpacity,
+      10,
+      100,
+      DEFAULT_EVENT_IDENTITY_CONFIG.titleOpacity
+    ),
+
+    descSize: normalizeChoice(
+      Number(obj.descSize),
+      [10, 12, 15, 18] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.descSize
+    ),
+    descFont: normalizeChoice(
+      obj.descFont,
+      ["font-sans", "font-mono", "font-display", "font-editorial"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.descFont
+    ),
+    descSpacing: normalizeChoice(
+      obj.descSpacing,
+      ["0.02em", "0.15em", "0.28em"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.descSpacing
+    ),
+    descAlign: normalizeChoice(
+      obj.descAlign,
+      ["left", "center", "right"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.descAlign
+    ),
+    descColor: normalizeHexColor(
+      obj.descColor,
+      DEFAULT_EVENT_IDENTITY_CONFIG.descColor
+    ),
+    descOpacity: normalizeRange(
+      obj.descOpacity,
+      10,
+      100,
+      DEFAULT_EVENT_IDENTITY_CONFIG.descOpacity
+    ),
+
+    logoEnabled: normalizeBool(
+      obj.logoEnabled,
+      DEFAULT_EVENT_IDENTITY_CONFIG.logoEnabled
+    ),
+    logoUrl:
+      typeof obj.logoUrl === "string" ? obj.logoUrl.trim() : "",
+    logoSize: normalizeChoice(
+      Number(obj.logoSize),
+      [32, 48, 64, 88, 112] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.logoSize
+    ),
+    logoPos: normalizeChoice(
+      obj.logoPos,
+      ["top", "below-title", "bottom"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.logoPos
+    ),
+    logoAlign: normalizeChoice(
+      obj.logoAlign,
+      ["left", "center", "right"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.logoAlign
+    ),
+    logoOpacity: normalizeRange(
+      obj.logoOpacity,
+      10,
+      100,
+      DEFAULT_EVENT_IDENTITY_CONFIG.logoOpacity
+    ),
+
+    buttonsEnabled: normalizeBool(
+      obj.buttonsEnabled,
+      DEFAULT_EVENT_IDENTITY_CONFIG.buttonsEnabled
+    ),
+    btnSize: normalizeChoice(
+      obj.btnSize,
+      ["sm", "md", "lg"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.btnSize
+    ),
+    btnWidth: normalizeChoice(
+      obj.btnWidth,
+      ["auto", "medium", "wide", "full"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.btnWidth
+    ),
+    btnShape: normalizeChoice(
+      obj.btnShape,
+      ["sharp", "rounded", "pill", "square"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.btnShape
+    ),
+    btnPos: normalizeChoice(
+      obj.btnPos,
+      ["below-title", "bottom"] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.btnPos
+    ),
+    btnGlow: normalizeBool(
+      obj.btnGlow,
+      DEFAULT_EVENT_IDENTITY_CONFIG.btnGlow
+    ),
+    primaryBg: normalizeHexColor(
+      obj.primaryBg,
+      DEFAULT_EVENT_IDENTITY_CONFIG.primaryBg
+    ),
+    primaryText: normalizeHexColor(
+      obj.primaryText,
+      DEFAULT_EVENT_IDENTITY_CONFIG.primaryText
+    ),
+    primaryOpacity: normalizeRange(
+      obj.primaryOpacity,
+      10,
+      100,
+      DEFAULT_EVENT_IDENTITY_CONFIG.primaryOpacity
+    ),
+    primaryBorder: normalizeChoice(
+      Number(obj.primaryBorder),
+      [0, 1, 2] as const,
+      DEFAULT_EVENT_IDENTITY_CONFIG.primaryBorder
+    ),
+    secondaryBg: normalizeHexColor(
+      obj.secondaryBg,
+      DEFAULT_EVENT_IDENTITY_CONFIG.secondaryBg
+    ),
+    secondaryText: normalizeHexColor(
+      obj.secondaryText,
+      DEFAULT_EVENT_IDENTITY_CONFIG.secondaryText
+    ),
+    secondaryOpacity: normalizeRange(
+      obj.secondaryOpacity,
+      10,
+      100,
+      DEFAULT_EVENT_IDENTITY_CONFIG.secondaryOpacity
+    ),
+  };
+}
+
+export function normalizeScreenKonvensionalConfig(
+  raw: unknown
+): ScreenKonvensionalConfig {
+  const def = DEFAULT_SCREEN_KONVENSIONAL_CONFIG;
+  if (!raw || typeof raw !== "object") {
+    return {
+      ...def,
+      modesEnabled: { ...def.modesEnabled },
+      photoSettings: { ...def.photoSettings },
+      gifSettings: { ...def.gifSettings },
+      boomSettings: { ...def.boomSettings },
+      videoSettings: { ...def.videoSettings },
+    };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  const rawModes =
+    obj.modesEnabled && typeof obj.modesEnabled === "object"
+      ? (obj.modesEnabled as Record<string, unknown>)
+      : {};
+  const rawPhoto =
+    obj.photoSettings && typeof obj.photoSettings === "object"
+      ? (obj.photoSettings as Record<string, unknown>)
+      : {};
+  const rawGif =
+    obj.gifSettings && typeof obj.gifSettings === "object"
+      ? (obj.gifSettings as Record<string, unknown>)
+      : {};
+  const rawBoom =
+    obj.boomSettings && typeof obj.boomSettings === "object"
+      ? (obj.boomSettings as Record<string, unknown>)
+      : {};
+  const rawVideo =
+    obj.videoSettings && typeof obj.videoSettings === "object"
+      ? (obj.videoSettings as Record<string, unknown>)
+      : {};
+
+  return {
+    activeMode: normalizeChoice(
+      obj.activeMode,
+      ["photo", "gif", "boomerang", "video"] as const,
+      def.activeMode
+    ),
+    orientation: normalizeChoice(
+      obj.orientation,
+      ["portrait", "landscape"] as const,
+      def.orientation
+    ),
+    aspectRatio: normalizeChoice(
+      obj.aspectRatio,
+      ["9:16", "3:4", "1:1", "16:9"] as const,
+      def.aspectRatio
+    ),
+    showLive: normalizeBool(obj.showLive, def.showLive),
+    cropLive: normalizeBool(obj.cropLive, def.cropLive),
+    mirrorLive: normalizeBool(obj.mirrorLive, def.mirrorLive),
+    rotation: normalizeChoice(
+      obj.rotation,
+      ["0", "90", "180", "270"] as const,
+      def.rotation
+    ),
+    autoTrigger: normalizeBool(obj.autoTrigger, def.autoTrigger),
+    flashWhite: normalizeBool(obj.flashWhite, def.flashWhite),
+    cancelBtn: normalizeBool(obj.cancelBtn, def.cancelBtn),
+    countdownColor: normalizeHexColor(obj.countdownColor, def.countdownColor),
+    thumbnails: normalizeBool(obj.thumbnails, def.thumbnails),
+    thumbPos: normalizeChoice(
+      obj.thumbPos,
+      ["bottom", "top"] as const,
+      def.thumbPos
+    ),
+    modesEnabled: {
+      photo: normalizeBool(rawModes.photo, def.modesEnabled.photo),
+      gif: normalizeBool(rawModes.gif, def.modesEnabled.gif),
+      boomerang: normalizeBool(rawModes.boomerang, def.modesEnabled.boomerang),
+      video: normalizeBool(rawModes.video, def.modesEnabled.video),
+    },
+    photoSettings: {
+      before1: normalizeRange(rawPhoto.before1, 1, 15, def.photoSettings.before1),
+      beforeOther: normalizeRange(
+        rawPhoto.beforeOther,
+        1,
+        15,
+        def.photoSettings.beforeOther
+      ),
+      preview: normalizeRange(rawPhoto.preview, 1, 10, def.photoSettings.preview),
+      alsoGif: normalizeBool(rawPhoto.alsoGif, def.photoSettings.alsoGif),
+    },
+    gifSettings: {
+      size: normalizeStr(rawGif.size, def.gifSettings.size, 60),
+      before1: normalizeRange(rawGif.before1, 1, 15, def.gifSettings.before1),
+      beforeOther: normalizeRange(
+        rawGif.beforeOther,
+        1,
+        15,
+        def.gifSettings.beforeOther
+      ),
+      preview: normalizeRange(rawGif.preview, 1, 10, def.gifSettings.preview),
+      delay: normalizeRange(rawGif.delay, 100, 2000, def.gifSettings.delay),
+      reverse: normalizeBool(rawGif.reverse, def.gifSettings.reverse),
+      photosToCapture: normalizeRange(
+        rawGif.photosToCapture,
+        2,
+        8,
+        def.gifSettings.photosToCapture
+      ),
+    },
+    boomSettings: {
+      size: normalizeStr(rawBoom.size, def.boomSettings.size, 60),
+      countdown: normalizeRange(
+        rawBoom.countdown,
+        1,
+        15,
+        def.boomSettings.countdown
+      ),
+      delay: normalizeRange(rawBoom.delay, 10, 120, def.boomSettings.delay),
+      duration: normalizeRange(rawBoom.duration, 1, 10, def.boomSettings.duration),
+    },
+    videoSettings: {
+      orientation: normalizeStr(
+        rawVideo.orientation,
+        def.videoSettings.orientation,
+        40
+      ),
+      size: normalizeStr(rawVideo.size, def.videoSettings.size, 40),
+      quality: normalizeRange(rawVideo.quality, 10, 100, def.videoSettings.quality),
+      type: normalizeChoice(
+        rawVideo.type,
+        ["video", "360"] as const,
+        def.videoSettings.type
+      ),
+      clips: normalizeRange(rawVideo.clips, 1, 5, def.videoSettings.clips),
+      countdown1: normalizeRange(
+        rawVideo.countdown1,
+        1,
+        15,
+        def.videoSettings.countdown1
+      ),
+      countdownOther: normalizeRange(
+        rawVideo.countdownOther,
+        1,
+        15,
+        def.videoSettings.countdownOther
+      ),
+      recordOnMotion: normalizeBool(
+        rawVideo.recordOnMotion,
+        def.videoSettings.recordOnMotion
+      ),
+      duration: normalizeRange(
+        rawVideo.duration,
+        3,
+        60,
+        def.videoSettings.duration
+      ),
+    },
   };
 }

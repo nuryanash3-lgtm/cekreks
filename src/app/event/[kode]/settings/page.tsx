@@ -3,15 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
-  Sparkles,
-  Image as ImageIcon,
-  Sliders,
-  Smartphone,
-  Printer,
-  Database,
   Camera,
   CloudDownload,
-  ScreenShare
+  Database,
+  Image as ImageIcon,
+  Printer,
+  ScreenShare,
+  Sliders,
+  Smartphone,
+  Sparkles,
 } from "lucide-react";
 
 import EventIdentity from "@/components/event/settings/EventIdentity";
@@ -26,12 +26,13 @@ import CameraSetup from "@/components/event/settings/CameraSetup";
 import ScreenEditor from "@/components/event/settings/ScreenEditor";
 import { useRegisterSettingsSave } from "@/components/event/EventSettingsContext";
 import {
-  type CustomBackgroundMediaItem,
   DEFAULT_EVENT_IDENTITY_CONFIG,
   DEFAULT_EVENT_OUTPUT_CONFIG,
+  DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
+  type EventIdentityConfig,
   type EventSettingsApiResponse,
   getOutputRatioPreset,
-  type IdentityBackgroundType,
+  type ScreenKonvensionalConfig,
 } from "@/lib/event-settings-types";
 
 export default function EventSettingsPage() {
@@ -43,8 +44,7 @@ export default function EventSettingsPage() {
   const [eventLoadError, setEventLoadError] = useState<string | null>(() =>
     kode ? null : "Kode event tidak ditemukan."
   );
-  const [autoReset, setAutoReset] = useState(DEFAULT_EVENT_IDENTITY_CONFIG.autoReset);
-  const [countdown, setCountdown] = useState(`${DEFAULT_EVENT_IDENTITY_CONFIG.autoResetSeconds}s`);
+
   const [previewMode, setPreviewMode] = useState<"portrait" | "landscape">("portrait");
   const [outputRatio, setOutputRatio] = useState<string>(
     DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio
@@ -56,21 +56,147 @@ export default function EventSettingsPage() {
   } | null>(null);
   const ratioSaveReqIdRef = useRef(0);
 
-  // State background & overlay (Identity & Output)
-  const [backgroundType, setBackgroundType] = useState<IdentityBackgroundType>(
-    DEFAULT_EVENT_IDENTITY_CONFIG.backgroundType
-  );
-  const [backgroundValue, setBackgroundValue] = useState<string>(
-    DEFAULT_EVENT_IDENTITY_CONFIG.backgroundValue
-  );
-  const [backgroundName, setBackgroundName] = useState<string>(
-    DEFAULT_EVENT_IDENTITY_CONFIG.backgroundName
-  );
-  const [customBackgrounds, setCustomBackgrounds] = useState<CustomBackgroundMediaItem[]>(
-    DEFAULT_EVENT_IDENTITY_CONFIG.customBackgrounds
-  );
+  // State lengkap Event Identity & UI (termasuk Launch Screen, Typography, Dimmer, Logo, Buttons)
+  const [identityConfig, setIdentityConfig] = useState<EventIdentityConfig>({
+    ...DEFAULT_EVENT_IDENTITY_CONFIG,
+    customBackgrounds: [],
+  });
+
+  // State lengkap Screen Konvensional
+  const [screenConfig, setScreenConfig] = useState<ScreenKonvensionalConfig>({
+    ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
+    modesEnabled: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.modesEnabled },
+    photoSettings: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.photoSettings },
+    gifSettings: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.gifSettings },
+    boomSettings: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.boomSettings },
+    videoSettings: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.videoSettings },
+  });
+
+  // State Overlay PNG
   const [overlayUrl, setOverlayUrl] = useState("");
-  const [overlayInfo, setOverlayInfo] = useState({ name: "custom_editor_frame.png", dimensions: "1205x1795 px" });
+  const [overlayInfo, setOverlayInfo] = useState({
+    name: "custom_editor_frame.png",
+    dimensions: "1205x1795 px",
+  });
+
+  // State Simulasi Capture Screen Konvensional (sinkron dengan LivePreviewOverlay)
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [countdownValue, setCountdownValue] = useState<number | null>(null);
+  const [capturedThumbs, setCapturedThumbs] = useState<string[]>([]);
+  const [flashActive, setFlashActive] = useState(false);
+  const [sayCheeseActive, setSayCheeseActive] = useState(false);
+  const simulationIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const simulationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const idleCountdown =
+    screenConfig.activeMode === "photo"
+      ? screenConfig.photoSettings.before1
+      : screenConfig.activeMode === "gif"
+        ? screenConfig.gifSettings.before1
+        : screenConfig.activeMode === "boomerang"
+          ? screenConfig.boomSettings.countdown
+          : screenConfig.videoSettings.countdown1;
+
+  const displayedCountdown = isSimulating
+    ? countdownValue ?? idleCountdown
+    : idleCountdown;
+
+  const clearSimulationTimers = useCallback(() => {
+    if (simulationIntervalRef.current) {
+      clearInterval(simulationIntervalRef.current);
+      simulationIntervalRef.current = null;
+    }
+    if (simulationTimeoutRef.current) {
+      clearTimeout(simulationTimeoutRef.current);
+      simulationTimeoutRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearSimulationTimers();
+    };
+  }, [clearSimulationTimers]);
+
+  const cancelSimulation = useCallback(() => {
+    clearSimulationTimers();
+    setIsSimulating(false);
+    setSayCheeseActive(false);
+    setFlashActive(false);
+    setCountdownValue(null);
+  }, [clearSimulationTimers]);
+
+  const startSimulation = useCallback(() => {
+    if (isSimulating) return;
+    clearSimulationTimers();
+    setIsSimulating(true);
+    setCapturedThumbs([]);
+
+    let currentShot = 1;
+    const totalShots =
+      screenConfig.activeMode === "gif"
+        ? Math.min(3, screenConfig.gifSettings.photosToCapture)
+        : 3;
+
+    const firstDelay =
+      screenConfig.activeMode === "photo"
+        ? screenConfig.photoSettings.before1
+        : screenConfig.activeMode === "gif"
+          ? screenConfig.gifSettings.before1
+          : screenConfig.activeMode === "boomerang"
+            ? screenConfig.boomSettings.countdown
+            : screenConfig.videoSettings.countdown1;
+
+    const nextDelay =
+      screenConfig.activeMode === "photo"
+        ? screenConfig.photoSettings.beforeOther
+        : screenConfig.activeMode === "gif"
+          ? screenConfig.gifSettings.beforeOther
+          : firstDelay;
+
+    const runCountdown = (seconds: number) => {
+      setCountdownValue(seconds);
+      let current = seconds;
+
+      simulationIntervalRef.current = setInterval(() => {
+        current -= 1;
+        if (current > 0) {
+          setCountdownValue(current);
+        } else {
+          if (simulationIntervalRef.current) {
+            clearInterval(simulationIntervalRef.current);
+            simulationIntervalRef.current = null;
+          }
+          triggerShot();
+        }
+      }, 1000);
+    };
+
+    const triggerShot = () => {
+      setSayCheeseActive(true);
+      simulationTimeoutRef.current = setTimeout(() => {
+        setSayCheeseActive(false);
+        if (screenConfig.flashWhite) {
+          setFlashActive(true);
+          setTimeout(() => setFlashActive(false), 380);
+        }
+
+        const thumb =
+          "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=150&q=80";
+        setCapturedThumbs((prev) => [...prev, thumb]);
+
+        if (currentShot < totalShots) {
+          currentShot += 1;
+          simulationTimeoutRef.current = setTimeout(() => runCountdown(nextDelay), 700);
+        } else {
+          setIsSimulating(false);
+          setCountdownValue(null);
+        }
+      }, 650);
+    };
+
+    runCountdown(firstDelay);
+  }, [clearSimulationTimers, isSimulating, screenConfig]);
 
   useEffect(() => {
     if (!kode) {
@@ -98,13 +224,7 @@ export default function EventSettingsPage() {
         setEventDesc(data.event.description ?? "");
 
         if (data.settings?.identityConfig) {
-          const cfg = data.settings.identityConfig;
-          setAutoReset(cfg.autoReset);
-          setCountdown(`${cfg.autoResetSeconds}s`);
-          setBackgroundType(cfg.backgroundType);
-          setBackgroundValue(cfg.backgroundValue);
-          setBackgroundName(cfg.backgroundName);
-          setCustomBackgrounds(cfg.customBackgrounds);
+          setIdentityConfig(data.settings.identityConfig);
         }
         if (data.settings?.outputConfig) {
           const outCfg = data.settings.outputConfig;
@@ -112,6 +232,9 @@ export default function EventSettingsPage() {
           setPreviewMode(
             outCfg.outputHeight >= outCfg.outputWidth ? "portrait" : "landscape"
           );
+        }
+        if (data.settings?.screenEditorConfig) {
+          setScreenConfig(data.settings.screenEditorConfig);
         }
       } catch (error) {
         if (!cancelled) {
@@ -125,7 +248,7 @@ export default function EventSettingsPage() {
       }
     }
 
-    loadEventDetails();
+    void loadEventDetails();
 
     return () => {
       cancelled = true;
@@ -140,11 +263,6 @@ export default function EventSettingsPage() {
       return { ok: false, message: "Nama event tidak boleh kosong." };
     }
 
-    const parsedSeconds = parseInt(countdown, 10);
-    const autoResetSeconds = Number.isFinite(parsedSeconds)
-      ? Math.min(120, Math.max(15, parsedSeconds))
-      : DEFAULT_EVENT_IDENTITY_CONFIG.autoResetSeconds;
-
     const ratioPreset = getOutputRatioPreset(outputRatio);
     const res = await fetch(`/api/events/${encodeURIComponent(kode)}/settings`, {
       method: "PATCH",
@@ -152,20 +270,14 @@ export default function EventSettingsPage() {
       body: JSON.stringify({
         title: eventName.trim(),
         description: eventDesc,
-        identityConfig: {
-          autoReset,
-          autoResetSeconds,
-          backgroundType,
-          backgroundValue,
-          backgroundName,
-          customBackgrounds,
-        },
+        identityConfig,
         outputConfig: {
           aspectRatio: ratioPreset?.ratio ?? DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio,
           ratioLabel: ratioPreset?.label ?? DEFAULT_EVENT_OUTPUT_CONFIG.ratioLabel,
           outputWidth: ratioPreset?.width ?? DEFAULT_EVENT_OUTPUT_CONFIG.outputWidth,
           outputHeight: ratioPreset?.height ?? DEFAULT_EVENT_OUTPUT_CONFIG.outputHeight,
         },
+        screenEditorConfig: screenConfig,
       }),
     });
 
@@ -180,13 +292,7 @@ export default function EventSettingsPage() {
     setEventName(data.event.title ?? "");
     setEventDesc(data.event.description ?? "");
     if (data.settings?.identityConfig) {
-      const saved = data.settings.identityConfig;
-      setAutoReset(saved.autoReset);
-      setCountdown(`${saved.autoResetSeconds}s`);
-      setBackgroundType(saved.backgroundType);
-      setBackgroundValue(saved.backgroundValue);
-      setBackgroundName(saved.backgroundName);
-      setCustomBackgrounds(saved.customBackgrounds);
+      setIdentityConfig(data.settings.identityConfig);
     }
     if (data.settings?.outputConfig) {
       const savedOut = data.settings.outputConfig;
@@ -195,20 +301,12 @@ export default function EventSettingsPage() {
         savedOut.outputHeight >= savedOut.outputWidth ? "portrait" : "landscape"
       );
     }
+    if (data.settings?.screenEditorConfig) {
+      setScreenConfig(data.settings.screenEditorConfig);
+    }
 
-    return { ok: true, message: "Pengaturan Event Identity & UI disimpan!" };
-  }, [
-    kode,
-    eventName,
-    eventDesc,
-    autoReset,
-    countdown,
-    backgroundType,
-    backgroundValue,
-    backgroundName,
-    customBackgrounds,
-    outputRatio,
-  ]);
+    return { ok: true, message: "Pengaturan Event & Screen berhasil disimpan!" };
+  }, [kode, eventName, eventDesc, identityConfig, outputRatio, screenConfig]);
 
   useRegisterSettingsSave(handleSaveSettings);
 
@@ -280,21 +378,23 @@ export default function EventSettingsPage() {
     [kode]
   );
 
-  // State Form Guest Download (Diangkat agar sinkron dengan Live Preview)
-  const [headerText, setHeaderText] = useState<string>('YOUR DIGITAL ART');
-  const [subText, setSubText] = useState<string>('COROAI PHOTOBOOTH');
+  // State Form Guest Download
+  const [headerText, setHeaderText] = useState<string>("YOUR DIGITAL ART");
+  const [subText, setSubText] = useState<string>("COROAI PHOTOBOOTH");
   const [welcomeEnabled, setWelcomeEnabled] = useState<boolean>(true);
-  const [popupMessage, setPopupMessage] = useState<string>('Thank you for attending! You can now download your photos.');
-  const [popupButtonText, setPopupButtonText] = useState<string>('Agree & Continue');
-  const [filePattern, setFilePattern] = useState<string>('');
-  const [bgClass, setBgClass] = useState<string>('tpl-hex');
+  const [popupMessage, setPopupMessage] = useState<string>(
+    "Thank you for attending! You can now download your photos."
+  );
+  const [popupButtonText, setPopupButtonText] = useState<string>("Agree & Continue");
+  const [filePattern, setFilePattern] = useState<string>("");
+  const [bgClass, setBgClass] = useState<string>("tpl-hex");
   const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
-  const [customBgType, setCustomBgType] = useState<'image' | 'video' | null>(null);
+  const [customBgType, setCustomBgType] = useState<"image" | "video" | null>(null);
   const [originalPhotoEnabled, setOriginalPhotoEnabled] = useState<boolean>(true);
-  const [dlPhotoText, setDlPhotoText] = useState<string>('DOWNLOAD PHOTO');
-  const [dlVideoText, setDlVideoText] = useState<string>('DOWNLOAD VIDEO');
-  const [layoutStyle, setLayoutStyle] = useState<'neon' | 'minimal'>('neon');
-  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
+  const [dlPhotoText, setDlPhotoText] = useState<string>("DOWNLOAD PHOTO");
+  const [dlVideoText, setDlVideoText] = useState<string>("DOWNLOAD VIDEO");
+  const [layoutStyle, setLayoutStyle] = useState<"neon" | "minimal">("neon");
+  const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
 
   const sidebarMenus = [
     { id: "identity", name: "EVENT IDENTITY & UI", icon: Sparkles },
@@ -302,7 +402,7 @@ export default function EventSettingsPage() {
     { id: "model", name: "IMAGE MODEL SETTINGS", icon: Sliders },
     { id: "remote", name: "REMOTE APP", icon: Smartphone },
     { id: "camera", name: "CAMERA SETUP", icon: Camera },
-    { id: "screen", name: "SCREEN EDITOR", icon: ScreenShare },
+    { id: "screen", name: "SCREEN KONVENSIONAL", icon: ScreenShare },
     { id: "print", name: "PRINT SETTINGS", icon: Printer },
     { id: "guest", name: "GUEST DOWNLOAD PAGE", icon: CloudDownload },
     { id: "data", name: "DATA & MAINTENANCE", icon: Database },
@@ -313,8 +413,12 @@ export default function EventSettingsPage() {
     return current ? current.name : "SETTINGS";
   };
 
-  // Live preview tampil di tab identity, output, dan guest
-  const showLivePreview = activeMenu === "identity" || activeMenu === "output" || activeMenu === "guest";
+  // Live preview tampil di tab identity, output, screen, dan guest
+  const showLivePreview =
+    activeMenu === "identity" ||
+    activeMenu === "output" ||
+    activeMenu === "screen" ||
+    activeMenu === "guest";
 
   return (
     <>
@@ -337,7 +441,6 @@ export default function EventSettingsPage() {
       `}</style>
 
       <div className="flex h-[calc(100vh-85px)] w-full bg-[#070312] text-white px-6 pb-6 gap-6 overflow-hidden">
-
         {/* 1. SIDEBAR KIRI (Menu Navigasi) */}
         <aside className="w-72 flex flex-col bg-[#0b061a] border border-white/10 rounded-2xl p-4 shrink-0 h-full overflow-y-auto">
           <div className="flex items-center space-x-2 text-gray-400 text-xs font-bold tracking-wider mb-4 px-2">
@@ -352,10 +455,11 @@ export default function EventSettingsPage() {
                 <button
                   key={menu.id}
                   onClick={() => setActiveMenu(menu.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-semibold tracking-wider transition-all cursor-pointer ${isActive
-                    ? "bg-gradient-to-r from-[#8b35ff] to-[#7b2cbf] text-white shadow-[0_0_15px_rgba(139,53,255,0.4)]"
-                    : "text-gray-400 hover:text-white hover:bg-white/5"
-                    }`}
+                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-semibold tracking-wider transition-all cursor-pointer ${
+                    isActive
+                      ? "bg-gradient-to-r from-[#8b35ff] to-[#7b2cbf] text-white shadow-[0_0_15px_rgba(139,53,255,0.4)]"
+                      : "text-gray-400 hover:text-white hover:bg-white/5"
+                  }`}
                 >
                   <div className="flex items-center space-x-3">
                     <Icon className="w-4 h-4" />
@@ -396,18 +500,8 @@ export default function EventSettingsPage() {
                 eventDesc={eventDesc}
                 setEventDesc={setEventDesc}
                 isLoading={isLoadingEvent}
-                autoReset={autoReset}
-                setAutoReset={setAutoReset}
-                countdown={countdown}
-                setCountdown={setCountdown}
-                backgroundType={backgroundType}
-                setBackgroundType={setBackgroundType}
-                backgroundValue={backgroundValue}
-                setBackgroundValue={setBackgroundValue}
-                backgroundName={backgroundName}
-                setBackgroundName={setBackgroundName}
-                customBackgrounds={customBackgrounds}
-                setCustomBackgrounds={setCustomBackgrounds}
+                identityConfig={identityConfig}
+                setIdentityConfig={setIdentityConfig}
               />
             )}
             {activeMenu === "output" && (
@@ -429,41 +523,74 @@ export default function EventSettingsPage() {
             {activeMenu === "model" && <ImageModel />}
             {activeMenu === "remote" && <RemoteApp />}
             {activeMenu === "camera" && <CameraSetup />}
-            {activeMenu === "screen" && <ScreenEditor />}
+            {activeMenu === "screen" && (
+              <ScreenEditor
+                config={screenConfig}
+                setConfig={setScreenConfig}
+                isSimulating={isSimulating}
+                onStartSimulation={startSimulation}
+                onCancelSimulation={cancelSimulation}
+                overlayUrl={overlayUrl}
+                onClearOverlay={() => setOverlayUrl("")}
+              />
+            )}
             {activeMenu === "print" && <PrintSettings />}
             {activeMenu === "guest" && (
               <GuestDownload
-                headerText={headerText} setHeaderText={setHeaderText}
-                subText={subText} setSubText={setSubText}
-                welcomeEnabled={welcomeEnabled} setWelcomeEnabled={setWelcomeEnabled}
-                popupMessage={popupMessage} setPopupMessage={setPopupMessage}
-                popupButtonText={popupButtonText} setPopupButtonText={setPopupButtonText}
-                filePattern={filePattern} setFilePattern={setFilePattern}
-                bgClass={bgClass} setBgClass={setBgClass}
-                customBgUrl={customBgUrl} setCustomBgUrl={setCustomBgUrl}
-                customBgType={customBgType} setCustomBgType={setCustomBgType}
-                originalPhotoEnabled={originalPhotoEnabled} setOriginalPhotoEnabled={setOriginalPhotoEnabled}
-                dlPhotoText={dlPhotoText} setDlPhotoText={setDlPhotoText}
-                dlVideoText={dlVideoText} setDlVideoText={setDlVideoText}
-                layoutStyle={layoutStyle} setLayoutStyle={setLayoutStyle}
-                orientation={orientation} setOrientation={setOrientation}
+                headerText={headerText}
+                setHeaderText={setHeaderText}
+                subText={subText}
+                setSubText={setSubText}
+                welcomeEnabled={welcomeEnabled}
+                setWelcomeEnabled={setWelcomeEnabled}
+                popupMessage={popupMessage}
+                setPopupMessage={setPopupMessage}
+                popupButtonText={popupButtonText}
+                setPopupButtonText={setPopupButtonText}
+                filePattern={filePattern}
+                setFilePattern={setFilePattern}
+                bgClass={bgClass}
+                setBgClass={setBgClass}
+                customBgUrl={customBgUrl}
+                setCustomBgUrl={setCustomBgUrl}
+                customBgType={customBgType}
+                setCustomBgType={setCustomBgType}
+                originalPhotoEnabled={originalPhotoEnabled}
+                setOriginalPhotoEnabled={setOriginalPhotoEnabled}
+                dlPhotoText={dlPhotoText}
+                setDlPhotoText={setDlPhotoText}
+                dlVideoText={dlVideoText}
+                setDlVideoText={setDlVideoText}
+                layoutStyle={layoutStyle}
+                setLayoutStyle={setLayoutStyle}
+                orientation={orientation}
+                setOrientation={setOrientation}
               />
             )}
             {activeMenu === "data" && <DataMaintenance />}
           </div>
         </main>
 
-        {/* 3. KANAN: SATU LIVE PREVIEW TUNGGAL YANG DINAMIS */}
+        {/* 3. KANAN: SATU LIVE PREVIEW TUNGGAL YANG DINAMIS & REUSABLE */}
         {showLivePreview && (
           <LivePreviewOverlay
             previewMode={previewMode}
             setPreviewMode={setPreviewMode}
-            selectedBackground={backgroundValue}
-            backgroundType={backgroundType}
-            backgroundValue={backgroundValue}
+            selectedBackground={identityConfig.backgroundValue}
+            backgroundType={identityConfig.backgroundType}
+            backgroundValue={identityConfig.backgroundValue}
             overlayUrl={overlayUrl}
             eventName={eventName}
             eventDesc={eventDesc}
+            identityConfig={identityConfig}
+            screenConfig={screenConfig}
+            isSimulating={isSimulating}
+            countdownValue={displayedCountdown}
+            capturedThumbs={capturedThumbs}
+            flashActive={flashActive}
+            sayCheeseActive={sayCheeseActive}
+            onStartSimulation={startSimulation}
+            onCancelSimulation={cancelSimulation}
             activeTab={activeMenu}
             headerText={headerText}
             subText={subText}
@@ -479,12 +606,14 @@ export default function EventSettingsPage() {
             layoutStyle={layoutStyle}
             orientation={orientation}
             onOrientationChange={setOrientation}
-            outputRatio={outputRatio} // <-- Pastikan LivePreviewOverlay menerima prop rasio ini
+            outputRatio={outputRatio}
             onDownload={(type) => {
-              const pattern = filePattern.trim() || '[EventName]_[Nama]';
-              const safeEventName = (eventName.trim() || 'Event').replace(/\s+/g, '_');
-              const fileName = pattern.replace('[EventName]', safeEventName).replace('[Nama]', 'Guest01');
-              alert(`Simulasi unduhan: ${fileName}.${type === 'Photo' ? 'jpg' : 'mp4'}`);
+              const pattern = filePattern.trim() || "[EventName]_[Nama]";
+              const safeEventName = (eventName.trim() || "Event").replace(/\s+/g, "_");
+              const fileName = pattern
+                .replace("[EventName]", safeEventName)
+                .replace("[Nama]", "Guest01");
+              alert(`Simulasi unduhan: ${fileName}.${type === "Photo" ? "jpg" : "mp4"}`);
             }}
           />
         )}
