@@ -8,6 +8,8 @@ import {
   type DeletedEventMediaResponse,
   DEFAULT_EVENT_IDENTITY_CONFIG,
   normalizeIdentityConfig,
+  normalizeOutputConfig,
+  type OutputOverlayTemplateItem,
   type PresignedEventMediaResponse,
   type UploadedEventMediaResponse,
 } from "@/lib/event-settings-types";
@@ -18,12 +20,30 @@ import {
   deleteEventMediaFile,
   MAX_IMAGE_BYTES,
   MAX_VIDEO_BYTES,
+  type MediaFilePrefix,
+  readEventMediaFromR2,
   saveEventMediaFile,
   StorageConfigError,
   StorageReadOnlyError,
   verifyUploadedEventMediaInR2,
 } from "@/lib/media-storage";
 import { getSession, type SessionPayload } from "@/lib/session";
+
+type MediaUploadUsage = "background" | "logo" | "overlay" | "concept";
+
+function parseMediaUsage(raw: unknown): MediaUploadUsage {
+  if (raw === "logo" || raw === "overlay" || raw === "concept") {
+    return raw;
+  }
+  return "background";
+}
+
+function usageToPrefix(usage: MediaUploadUsage): MediaFilePrefix {
+  if (usage === "logo") return "logo";
+  if (usage === "overlay") return "overlay";
+  if (usage === "concept") return "concept";
+  return "bg";
+}
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,6 +99,102 @@ async function authorizeEventMediaWrite(
   return { ok: true, session, event };
 }
 
+async function authorizeEventMediaRead(
+  kodeParam: string
+): Promise<
+  | { ok: true; session: SessionPayload; event: Event }
+  | { ok: false; status: number; error: string }
+> {
+  const session = await getSession();
+  if (!session) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  if (session.role !== "event_guest" && !isValidUuid(session.sub)) {
+    return {
+      ok: false,
+      status: 401,
+      error: "Sesi pengguna tidak valid. Silakan login ulang.",
+    };
+  }
+
+  const normalizedCode = decodeURIComponent(kodeParam).trim().toUpperCase();
+  if (!EVENT_CODE_REGEX.test(normalizedCode)) {
+    return { ok: false, status: 400, error: "Kode event tidak valid." };
+  }
+
+  const [event] = await db
+    .select()
+    .from(events)
+    .where(eq(events.code, normalizedCode))
+    .limit(1);
+
+  if (!event) {
+    return { ok: false, status: 404, error: "Event tidak ditemukan." };
+  }
+
+  if (session.role === "event_guest") {
+    const guestCode = session.eventCode?.trim().toUpperCase();
+    if (!guestCode || guestCode !== event.code.toUpperCase() || !event.isPublic) {
+      return { ok: false, status: 403, error: "Forbidden" };
+    }
+  } else if (session.role === "user") {
+    if (event.ownerId !== session.sub && !event.isPublic) {
+      return { ok: false, status: 403, error: "Forbidden" };
+    }
+  } else if (session.role !== "admin") {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+
+  return { ok: true, session, event };
+}
+
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ kode: string }> }
+) {
+  try {
+    const { kode } = await context.params;
+    const auth = await authorizeEventMediaRead(kode);
+    if (!auth.ok) {
+      return NextResponse.json(
+        { ok: false, error: auth.error },
+        { status: auth.status }
+      );
+    }
+
+    const reqUrl = new URL(req.url);
+    const proxyUrl = (reqUrl.searchParams.get("proxyUrl") ?? "").trim();
+    if (!proxyUrl) {
+      return NextResponse.json(
+        { ok: false, error: "Parameter proxyUrl wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    const { buffer, contentType } = await readEventMediaFromR2(
+      auth.event.code,
+      proxyUrl
+    );
+    return new NextResponse(Buffer.from(buffer), {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "public, max-age=3600",
+      },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          error instanceof Error ? error.message : "Gagal memuat media R2.",
+      },
+      { status: 400 }
+    );
+  }
+}
+
 async function persistUploadedMediaItem(params: {
   session: SessionPayload;
   event: Event;
@@ -91,20 +207,33 @@ async function persistUploadedMediaItem(params: {
   };
   originalName: string;
   storageProvider: "cloudflare-r2" | "cloudflare-r2-presigned";
-  usage?: "background" | "logo";
+  usage?: MediaUploadUsage;
+  overlayDimensions?: string;
+  overlaySource?: "upload" | "editor";
 }): Promise<{
   newItem?: CustomBackgroundMediaItem;
   customBackgrounds?: CustomBackgroundMediaItem[];
+  overlayItem?: OutputOverlayTemplateItem;
+  customOverlays?: OutputOverlayTemplateItem[];
 }> {
-  const { session, event, saved, originalName, storageProvider, usage = "background" } = params;
+  const {
+    session,
+    event,
+    saved,
+    originalName,
+    storageProvider,
+    usage = "background",
+    overlayDimensions = "",
+    overlaySource = "upload",
+  } = params;
   const displayName = originalName.trim() || saved.fileName;
 
-  if (usage === "logo") {
+  if (usage === "logo" || usage === "concept") {
     await db.insert(activityLogs).values({
       userId: session.sub,
       eventId: event.id,
       actorName: session.name,
-      action: "UPLOAD_EVENT_LOGO",
+      action: usage === "logo" ? "UPLOAD_EVENT_LOGO" : "UPLOAD_EVENT_CONCEPT_MEDIA",
       tokensDelta: 0,
       status: "success",
       metadata: {
@@ -116,6 +245,70 @@ async function persistUploadedMediaItem(params: {
       },
     });
     return {};
+  }
+
+  if (usage === "overlay") {
+    const overlayItem: OutputOverlayTemplateItem = {
+      id: crypto.randomUUID(),
+      name: displayName,
+      dimensions: overlayDimensions.trim().slice(0, 60),
+      url: saved.url,
+      source: overlaySource === "editor" ? "editor" : "upload",
+      createdAt: new Date().toISOString(),
+    };
+
+    const customOverlays = await db.transaction(async (tx) => {
+      const [existingSettings] = await tx
+        .select()
+        .from(eventSettings)
+        .where(eq(eventSettings.eventId, event.id))
+        .limit(1);
+
+      const currentOutput = normalizeOutputConfig(existingSettings?.outputConfig);
+      const nextCustomOverlays = [
+        overlayItem,
+        ...currentOutput.customOverlays.filter((item) => item.url !== overlayItem.url),
+      ];
+      const nextOutput = {
+        ...currentOutput,
+        customOverlays: nextCustomOverlays,
+      };
+
+      await tx
+        .insert(eventSettings)
+        .values({
+          eventId: event.id,
+          outputConfig: nextOutput as unknown as Record<string, unknown>,
+          updatedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: eventSettings.eventId,
+          set: {
+            outputConfig: nextOutput as unknown as Record<string, unknown>,
+            updatedAt: new Date(),
+          },
+        });
+
+      await tx.insert(activityLogs).values({
+        userId: session.sub,
+        eventId: event.id,
+        actorName: session.name,
+        action: "UPLOAD_EVENT_OVERLAY",
+        tokensDelta: 0,
+        status: "success",
+        metadata: {
+          code: event.code,
+          url: saved.url,
+          sizeBytes: saved.sizeBytes,
+          originalName: displayName,
+          storageProvider,
+        },
+      });
+
+      return nextCustomOverlays;
+    });
+
+    return { overlayItem, customOverlays };
   }
 
   const newItem: CustomBackgroundMediaItem = {
@@ -241,6 +434,8 @@ export async function POST(
         sizeBytes?: unknown;
         objectKey?: unknown;
         originalName?: unknown;
+        dimensions?: unknown;
+        source?: unknown;
       } | null;
 
       if (!body || typeof body !== "object") {
@@ -250,13 +445,14 @@ export async function POST(
         );
       }
 
-      const usage = body.usage === "logo" ? "logo" : "background";
+      const usage = parseMediaUsage(body.usage);
       const expectedKind =
-        usage === "logo"
+        usage === "logo" || usage === "overlay" || usage === "concept"
           ? "image"
           : body.kind === "image" || body.kind === "video"
             ? body.kind
             : undefined;
+      const prefix = usageToPrefix(usage);
 
       if (body.action === "presign") {
         const mimeType =
@@ -282,6 +478,7 @@ export async function POST(
           mimeType,
           sizeBytes,
           expectedKind,
+          prefix,
         });
 
         return NextResponse.json<PresignedEventMediaResponse>({
@@ -326,13 +523,24 @@ export async function POST(
           );
         }
 
-        const { newItem, customBackgrounds } = await persistUploadedMediaItem({
+        const overlayDimensions =
+          typeof body.dimensions === "string" ? body.dimensions : "";
+        const overlaySource = body.source === "editor" ? "editor" : "upload";
+
+        const {
+          newItem,
+          customBackgrounds,
+          overlayItem,
+          customOverlays,
+        } = await persistUploadedMediaItem({
           session,
           event,
           saved: verified,
           originalName,
           storageProvider: "cloudflare-r2-presigned",
           usage,
+          overlayDimensions,
+          overlaySource,
         });
 
         return NextResponse.json<UploadedEventMediaResponse>({
@@ -347,6 +555,8 @@ export async function POST(
           },
           ...(newItem ? { item: newItem } : {}),
           ...(customBackgrounds ? { customBackgrounds } : {}),
+          ...(overlayItem ? { overlayItem } : {}),
+          ...(customOverlays ? { customOverlays } : {}),
         });
       }
 
@@ -375,13 +585,19 @@ export async function POST(
 
     const rawKind = formData.get("kind");
     const rawUsage = formData.get("usage");
-    const usage = rawUsage === "logo" ? "logo" : "background";
+    const usage = parseMediaUsage(rawUsage);
     const expectedKind =
-      usage === "logo"
+      usage === "logo" || usage === "overlay" || usage === "concept"
         ? "image"
         : rawKind === "image" || rawKind === "video"
           ? rawKind
           : undefined;
+    const prefix = usageToPrefix(usage);
+    const rawDimensions = formData.get("dimensions");
+    const overlayDimensions =
+      typeof rawDimensions === "string" ? rawDimensions : "";
+    const overlaySource =
+      formData.get("source") === "editor" ? "editor" : "upload";
 
     const mimeType = rawFile.type.trim().toLowerCase();
     const validationError = validateKindAndMime(
@@ -402,15 +618,23 @@ export async function POST(
       buffer,
       mimeType,
       expectedKind,
+      prefix,
     });
 
-    const { newItem, customBackgrounds } = await persistUploadedMediaItem({
+    const {
+      newItem,
+      customBackgrounds,
+      overlayItem,
+      customOverlays,
+    } = await persistUploadedMediaItem({
       session,
       event,
       saved,
       originalName: rawFile.name,
       storageProvider: "cloudflare-r2",
       usage,
+      overlayDimensions,
+      overlaySource,
     });
 
     return NextResponse.json<UploadedEventMediaResponse>({
@@ -425,6 +649,8 @@ export async function POST(
       },
       ...(newItem ? { item: newItem } : {}),
       ...(customBackgrounds ? { customBackgrounds } : {}),
+      ...(overlayItem ? { overlayItem } : {}),
+      ...(customOverlays ? { customOverlays } : {}),
     });
   } catch (error) {
     if (
@@ -475,68 +701,96 @@ export async function DELETE(
 
     await deleteEventMediaFile(event.code, targetUrl);
 
-    const updatedIdentity = await db.transaction(async (tx) => {
-      const [existingSettings] = await tx
-        .select()
-        .from(eventSettings)
-        .where(eq(eventSettings.eventId, event.id))
-        .limit(1);
+    const { updatedIdentity, updatedOutput } = await db.transaction(
+      async (tx) => {
+        const [existingSettings] = await tx
+          .select()
+          .from(eventSettings)
+          .where(eq(eventSettings.eventId, event.id))
+          .limit(1);
 
-      const currentIdentity = normalizeIdentityConfig(
-        existingSettings?.identityConfig
-      );
-      const nextCustomBackgrounds = currentIdentity.customBackgrounds.filter(
-        (item) => item.url !== targetUrl
-      );
-      const wasActiveDeleted = currentIdentity.backgroundValue === targetUrl;
+        const currentIdentity = normalizeIdentityConfig(
+          existingSettings?.identityConfig
+        );
+        const nextCustomBackgrounds = currentIdentity.customBackgrounds.filter(
+          (item) => item.url !== targetUrl
+        );
+        const wasActiveBgDeleted = currentIdentity.backgroundValue === targetUrl;
 
-      const nextIdentity = {
-        ...currentIdentity,
-        ...(wasActiveDeleted
-          ? {
-              backgroundType: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundType,
-              backgroundValue: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundValue,
-              backgroundName: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundName,
-            }
-          : {}),
-        customBackgrounds: nextCustomBackgrounds,
-      };
+        const nextIdentity = {
+          ...currentIdentity,
+          ...(wasActiveBgDeleted
+            ? {
+                backgroundType: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundType,
+                backgroundValue: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundValue,
+                backgroundName: DEFAULT_EVENT_IDENTITY_CONFIG.backgroundName,
+              }
+            : {}),
+          customBackgrounds: nextCustomBackgrounds,
+        };
 
-      await tx
-        .insert(eventSettings)
-        .values({
-          eventId: event.id,
-          identityConfig: nextIdentity as unknown as Record<string, unknown>,
-          updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: eventSettings.eventId,
-          set: {
+        const currentOutput = normalizeOutputConfig(
+          existingSettings?.outputConfig
+        );
+        const nextCustomOverlays = currentOutput.customOverlays.filter(
+          (item) => item.url !== targetUrl
+        );
+        const wasActiveOverlayDeleted = currentOutput.overlayUrl === targetUrl;
+
+        const nextOutput = {
+          ...currentOutput,
+          ...(wasActiveOverlayDeleted
+            ? {
+                overlayUrl: "",
+                overlayName: "",
+                overlayDimensions: "",
+              }
+            : {}),
+          customOverlays: nextCustomOverlays,
+        };
+
+        await tx
+          .insert(eventSettings)
+          .values({
+            eventId: event.id,
             identityConfig: nextIdentity as unknown as Record<string, unknown>,
+            outputConfig: nextOutput as unknown as Record<string, unknown>,
             updatedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: eventSettings.eventId,
+            set: {
+              identityConfig: nextIdentity as unknown as Record<
+                string,
+                unknown
+              >,
+              outputConfig: nextOutput as unknown as Record<string, unknown>,
+              updatedAt: new Date(),
+            },
+          });
+
+        await tx.insert(activityLogs).values({
+          userId: session.sub,
+          eventId: event.id,
+          actorName: session.name,
+          action: "DELETE_EVENT_MEDIA",
+          tokensDelta: 0,
+          status: "success",
+          metadata: {
+            code: event.code,
+            deletedUrl: targetUrl,
           },
         });
 
-      await tx.insert(activityLogs).values({
-        userId: session.sub,
-        eventId: event.id,
-        actorName: session.name,
-        action: "DELETE_EVENT_MEDIA",
-        tokensDelta: 0,
-        status: "success",
-        metadata: {
-          code: event.code,
-          deletedUrl: targetUrl,
-        },
-      });
-
-      return nextIdentity;
-    });
+        return { updatedIdentity: nextIdentity, updatedOutput: nextOutput };
+      }
+    );
 
     return NextResponse.json<DeletedEventMediaResponse>({
       ok: true,
       deletedUrl: targetUrl,
       identityConfig: updatedIdentity,
+      outputConfig: updatedOutput,
     });
   } catch (error) {
     if (

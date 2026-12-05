@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   Camera,
   CloudDownload,
@@ -32,12 +32,33 @@ import {
   type EventIdentityConfig,
   type EventSettingsApiResponse,
   getOutputRatioPreset,
+  type OutputOverlayTemplateItem,
   type ScreenKonvensionalConfig,
 } from "@/lib/event-settings-types";
 
+const VALID_MENUS = new Set([
+  "identity",
+  "output",
+  "model",
+  "remote",
+  "camera",
+  "screen",
+  "print",
+  "guest",
+  "data",
+]);
+
 export default function EventSettingsPage() {
   const { kode } = useParams<{ kode: string }>();
-  const [activeMenu, setActiveMenu] = useState("identity");
+  const searchParams = useSearchParams();
+  const requestedMenu = searchParams.get("menu");
+  const validRequestedMenu =
+    requestedMenu && VALID_MENUS.has(requestedMenu) ? requestedMenu : null;
+  const [selectedMenu, setSelectedMenu] = useState<string | null>(null);
+  const activeMenu = selectedMenu ?? validRequestedMenu ?? "identity";
+  const setActiveMenu = useCallback((menu: string) => {
+    setSelectedMenu(menu);
+  }, []);
   const [eventName, setEventName] = useState("");
   const [eventDesc, setEventDesc] = useState("");
   const [isLoadingEvent, setIsLoadingEvent] = useState(() => Boolean(kode));
@@ -78,6 +99,7 @@ export default function EventSettingsPage() {
     name: "custom_editor_frame.png",
     dimensions: "1205x1795 px",
   });
+  const [customOverlays, setCustomOverlays] = useState<OutputOverlayTemplateItem[]>([]);
 
   // State Simulasi Capture Screen Konvensional (sinkron dengan LivePreviewOverlay)
   const [isSimulating, setIsSimulating] = useState(false);
@@ -232,6 +254,14 @@ export default function EventSettingsPage() {
           setPreviewMode(
             outCfg.outputHeight >= outCfg.outputWidth ? "portrait" : "landscape"
           );
+          setOverlayUrl(outCfg.overlayUrl || "");
+          setOverlayInfo({
+            name: outCfg.overlayName || "custom_editor_frame.png",
+            dimensions:
+              outCfg.overlayDimensions ||
+              `${outCfg.outputWidth}x${outCfg.outputHeight} px`,
+          });
+          setCustomOverlays(outCfg.customOverlays ?? []);
         }
         if (data.settings?.screenEditorConfig) {
           setScreenConfig(data.settings.screenEditorConfig);
@@ -276,6 +306,10 @@ export default function EventSettingsPage() {
           ratioLabel: ratioPreset?.label ?? DEFAULT_EVENT_OUTPUT_CONFIG.ratioLabel,
           outputWidth: ratioPreset?.width ?? DEFAULT_EVENT_OUTPUT_CONFIG.outputWidth,
           outputHeight: ratioPreset?.height ?? DEFAULT_EVENT_OUTPUT_CONFIG.outputHeight,
+          overlayUrl,
+          overlayName: overlayInfo.name,
+          overlayDimensions: overlayInfo.dimensions,
+          customOverlays,
         },
         screenEditorConfig: screenConfig,
       }),
@@ -300,13 +334,31 @@ export default function EventSettingsPage() {
       setPreviewMode(
         savedOut.outputHeight >= savedOut.outputWidth ? "portrait" : "landscape"
       );
+      setOverlayUrl(savedOut.overlayUrl || "");
+      setOverlayInfo({
+        name: savedOut.overlayName || "custom_editor_frame.png",
+        dimensions:
+          savedOut.overlayDimensions ||
+          `${savedOut.outputWidth}x${savedOut.outputHeight} px`,
+      });
+      setCustomOverlays(savedOut.customOverlays ?? []);
     }
     if (data.settings?.screenEditorConfig) {
       setScreenConfig(data.settings.screenEditorConfig);
     }
 
     return { ok: true, message: "Pengaturan Event & Screen berhasil disimpan!" };
-  }, [kode, eventName, eventDesc, identityConfig, outputRatio, screenConfig]);
+  }, [
+    kode,
+    eventName,
+    eventDesc,
+    identityConfig,
+    outputRatio,
+    overlayUrl,
+    overlayInfo,
+    customOverlays,
+    screenConfig,
+  ]);
 
   useRegisterSettingsSave(handleSaveSettings);
 
@@ -506,14 +558,40 @@ export default function EventSettingsPage() {
             )}
             {activeMenu === "output" && (
               <OutputOverlay
+                eventCode={kode}
                 selectedRatio={outputRatio}
                 overlayUrl={overlayUrl}
                 overlayInfo={overlayInfo}
+                customOverlays={customOverlays}
                 isSavingRatio={isSavingRatio}
                 ratioSaveStatus={ratioSaveStatus}
+                onCustomOverlaysChange={setCustomOverlays}
                 onOverlayApplied={(url, name, dims) => {
                   setOverlayUrl(url);
                   setOverlayInfo({ name, dimensions: dims });
+                  if (kode) {
+                    const ratioPreset = getOutputRatioPreset(outputRatio);
+                    void fetch(`/api/events/${encodeURIComponent(kode)}/settings`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        outputConfig: {
+                          aspectRatio:
+                            ratioPreset?.ratio ??
+                            DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio,
+                          outputWidth:
+                            ratioPreset?.width ??
+                            DEFAULT_EVENT_OUTPUT_CONFIG.outputWidth,
+                          outputHeight:
+                            ratioPreset?.height ??
+                            DEFAULT_EVENT_OUTPUT_CONFIG.outputHeight,
+                          overlayUrl: url,
+                          overlayName: name,
+                          overlayDimensions: dims,
+                        },
+                      }),
+                    }).catch(() => {});
+                  }
                 }}
                 onRatioChange={(ratio, w, h) => {
                   void handleRatioChange(ratio, w, h);
