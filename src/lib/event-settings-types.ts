@@ -338,11 +338,24 @@ export const OUTPUT_ASPECT_RATIOS = [
 export type OutputAspectRatioPreset = (typeof OUTPUT_ASPECT_RATIOS)[number];
 export type OutputAspectRatioValue = OutputAspectRatioPreset["ratio"];
 
+export interface OutputOverlayTemplateItem {
+  id: string;
+  name: string;
+  dimensions: string;
+  url: string;
+  source: "upload" | "editor";
+  createdAt?: string;
+}
+
 export interface EventOutputConfig {
   aspectRatio: OutputAspectRatioValue;
   ratioLabel: string;
   outputWidth: number;
   outputHeight: number;
+  overlayUrl: string;
+  overlayName: string;
+  overlayDimensions: string;
+  customOverlays: OutputOverlayTemplateItem[];
 }
 
 export const DEFAULT_EVENT_OUTPUT_CONFIG: EventOutputConfig = {
@@ -350,6 +363,10 @@ export const DEFAULT_EVENT_OUTPUT_CONFIG: EventOutputConfig = {
   ratioLabel: "PHOTO PORTRAIT (4R)",
   outputWidth: 1205,
   outputHeight: 1795,
+  overlayUrl: "",
+  overlayName: "",
+  overlayDimensions: "",
+  customOverlays: [],
 };
 
 export function getOutputRatioPreset(
@@ -358,19 +375,61 @@ export function getOutputRatioPreset(
   return OUTPUT_ASPECT_RATIOS.find((item) => item.ratio === ratio);
 }
 
+function normalizeCustomOverlays(raw: unknown): OutputOverlayTemplateItem[] {
+  if (!Array.isArray(raw)) return [];
+  const seenUrls = new Set<string>();
+  const items: OutputOverlayTemplateItem[] = [];
+
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    const url =
+      typeof item.url === "string"
+        ? item.url.trim()
+        : typeof item.dataUrl === "string"
+          ? item.dataUrl.trim()
+          : "";
+    if (!url || seenUrls.has(url)) continue;
+
+    seenUrls.add(url);
+    const id =
+      typeof item.id === "string" && item.id.trim() ? item.id.trim() : url;
+    const name =
+      typeof item.name === "string" && item.name.trim()
+        ? item.name.trim().slice(0, 120)
+        : "overlay_template.png";
+    const dimensions =
+      typeof item.dimensions === "string" ? item.dimensions.trim().slice(0, 60) : "";
+    const source: "upload" | "editor" =
+      item.source === "editor" ? "editor" : "upload";
+    const createdAt =
+      typeof item.createdAt === "string" ? item.createdAt : undefined;
+
+    items.push({
+      id,
+      name,
+      dimensions,
+      url,
+      source,
+      ...(createdAt ? { createdAt } : {}),
+    });
+  }
+
+  return items;
+}
+
 export function normalizeOutputConfig(raw: unknown): EventOutputConfig {
   if (!raw || typeof raw !== "object") {
-    return { ...DEFAULT_EVENT_OUTPUT_CONFIG };
+    return {
+      ...DEFAULT_EVENT_OUTPUT_CONFIG,
+      customOverlays: [],
+    };
   }
 
   const obj = raw as Record<string, unknown>;
   const rawRatio =
     typeof obj.aspectRatio === "string" ? obj.aspectRatio.trim() : "";
-  const preset = getOutputRatioPreset(rawRatio);
-
-  if (!preset) {
-    return { ...DEFAULT_EVENT_OUTPUT_CONFIG };
-  }
+  const preset = getOutputRatioPreset(rawRatio) ?? getOutputRatioPreset(DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio)!;
 
   const rawWidth = Number(obj.outputWidth);
   const rawHeight = Number(obj.outputHeight);
@@ -385,12 +444,50 @@ export function normalizeOutputConfig(raw: unknown): EventOutputConfig {
       ? Math.round(rawHeight)
       : preset.height;
 
+  const overlayUrl =
+    typeof obj.overlayUrl === "string" ? obj.overlayUrl.trim() : "";
+  const overlayName =
+    typeof obj.overlayName === "string" ? obj.overlayName.trim().slice(0, 120) : "";
+  const overlayDimensions =
+    typeof obj.overlayDimensions === "string"
+      ? obj.overlayDimensions.trim().slice(0, 60)
+      : "";
+  const customOverlays = normalizeCustomOverlays(obj.customOverlays);
+
   return {
     aspectRatio: preset.ratio,
     ratioLabel: preset.label,
     outputWidth,
     outputHeight,
+    overlayUrl,
+    overlayName,
+    overlayDimensions,
+    customOverlays,
   };
+}
+
+export interface EventConceptRecord {
+  id: string;
+  eventId: string;
+  title: string;
+  subtitle: string | null;
+  conceptType: string;
+  thumbnailUrl: string;
+  referenceImageUrl: string | null;
+  prompt: string;
+  modelOverride: string;
+  styleFilter: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt?: string;
+}
+
+export interface EventConceptsApiResponse {
+  ok: boolean;
+  error?: string;
+  concepts?: EventConceptRecord[];
+  concept?: EventConceptRecord;
+  hasSavedConcepts?: boolean;
 }
 
 export interface EventSettingsApiResponse {
@@ -423,6 +520,8 @@ export interface UploadedEventMediaResponse {
   };
   item?: CustomBackgroundMediaItem;
   customBackgrounds?: CustomBackgroundMediaItem[];
+  overlayItem?: OutputOverlayTemplateItem;
+  customOverlays?: OutputOverlayTemplateItem[];
 }
 
 export interface PresignedEventMediaResponse {
@@ -444,6 +543,7 @@ export interface DeletedEventMediaResponse {
   error?: string;
   deletedUrl?: string;
   identityConfig?: EventIdentityConfig;
+  outputConfig?: EventOutputConfig;
 }
 
 function normalizeCustomBackgrounds(raw: unknown): CustomBackgroundMediaItem[] {

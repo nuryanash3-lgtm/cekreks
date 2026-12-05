@@ -15,10 +15,13 @@ import {
 import ModalOverlayEditor from "./ModalOverlayEditor";
 import {
   DEFAULT_EVENT_OUTPUT_CONFIG,
+  type DeletedEventMediaResponse,
   getOutputRatioPreset,
   OUTPUT_ASPECT_RATIOS,
   type OutputAspectRatioPreset,
+  type OutputOverlayTemplateItem,
 } from "@/lib/event-settings-types";
+import { dataUrlToBlob, uploadEventImageToR2 } from "@/lib/client-media-upload";
 
 interface OverlayAlbumItem {
   id: string;
@@ -29,12 +32,15 @@ interface OverlayAlbumItem {
 }
 
 interface OutputOverlayProps {
+  eventCode?: string;
   selectedRatio?: string;
   overlayUrl?: string;
   overlayInfo?: { name: string; dimensions: string };
+  customOverlays?: OutputOverlayTemplateItem[];
   isSavingRatio?: boolean;
   ratioSaveStatus?: { type: "success" | "error"; message: string } | null;
-  onOverlayApplied?: (dataUrl: string, name: string, dimensions: string) => void;
+  onOverlayApplied?: (url: string, name: string, dimensions: string) => void;
+  onCustomOverlaysChange?: (items: OutputOverlayTemplateItem[]) => void;
   onRatioChange?: (ratio: string, width: number, height: number) => void;
 }
 
@@ -118,27 +124,30 @@ function writeOverlayAlbumStorage(allItems: OverlayAlbumItem[]): void {
 }
 
 function createOverlayAlbumItem(
-  dataUrl: string,
+  url: string,
   name: string,
   dimensions: string,
   source: "upload" | "editor"
-): OverlayAlbumItem {
+): OutputOverlayTemplateItem {
   return {
     id: `${source}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: name || "overlay_template.png",
     dimensions,
-    dataUrl,
+    url,
     source,
   };
 }
 
 export default function OutputOverlay({
+  eventCode = "",
   selectedRatio = DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio,
   overlayUrl = "",
   overlayInfo = { name: "custom_editor_frame.png", dimensions: "1205x1795 px" },
+  customOverlays,
   isSavingRatio = false,
   ratioSaveStatus = null,
   onOverlayApplied,
+  onCustomOverlaysChange,
   onRatioChange,
 }: OutputOverlayProps) {
   const activePreset: OutputAspectRatioPreset =
@@ -166,81 +175,174 @@ export default function OutputOverlay({
 
   const [editorColor, setEditorColor] = useState("#8B5CF6");
   const [editorBorderWidth, setEditorBorderWidth] = useState(12);
+  const [isUploadingOverlay, setIsUploadingOverlay] = useState(false);
+  const [overlayUploadError, setOverlayUploadError] = useState<string | null>(null);
+  const [deletingOverlayId, setDeletingOverlayId] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Album simpanan: hanya hasil Upload / ModalOverlayEditor milik user (bisa dihapus)
-  const savedOverlays = useSyncExternalStore(
+  const localAlbumSnapshots = useSyncExternalStore(
     subscribeOverlayAlbum,
     getOverlayAlbumSnapshot,
     getOverlayAlbumServerSnapshot
   );
 
-  const addOverlayToAlbum = (
-    dataUrl: string,
+  // Gabungkan daftar overlay dari database (customOverlays) + legacy localStorage jika belum ada di DB
+  const savedOverlays: OutputOverlayTemplateItem[] = (() => {
+    const dbItems = Array.isArray(customOverlays) ? customOverlays : [];
+    const seen = new Set(dbItems.map((i) => i.url));
+    const merged: OutputOverlayTemplateItem[] = [...dbItems];
+    for (const localItem of localAlbumSnapshots) {
+      if (!seen.has(localItem.dataUrl)) {
+        seen.add(localItem.dataUrl);
+        merged.push({
+          id: localItem.id,
+          name: localItem.name,
+          dimensions: localItem.dimensions,
+          url: localItem.dataUrl,
+          source: localItem.source,
+        });
+      }
+    }
+    return merged;
+  })();
+
+  const uploadAndApplyOverlayBlob = async (
+    blob: Blob,
     name: string,
     dimensions: string,
-    source: "upload" | "editor"
+    source: "upload" | "editor",
+    fallbackDataUrl?: string
   ) => {
-    if (!dataUrl) return;
-    const newItem = createOverlayAlbumItem(
-      dataUrl,
-      name,
-      dimensions || `${outputWidth}x${outputHeight} px`,
-      source
-    );
-    const customs = savedOverlays.filter((item) => item.dataUrl !== dataUrl);
-    writeOverlayAlbumStorage([newItem, ...customs]);
-  };
+    setOverlayUploadError(null);
+    const dims = dimensions || `${outputWidth}x${outputHeight} px`;
 
-  // Menyesuaikan gambar overlay ke ukuran rasio Live Preview yang sedang aktif (outputWidth x outputHeight)
-  const fitOverlayToActiveRatio = (
-    sourceDataUrl: string,
-    targetW: number,
-    targetH: number
-  ): Promise<string> => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const offscreen = document.createElement("canvas");
-          offscreen.width = targetW;
-          offscreen.height = targetH;
-          const ctx = offscreen.getContext("2d");
-          if (!ctx) {
-            resolve(sourceDataUrl);
-            return;
-          }
-          ctx.clearRect(0, 0, targetW, targetH);
-          ctx.drawImage(img, 0, 0, targetW, targetH);
-          resolve(offscreen.toDataURL("image/png"));
-        } catch {
-          resolve(sourceDataUrl);
+    if (eventCode) {
+      setIsUploadingOverlay(true);
+      try {
+        const res = await uploadEventImageToR2({
+          eventCode,
+          file: blob,
+          fileName: name || "overlay_template.png",
+          mimeType: "image/png",
+          usage: "overlay",
+          dimensions: dims,
+          source,
+        });
+
+        const uploadedUrl = res.media?.url;
+        if (!uploadedUrl) {
+          throw new Error("URL overlay dari Cloudflare R2 tidak tersedia.");
         }
-      };
-      img.onerror = () => resolve(sourceDataUrl);
-      img.src = sourceDataUrl;
-    });
+
+        if (Array.isArray(res.customOverlays) && onCustomOverlaysChange) {
+          onCustomOverlaysChange(res.customOverlays);
+        } else if (onCustomOverlaysChange) {
+          const nextItem =
+            res.overlayItem ??
+            createOverlayAlbumItem(uploadedUrl, name, dims, source);
+          const base = Array.isArray(customOverlays) ? customOverlays : [];
+          onCustomOverlaysChange([
+            nextItem,
+            ...base.filter((item) => item.url !== uploadedUrl),
+          ]);
+        }
+
+        if (onOverlayApplied) {
+          onOverlayApplied(uploadedUrl, name || "overlay_template.png", dims);
+        }
+        return;
+      } catch (err) {
+        setOverlayUploadError(
+          err instanceof Error
+            ? err.message
+            : "Gagal mengunggah overlay PNG ke Cloudflare R2."
+        );
+        return;
+      } finally {
+        setIsUploadingOverlay(false);
+      }
+    }
+
+    if (fallbackDataUrl) {
+      const newItem = createOverlayAlbumItem(fallbackDataUrl, name, dims, source);
+      const customs = localAlbumSnapshots.filter(
+        (item) => item.dataUrl !== fallbackDataUrl
+      );
+      writeOverlayAlbumStorage([
+        {
+          id: newItem.id,
+          name: newItem.name,
+          dimensions: newItem.dimensions,
+          dataUrl: newItem.url,
+          source: newItem.source,
+        },
+        ...customs,
+      ]);
+      if (onOverlayApplied) {
+        onOverlayApplied(fallbackDataUrl, name, dims);
+      }
+    }
   };
 
-  const handleSelectAlbumItem = async (item: OverlayAlbumItem) => {
-    const fittedUrl = await fitOverlayToActiveRatio(item.dataUrl, outputWidth, outputHeight);
-    const dims = `${outputWidth}x${outputHeight} px`;
+  const handleSelectAlbumItem = async (item: OutputOverlayTemplateItem) => {
+    setOverlayUploadError(null);
+    const dims = item.dimensions || `${outputWidth}x${outputHeight} px`;
     if (onOverlayApplied) {
-      onOverlayApplied(fittedUrl, item.name, dims);
+      onOverlayApplied(item.url, item.name, dims);
     }
   };
 
-  const handleDeleteAlbumItem = (e: React.MouseEvent, id: string) => {
+  const handleDeleteAlbumItem = async (
+    e: React.MouseEvent,
+    item: OutputOverlayTemplateItem
+  ) => {
     e.stopPropagation();
-    const target = savedOverlays.find((item) => item.id === id);
-    if (!target) {
-      return;
-    }
-    const next = savedOverlays.filter((item) => item.id !== id);
-    writeOverlayAlbumStorage(next);
+    if (deletingOverlayId) return;
+    setOverlayUploadError(null);
 
-    if (target.dataUrl === overlayUrl && onOverlayApplied) {
+    const isRemoteOrManaged =
+      item.url.startsWith("https://") || item.url.startsWith("/uploads/events/");
+
+    if (eventCode && isRemoteOrManaged) {
+      setDeletingOverlayId(item.id);
+      try {
+        const res = await fetch(
+          `/api/events/${encodeURIComponent(eventCode)}/upload-media`,
+          {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: item.url }),
+          }
+        );
+        const data = (await res.json().catch(() => null)) as
+          | DeletedEventMediaResponse
+          | null;
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || "Gagal menghapus overlay dari R2.");
+        }
+        if (data.outputConfig && onCustomOverlaysChange) {
+          onCustomOverlaysChange(data.outputConfig.customOverlays);
+        }
+      } catch (err) {
+        setOverlayUploadError(
+          err instanceof Error ? err.message : "Gagal menghapus overlay."
+        );
+        setDeletingOverlayId(null);
+        return;
+      } finally {
+        setDeletingOverlayId(null);
+      }
+    } else {
+      const nextLocal = localAlbumSnapshots.filter((x) => x.id !== item.id && x.dataUrl !== item.url);
+      writeOverlayAlbumStorage(nextLocal);
+      if (onCustomOverlaysChange && Array.isArray(customOverlays)) {
+        onCustomOverlaysChange(
+          customOverlays.filter((x) => x.id !== item.id && x.url !== item.url)
+        );
+      }
+    }
+
+    if (item.url === overlayUrl && onOverlayApplied) {
       onOverlayApplied("", "", "");
     }
   };
@@ -256,28 +358,30 @@ export default function OutputOverlay({
 
   const handlePngUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     if (file.type !== "image/png") {
-      alert("Harap unggah file PNG transparan yang valid.");
+      setOverlayUploadError("Harap unggah file PNG transparan yang valid.");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setOverlayUploadError("Ukuran maksimal file PNG overlay adalah 2MB.");
       return;
     }
 
     const reader = new FileReader();
     reader.onload = (event) => {
+      const dataUrl = event.target?.result as string;
       const img = new Image();
       img.onload = () => {
-        const dataUrl = event.target?.result as string;
         const dims = `${img.width}x${img.height} px`;
-        addOverlayToAlbum(dataUrl, file.name, dims, "upload");
-        if (onOverlayApplied) {
-          onOverlayApplied(dataUrl, file.name, dims);
-        }
+        void uploadAndApplyOverlayBlob(file, file.name, dims, "upload", dataUrl);
       };
-      img.src = event.target?.result as string;
+      img.src = dataUrl;
     };
     reader.readAsDataURL(file);
-    e.target.value = "";
   };
 
   const removeOverlay = () => {
@@ -344,13 +448,14 @@ export default function OutputOverlay({
     if (!canvas) return;
     const dataUrl = canvas.toDataURL("image/png");
     const dims = `${outputWidth}x${outputHeight} px`;
-
-    addOverlayToAlbum(dataUrl, "custom_editor_frame.png", dims, "editor");
-
-    if (onOverlayApplied) {
-      onOverlayApplied(dataUrl, "custom_editor_frame.png", dims);
-    }
-
+    const blob = dataUrlToBlob(dataUrl);
+    void uploadAndApplyOverlayBlob(
+      blob,
+      "custom_editor_frame.png",
+      dims,
+      "editor",
+      dataUrl
+    );
     setIsEditorOpen(false);
   };
 
@@ -565,6 +670,20 @@ export default function OutputOverlay({
           </span>
         </div>
 
+        {overlayUploadError && (
+          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{overlayUploadError}</span>
+          </div>
+        )}
+
+        {isUploadingOverlay && (
+          <div className="rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-xs text-purple-200 flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            <span>Mengunggah PNG overlay ke Cloudflare R2...</span>
+          </div>
+        )}
+
         {savedOverlays.length === 0 ? (
           <div className="rounded-lg border border-dashed border-white/10 bg-[#130d22]/60 py-8 px-4 text-center">
             <p className="text-xs font-medium text-gray-300">
@@ -577,7 +696,7 @@ export default function OutputOverlay({
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {savedOverlays.map((item) => {
-              const isSelected = overlayUrl === item.dataUrl;
+              const isSelected = overlayUrl === item.url;
 
               return (
                 <div
@@ -601,7 +720,7 @@ export default function OutputOverlay({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={item.dataUrl}
+                    src={item.url}
                     alt={item.name}
                     className="w-full h-full object-fill"
                   />
@@ -614,11 +733,16 @@ export default function OutputOverlay({
 
                   <button
                     type="button"
-                    onClick={(e) => handleDeleteAlbumItem(e, item.id)}
-                    className="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-6 h-6 rounded bg-black/80 hover:bg-rose-600 text-zinc-200 hover:text-white flex items-center justify-center transition-opacity cursor-pointer"
+                    disabled={deletingOverlayId === item.id}
+                    onClick={(e) => void handleDeleteAlbumItem(e, item)}
+                    className="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-6 h-6 rounded bg-black/80 hover:bg-rose-600 text-zinc-200 hover:text-white flex items-center justify-center transition-opacity cursor-pointer disabled:opacity-60"
                     title="Hapus overlay"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    {deletingOverlayId === item.id ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-3.5 h-3.5" />
+                    )}
                   </button>
 
                   <div className="absolute inset-x-0 bottom-0 px-2 py-1 bg-gradient-to-t from-black/90 via-black/60 to-transparent">
@@ -685,10 +809,8 @@ export default function OutputOverlay({
         isOpen={isAdvancedEditorOpen}
         onClose={() => setIsAdvancedEditorOpen(false)}
         onApply={(dataUrl: string, name: string, dimensions: string) => {
-          addOverlayToAlbum(dataUrl, name, dimensions, "editor");
-          if (onOverlayApplied) {
-            onOverlayApplied(dataUrl, name, dimensions);
-          }
+          const blob = dataUrlToBlob(dataUrl);
+          void uploadAndApplyOverlayBlob(blob, name, dimensions, "editor", dataUrl);
         }}
         initialWidth={outputWidth}
         initialHeight={outputHeight}

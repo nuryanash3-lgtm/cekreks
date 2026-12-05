@@ -4,6 +4,7 @@ import path from "node:path";
 import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -28,7 +29,9 @@ export const ALLOWED_VIDEO_MIMES = new Map<string, string>([
 
 const EVENT_CODE_REGEX = /^[A-Z0-9]{4,12}$/;
 const SAFE_MEDIA_FILENAME_REGEX =
-  /^bg-[0-9]+-[a-f0-9]+\.(png|jpg|webp|mp4|webm)$/i;
+  /^(bg|logo|overlay|concept)-[0-9]+-[a-f0-9]+\.(png|jpg|webp|mp4|webm)$/i;
+
+export type MediaFilePrefix = "bg" | "logo" | "overlay" | "concept";
 
 /**
  * Thrown when local filesystem writes fail on read-only serverless runtimes.
@@ -192,6 +195,7 @@ export async function createPresignedEventMediaUpload(params: {
   mimeType: string;
   sizeBytes: number;
   expectedKind?: "image" | "video";
+  prefix?: MediaFilePrefix;
 }): Promise<{
   uploadUrl: string;
   publicUrl: string;
@@ -212,7 +216,8 @@ export async function createPresignedEventMediaUpload(params: {
   const config = getR2Config();
   const client = getR2Client(config);
 
-  const fileName = `bg-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
+  const prefix = params.prefix ?? "bg";
+  const fileName = `${prefix}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
   const objectKey = `uploads/events/${normalizedCode}/${fileName}`;
 
   const uploadUrl = await getSignedUrl(
@@ -319,6 +324,7 @@ export async function saveEventMediaFile(params: {
   buffer: Buffer;
   mimeType: string;
   expectedKind?: "image" | "video";
+  prefix?: MediaFilePrefix;
 }): Promise<{
   url: string;
   backgroundType: "image" | "video";
@@ -342,7 +348,8 @@ export async function saveEventMediaFile(params: {
   const config = getR2Config();
   const client = getR2Client(config);
 
-  const fileName = `bg-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
+  const prefix = params.prefix ?? "bg";
+  const fileName = `${prefix}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
   const objectKey = `uploads/events/${normalizedCode}/${fileName}`;
 
   await client.send(
@@ -361,6 +368,83 @@ export async function saveEventMediaFile(params: {
     fileName,
     mimeType: normalizedMime,
     sizeBytes: params.buffer.byteLength,
+  };
+}
+
+function resolveR2ObjectKeyFromUrl(
+  eventCode: string,
+  mediaUrl: string
+): { config: R2Config; objectKey: string } {
+  const normalizedCode = normalizeAndValidateEventCode(eventCode);
+  const expectedPrefix = `/uploads/events/${normalizedCode}/`;
+  const config = getR2Config();
+
+  let parsed: URL;
+  try {
+    parsed = new URL(mediaUrl);
+  } catch {
+    throw new Error("Path file media tidak valid untuk event ini.");
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new Error("URL file media tidak valid.");
+  }
+
+  const basePathname = new URL(config.publicUrl).pathname.replace(/\/+$/, "");
+  const expectedR2PathnamePrefix = `${basePathname}${expectedPrefix}`;
+
+  const isAllowedHost =
+    parsed.origin === config.publicOrigin ||
+    parsed.hostname.endsWith(".r2.dev");
+
+  if (!isAllowedHost) {
+    throw new Error("Domain file media tidak sesuai dengan konfigurasi R2.");
+  }
+
+  let fileName: string;
+  if (parsed.pathname.startsWith(expectedR2PathnamePrefix)) {
+    fileName = parsed.pathname.slice(expectedR2PathnamePrefix.length);
+  } else if (parsed.pathname.startsWith(expectedPrefix)) {
+    fileName = parsed.pathname.slice(expectedPrefix.length);
+  } else {
+    throw new Error("Path file media tidak valid untuk event ini.");
+  }
+
+  if (!SAFE_MEDIA_FILENAME_REGEX.test(fileName)) {
+    throw new Error("Nama file media tidak valid.");
+  }
+
+  return {
+    config,
+    objectKey: `uploads/events/${normalizedCode}/${fileName}`,
+  };
+}
+
+/**
+ * Reads an uploaded event media object from Cloudflare R2 for safe same-origin canvas composition.
+ */
+export async function readEventMediaFromR2(
+  eventCode: string,
+  mediaUrl: string
+): Promise<{ buffer: Uint8Array; contentType: string }> {
+  const { config, objectKey } = resolveR2ObjectKeyFromUrl(eventCode, mediaUrl);
+  const client = getR2Client(config);
+
+  const output = await client.send(
+    new GetObjectCommand({
+      Bucket: config.bucket,
+      Key: objectKey,
+    })
+  );
+
+  if (!output.Body) {
+    throw new Error("Objek media kosong di R2.");
+  }
+
+  const buffer = await output.Body.transformToByteArray();
+  return {
+    buffer,
+    contentType: output.ContentType || "application/octet-stream",
   };
 }
 
@@ -407,44 +491,7 @@ export async function deleteEventMediaFile(
     return;
   }
 
-  const config = getR2Config();
-
-  let parsed: URL;
-  try {
-    parsed = new URL(mediaUrl);
-  } catch {
-    throw new Error("Path file media tidak valid untuk event ini.");
-  }
-
-  if (parsed.protocol !== "https:") {
-    throw new Error("URL file media tidak valid.");
-  }
-
-  const basePathname = new URL(config.publicUrl).pathname.replace(/\/+$/, "");
-  const expectedR2PathnamePrefix = `${basePathname}${expectedPrefix}`;
-
-  const isAllowedHost =
-    parsed.origin === config.publicOrigin ||
-    parsed.hostname.endsWith(".r2.dev");
-
-  if (!isAllowedHost) {
-    throw new Error("Domain file media tidak sesuai dengan konfigurasi R2.");
-  }
-
-  let fileName: string;
-  if (parsed.pathname.startsWith(expectedR2PathnamePrefix)) {
-    fileName = parsed.pathname.slice(expectedR2PathnamePrefix.length);
-  } else if (parsed.pathname.startsWith(expectedPrefix)) {
-    fileName = parsed.pathname.slice(expectedPrefix.length);
-  } else {
-    throw new Error("Path file media tidak valid untuk event ini.");
-  }
-
-  if (!SAFE_MEDIA_FILENAME_REGEX.test(fileName)) {
-    throw new Error("Nama file media tidak valid.");
-  }
-
-  const objectKey = `uploads/events/${normalizedCode}/${fileName}`;
+  const { config, objectKey } = resolveR2ObjectKeyFromUrl(eventCode, mediaUrl);
   const client = getR2Client(config);
 
   await client.send(

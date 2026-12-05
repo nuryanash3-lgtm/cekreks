@@ -22,13 +22,28 @@ import {
   Sparkles,
   GitBranch,
   LayoutDashboard,
+  Loader2,
 } from 'lucide-react';
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
+  DEFAULT_EVENT_OUTPUT_CONFIG,
+  DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
+  type EventConceptsApiResponse,
   type EventIdentityConfig,
+  type EventOutputConfig,
   type EventSettingsApiResponse,
   type LogoPositionType,
+  type ScreenKonvensionalConfig,
 } from '@/lib/event-settings-types';
+import {
+  DEFAULT_FLOW_EDGES,
+  DEFAULT_FLOW_NODES,
+  type FlowEdge,
+  type FlowNode,
+  type InteractiveFlowApiResponse,
+  resolveNextExecutableNode,
+  resolveStartNode,
+} from '@/lib/interactive-flow-types';
 import {
   getJustifyAlignClass,
   getLaunchButtonRadius,
@@ -37,6 +52,8 @@ import {
   getLaunchFontFamily,
   hexToRgba,
 } from '@/lib/launch-ui-helpers';
+import ScreenKonvensionalRunner from '@/components/event/kiosk/ScreenKonvensionalRunner';
+import ResultScreenView from '@/components/event/kiosk/ResultScreenView';
 
 // --- KONFIGURASI FONT NEXT.JS ---
 const orbitron = Orbitron({
@@ -52,8 +69,6 @@ const inter = Inter({
 });
 
 // --- TYPES & INTERFACES ---
-export type ScreenType = 'opening' | 'concept' | 'capture' | 'gallery';
-
 export interface ConceptItem {
   id: string;
   title: string;
@@ -145,13 +160,34 @@ function triggerPhotoDownload(url: string, conceptName: string) {
 }
 
 export default function PhotoboothLaunchingPage() {
-  // --- STATE NAVIGASI & UI ---
-  const [currentScreen, setCurrentScreen] = useState<ScreenType>('opening');
-  const [previousScreen, setPreviousScreen] = useState<ScreenType>('opening');
+  const { kode } = useParams<{ kode: string }>();
+
+  // --- STATE DATA EVENT & SETTINGS ---
+  const [isLoadingKiosk, setIsLoadingKiosk] = useState<boolean>(() => Boolean(kode));
+  const [eventTitle, setEventTitle] = useState('Memuat event...');
+  const [eventDescription, setEventDescription] = useState<string | null>(null);
+  const [identityConfig, setIdentityConfig] = useState<EventIdentityConfig | null>(null);
+  const [outputConfig, setOutputConfig] = useState<EventOutputConfig>(
+    DEFAULT_EVENT_OUTPUT_CONFIG
+  );
+  const [screenConfig, setScreenConfig] = useState<ScreenKonvensionalConfig>(
+    DEFAULT_SCREEN_KONVENSIONAL_CONFIG
+  );
+  const [bgMediaError, setBgMediaError] = useState<boolean>(false);
+
+  // --- STATE INTERACTIVE FLOW RUNNER ---
+  const [flowNodes, setFlowNodes] = useState<FlowNode[]>(DEFAULT_FLOW_NODES);
+  const [flowEdges, setFlowEdges] = useState<FlowEdge[]>(DEFAULT_FLOW_EDGES);
+  const [activeNodeId, setActiveNodeId] = useState<string | null>('node-1');
+  const [nodeHistory, setNodeHistory] = useState<string[]>([]);
+  const [isGalleryOverlayOpen, setIsGalleryOverlayOpen] = useState<boolean>(false);
+
+  // --- STATE HEADER UI ---
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isSettingsMenuOpen, setIsSettingsMenuOpen] = useState<boolean>(false);
 
-  // --- STATE CAROUSEL KONSEP ---
+  // --- STATE CONCEPTS ---
+  const [concepts, setConcepts] = useState<ConceptItem[]>(DEFAULT_CONCEPTS);
   const [activeConceptIndex, setActiveConceptIndex] = useState<number>(0);
 
   // --- STATE KAMERA & CAPTURE ---
@@ -160,7 +196,12 @@ export default function PhotoboothLaunchingPage() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isFlashing, setIsFlashing] = useState<boolean>(false);
   const [capturedImageData, setCapturedImageData] = useState<string | null>(null);
-  const [isProcessingAI, setIsProcessingAI] = useState<boolean>(false);
+
+  // --- STATE AI PROCESSING & RESULT ---
+  const [pendingSourceImage, setPendingSourceImage] = useState<string | null>(null);
+  const [aiProgress, setAiProgress] = useState<number>(0);
+  const [resultPhotoUrl, setResultPhotoUrl] = useState<string | null>(null);
+  const [resultCapturedShots, setResultCapturedShots] = useState<string[]>([]);
 
   // --- STATE GALERI ---
   const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhoto[]>(INITIAL_GALLERY);
@@ -173,13 +214,12 @@ export default function PhotoboothLaunchingPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const settingsMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const activeConcept = DEFAULT_CONCEPTS[activeConceptIndex];
+  const safeConcepts = concepts.length > 0 ? concepts : DEFAULT_CONCEPTS;
+  const activeConcept =
+    safeConcepts[activeConceptIndex % safeConcepts.length] ?? safeConcepts[0];
 
-  const { kode } = useParams<{ kode: string }>();
-  const [eventTitle, setEventTitle] = useState('Memuat event...');
-  const [eventDescription, setEventDescription] = useState<string | null>(null);
-  const [identityConfig, setIdentityConfig] = useState<EventIdentityConfig | null>(null);
-  const [bgMediaError, setBgMediaError] = useState<boolean>(false);
+  const activeNode =
+    flowNodes.find((n) => n.id === activeNodeId) ?? null;
 
   useEffect(() => {
     if (!kode) {
@@ -188,26 +228,84 @@ export default function PhotoboothLaunchingPage() {
 
     let cancelled = false;
 
-    async function loadEvent() {
+    async function loadKioskData() {
+      setIsLoadingKiosk(true);
       try {
-        const res = await fetch(`/api/events/${encodeURIComponent(kode)}/settings`, {
-          cache: 'no-store',
-        });
-        const data = (await res.json().catch(() => null)) as EventSettingsApiResponse | null;
+        const [settingsRes, flowRes, conceptsRes] = await Promise.all([
+          fetch(`/api/events/${encodeURIComponent(kode)}/settings`, {
+            cache: 'no-store',
+          }),
+          fetch(`/api/events/${encodeURIComponent(kode)}/interactive-flow`, {
+            cache: 'no-store',
+          }),
+          fetch(`/api/events/${encodeURIComponent(kode)}/concepts`, {
+            cache: 'no-store',
+          }),
+        ]);
+
+        const settingsData = (await settingsRes.json().catch(() => null)) as
+          | EventSettingsApiResponse
+          | null;
+        const flowData = (await flowRes.json().catch(() => null)) as
+          | InteractiveFlowApiResponse
+          | null;
+        const conceptsData = (await conceptsRes.json().catch(() => null)) as
+          | EventConceptsApiResponse
+          | null;
 
         if (cancelled) return;
 
-        if (!res.ok || !data?.ok || !data.event?.title) {
+        if (!settingsRes.ok || !settingsData?.ok || !settingsData.event?.title) {
           setEventTitle('Event tidak ditemukan');
           setEventDescription(null);
           setIdentityConfig(null);
-          return;
+        } else {
+          setEventTitle(settingsData.event.title);
+          setEventDescription(settingsData.event.description ?? null);
+          setBgMediaError(false);
+          setIdentityConfig(settingsData.settings?.identityConfig ?? null);
+          if (settingsData.settings?.outputConfig) {
+            setOutputConfig(settingsData.settings.outputConfig);
+          }
+          if (settingsData.settings?.screenEditorConfig) {
+            setScreenConfig(settingsData.settings.screenEditorConfig);
+          }
         }
 
-        setEventTitle(data.event.title);
-        setEventDescription(data.event.description ?? null);
-        setBgMediaError(false);
-        setIdentityConfig(data.settings?.identityConfig ?? null);
+        if (flowRes.ok && flowData?.ok && flowData.flow) {
+          const loadedNodes = flowData.flow.nodes;
+          const loadedEdges = flowData.flow.edges;
+          setFlowNodes(loadedNodes);
+          setFlowEdges(loadedEdges);
+          const start = resolveStartNode(loadedNodes, loadedEdges);
+          setActiveNodeId(start?.id ?? null);
+          setNodeHistory([]);
+        } else {
+          const start = resolveStartNode(DEFAULT_FLOW_NODES, DEFAULT_FLOW_EDGES);
+          setActiveNodeId(start?.id ?? null);
+        }
+
+        if (
+          conceptsRes.ok &&
+          conceptsData?.ok &&
+          conceptsData.hasSavedConcepts &&
+          Array.isArray(conceptsData.concepts)
+        ) {
+          const activeList = conceptsData.concepts.filter((c) => c.isActive);
+          if (activeList.length > 0) {
+            setConcepts(
+              activeList.map((c) => ({
+                id: c.id,
+                title: c.title,
+                subtitle: c.subtitle || c.conceptType || 'AI CONCEPT',
+                image: c.thumbnailUrl,
+                styleFilter: c.styleFilter || 'none',
+                cssFilterClass: '',
+              }))
+            );
+            setActiveConceptIndex(0);
+          }
+        }
       } catch (error) {
         if (!cancelled) {
           console.error('Gagal memuat data event dari server', error);
@@ -215,10 +313,14 @@ export default function PhotoboothLaunchingPage() {
           setEventDescription(null);
           setIdentityConfig(null);
         }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingKiosk(false);
+        }
       }
     }
 
-    loadEvent();
+    void loadKioskData();
 
     return () => {
       cancelled = true;
@@ -333,9 +435,12 @@ export default function PhotoboothLaunchingPage() {
     }
   }, [stopCamera]);
 
-  // --- EFEK LIFECYCLE KAMERA BERDASARKAN SCREEN ---
+  // --- EFEK LIFECYCLE KAMERA UNTUK CAMERA_CAPTURE ---
+  const isCameraCaptureActive =
+    !isGalleryOverlayOpen && activeNode?.type === 'CAMERA_CAPTURE';
+
   useEffect(() => {
-    if (currentScreen !== 'capture') {
+    if (!isCameraCaptureActive) {
       releaseMediaTracks();
       clearCountdownInterval();
       return;
@@ -395,40 +500,94 @@ export default function PhotoboothLaunchingPage() {
       releaseMediaTracks();
       clearCountdownInterval();
     };
-  }, [currentScreen, releaseMediaTracks, clearCountdownInterval]);
+  }, [isCameraCaptureActive, releaseMediaTracks, clearCountdownInterval]);
 
-  // --- HANDLER NAVIGASI ---
-  const navigateTo = (target: ScreenType) => {
+  // --- FLOW NAVIGATION HELPERS ---
+  const resetFlowToStart = useCallback(() => {
     setIsSettingsMenuOpen(false);
-    if (currentScreen === 'capture' && target !== 'capture') {
-      stopCamera();
-      clearCountdownTimer();
-      setCameraError(null);
+    setIsGalleryOverlayOpen(false);
+    stopCamera();
+    clearCountdownTimer();
+    setCameraError(null);
+    setCapturedImageData(null);
+    setPendingSourceImage(null);
+    setResultPhotoUrl(null);
+    setResultCapturedShots([]);
+    setAiProgress(0);
+    const start = resolveStartNode(flowNodes, flowEdges);
+    setActiveNodeId(start?.id ?? null);
+    setNodeHistory([]);
+  }, [flowNodes, flowEdges, stopCamera, clearCountdownTimer]);
+
+  const navigateToNode = useCallback(
+    (targetNodeId: string, pushCurrentToHistory = true) => {
+      setIsSettingsMenuOpen(false);
+      setIsGalleryOverlayOpen(false);
+      if (activeNode?.type === 'CAMERA_CAPTURE') {
+        stopCamera();
+        clearCountdownTimer();
+        setCameraError(null);
+      }
+      if (pushCurrentToHistory && activeNodeId) {
+        setNodeHistory((prev) => [...prev, activeNodeId]);
+      }
+      const target = flowNodes.find((n) => n.id === targetNodeId);
+      if (target?.type === 'AI_PROCESSING') {
+        setAiProgress(5);
+      }
+      setActiveNodeId(targetNodeId);
+    },
+    [activeNode?.type, activeNodeId, flowNodes, stopCamera, clearCountdownTimer]
+  );
+
+  const advanceFromCurrentNode = useCallback(() => {
+    if (!activeNodeId) {
+      resetFlowToStart();
+      return;
     }
-    setPreviousScreen(currentScreen);
-    setCurrentScreen(target);
-  };
+    const nextNode = resolveNextExecutableNode(activeNodeId, flowNodes, flowEdges);
+    if (nextNode) {
+      navigateToNode(nextNode.id, true);
+    } else {
+      resetFlowToStart();
+    }
+  }, [activeNodeId, flowNodes, flowEdges, navigateToNode, resetFlowToStart]);
 
   const handleGoBack = () => {
-    if (currentScreen === 'concept') {
-      navigateTo('opening');
-    } else if (currentScreen === 'capture') {
+    setIsSettingsMenuOpen(false);
+    if (isGalleryOverlayOpen) {
+      setIsGalleryOverlayOpen(false);
+      return;
+    }
+    if (activeNode?.type === 'CAMERA_CAPTURE') {
       setCapturedImageData(null);
-      navigateTo('concept');
-    } else if (currentScreen === 'gallery') {
-      navigateTo(previousScreen !== 'gallery' ? previousScreen : 'opening');
+    }
+    if (nodeHistory.length > 0) {
+      const prevId = nodeHistory[nodeHistory.length - 1];
+      setNodeHistory((prev) => prev.slice(0, -1));
+      setActiveNodeId(prevId);
     } else {
-      navigateTo('opening');
+      resetFlowToStart();
+    }
+  };
+
+  const openGalleryView = () => {
+    setIsSettingsMenuOpen(false);
+    const galleryNode = flowNodes.find((n) => n.type === 'GALLERY_SCREEN');
+    if (galleryNode && galleryNode.id !== activeNodeId) {
+      navigateToNode(galleryNode.id, true);
+    } else {
+      setIsGalleryOverlayOpen(true);
     }
   };
 
   // --- HANDLER CAROUSEL ---
   const handlePrevConcept = () => {
-    setActiveConceptIndex((prev) => (prev - 1 + DEFAULT_CONCEPTS.length) % DEFAULT_CONCEPTS.length);
+    setActiveConceptIndex((prev) => (prev - 1 + safeConcepts.length) % safeConcepts.length);
   };
 
   const handleNextConcept = () => {
-    setActiveConceptIndex((prev) => (prev + 1) % DEFAULT_CONCEPTS.length);
+    setActiveConceptIndex((prev) => (prev + 1) % safeConcepts.length);
   };
 
   // --- HANDLER CAPTURE & SNAPSHOT ---
@@ -437,7 +596,6 @@ export default function PhotoboothLaunchingPage() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Trigger flash effect
     setIsFlashing(true);
     setTimeout(() => setIsFlashing(false), 400);
 
@@ -450,14 +608,12 @@ export default function PhotoboothLaunchingPage() {
     if (!ctx) return;
 
     if (video && isCameraReady && video.readyState >= 2) {
-      // Mirror horizontal agar natural seperti cermin selfie
       ctx.save();
       ctx.translate(width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0, width, height);
       ctx.restore();
     } else {
-      // Fallback Demo Snapshot jika kamera gagal/tidak tersedia
       ctx.fillStyle = '#111827';
       ctx.fillRect(0, 0, width, height);
       ctx.fillStyle = '#a855f7';
@@ -505,48 +661,67 @@ export default function PhotoboothLaunchingPage() {
       }
     };
     reader.readAsDataURL(file);
-    // Reset input agar file yang sama bisa dipilih ulang jika user klik Retake
     e.target.value = '';
   };
 
-  // --- HANDLER SIMULASI / INTEGRASI AI GENERATION ---
-  const applyConceptFilterToCanvas = async (
-    baseImageUrl: string,
-    filterCss: string
-  ): Promise<string> => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        const offCanvas = document.createElement('canvas');
-        offCanvas.width = img.width;
-        offCanvas.height = img.height;
-        const ctx = offCanvas.getContext('2d');
-        if (ctx) {
-          ctx.filter = filterCss;
-          ctx.drawImage(img, 0, 0, img.width, img.height);
-          resolve(offCanvas.toDataURL('image/png'));
-        } else {
-          resolve(baseImageUrl);
-        }
-      };
-      img.onerror = () => resolve(baseImageUrl);
-      img.src = baseImageUrl;
-    });
-  };
+  // --- APPLY CONCEPT FILTER HELPER ---
+  const applyConceptFilterToCanvas = useCallback(
+    async (baseImageUrl: string, filterCss: string): Promise<string> => {
+      if (!filterCss || filterCss === 'none') {
+        return baseImageUrl;
+      }
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = img.width;
+          offCanvas.height = img.height;
+          const ctx = offCanvas.getContext('2d');
+          if (ctx) {
+            ctx.filter = filterCss;
+            ctx.drawImage(img, 0, 0, img.width, img.height);
+            try {
+              resolve(offCanvas.toDataURL('image/png'));
+            } catch {
+              resolve(baseImageUrl);
+            }
+          } else {
+            resolve(baseImageUrl);
+          }
+        };
+        img.onerror = () => resolve(baseImageUrl);
+        img.src = baseImageUrl;
+      });
+    },
+    []
+  );
 
-  const handleProcessAIGeneration = async () => {
-    setIsProcessingAI(true);
+  // --- AI PROCESSING NODE EFFECT (Loading Bar + Persentase Default) ---
+  const isAiProcessingActive =
+    !isGalleryOverlayOpen && activeNode?.type === 'AI_PROCESSING';
 
-    try {
-      const sourceImage = capturedImageData || activeConcept.image;
-      // Menerapkan filter visual konsep aktif pada hasil foto (siap diganti API AI endpoint)
+  useEffect(() => {
+    if (!isAiProcessingActive || !activeNodeId) return;
+
+    let cancelled = false;
+
+    const progressTimer = setInterval(() => {
+      setAiProgress((prev) => (prev < 92 ? Math.min(92, prev + 7) : prev));
+    }, 150);
+
+    async function runProcessing() {
+      const sourceImage = pendingSourceImage || activeConcept.image;
       const processedImageUrl = await applyConceptFilterToCanvas(
         sourceImage,
         activeConcept.styleFilter
       );
 
-      await new Promise((resolve) => setTimeout(resolve, 2200));
+      await new Promise((resolve) => setTimeout(resolve, 2100));
+      if (cancelled) return;
+
+      clearInterval(progressTimer);
+      setAiProgress(100);
 
       const newPhoto: GalleryPhoto = {
         id: Date.now(),
@@ -554,12 +729,108 @@ export default function PhotoboothLaunchingPage() {
         url: processedImageUrl,
         date: 'JUST NOW',
       };
-
       setGalleryPhotos((prev) => [newPhoto, ...prev]);
+      setResultPhotoUrl(processedImageUrl);
+      setResultCapturedShots((prev) =>
+        prev.length > 0 ? prev : [processedImageUrl]
+      );
       setCapturedImageData(null);
-      navigateTo('gallery');
-    } finally {
-      setIsProcessingAI(false);
+      setPendingSourceImage(null);
+
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      if (cancelled) return;
+
+      const nextNode = resolveNextExecutableNode(
+        activeNodeId!,
+        flowNodes,
+        flowEdges
+      );
+      if (nextNode) {
+        navigateToNode(nextNode.id, false);
+      } else {
+        resetFlowToStart();
+      }
+    }
+
+    void runProcessing();
+
+    return () => {
+      cancelled = true;
+      clearInterval(progressTimer);
+    };
+  }, [
+    isAiProcessingActive,
+    activeNodeId,
+    pendingSourceImage,
+    activeConcept,
+    applyConceptFilterToCanvas,
+    flowNodes,
+    flowEdges,
+    navigateToNode,
+    resetFlowToStart,
+  ]);
+
+  const handleConfirmCameraCapture = async () => {
+    const sourceImage = capturedImageData || activeConcept.image;
+    const nextNode = activeNodeId
+      ? resolveNextExecutableNode(activeNodeId, flowNodes, flowEdges)
+      : null;
+
+    if (nextNode?.type === 'AI_PROCESSING') {
+      setPendingSourceImage(sourceImage);
+      setResultCapturedShots([]);
+      navigateToNode(nextNode.id, true);
+      return;
+    }
+
+    const processedImageUrl = await applyConceptFilterToCanvas(
+      sourceImage,
+      activeConcept.styleFilter
+    );
+    const newPhoto: GalleryPhoto = {
+      id: Date.now(),
+      concept: activeConcept.title,
+      url: processedImageUrl,
+      date: 'JUST NOW',
+    };
+    setGalleryPhotos((prev) => [newPhoto, ...prev]);
+    setResultPhotoUrl(processedImageUrl);
+    setResultCapturedShots([processedImageUrl]);
+    setCapturedImageData(null);
+
+    if (nextNode) {
+      navigateToNode(nextNode.id, true);
+    } else {
+      resetFlowToStart();
+    }
+  };
+
+  const handleKonvensionalComplete = (shots: string[], primaryPhoto: string) => {
+    const nextNode = activeNodeId
+      ? resolveNextExecutableNode(activeNodeId, flowNodes, flowEdges)
+      : null;
+
+    setResultCapturedShots(shots);
+    setResultPhotoUrl(primaryPhoto);
+
+    if (nextNode?.type === 'AI_PROCESSING') {
+      setPendingSourceImage(primaryPhoto);
+      navigateToNode(nextNode.id, true);
+      return;
+    }
+
+    const newPhoto: GalleryPhoto = {
+      id: Date.now(),
+      concept: `KONVENSIONAL (${screenConfig.activeMode.toUpperCase()})`,
+      url: primaryPhoto,
+      date: 'JUST NOW',
+    };
+    setGalleryPhotos((prev) => [newPhoto, ...prev]);
+
+    if (nextNode) {
+      navigateToNode(nextNode.id, true);
+    } else {
+      resetFlowToStart();
     }
   };
 
@@ -574,6 +845,10 @@ export default function PhotoboothLaunchingPage() {
     launchBgType === 'preset' && /^tpl-[a-z0-9-]+$/i.test(launchBgValue)
       ? launchBgValue
       : null;
+
+  const isOnLaunchScreen =
+    !isGalleryOverlayOpen && activeNode?.type === 'LAUNCH_SCREEN';
+  const showBackButton = isGalleryOverlayOpen || nodeHistory.length > 0;
 
   const renderLaunchLogo = (slot: LogoPositionType) => {
     if (
@@ -611,7 +886,7 @@ export default function PhotoboothLaunchingPage() {
       return (
         <button
           type="button"
-          onClick={() => navigateTo('concept')}
+          onClick={advanceFromCurrentNode}
           className="px-6 py-3 text-sm md:text-base font-tech font-bold tracking-[0.25em] text-white uppercase animate-pulse hover:text-purple-300 transition cursor-pointer"
         >
           {launchConfig.customStartText || 'TAP SCREEN TO START'}
@@ -653,7 +928,7 @@ export default function PhotoboothLaunchingPage() {
       >
         <button
           type="button"
-          onClick={() => navigateTo('concept')}
+          onClick={advanceFromCurrentNode}
           style={{
             backgroundColor: primaryBgRgba,
             color: launchConfig.primaryText,
@@ -670,7 +945,7 @@ export default function PhotoboothLaunchingPage() {
           launchConfig.enableGalleryBtn && (
             <button
               type="button"
-              onClick={() => navigateTo('gallery')}
+              onClick={openGalleryView}
               style={{
                 backgroundColor: secBgRgba,
                 color: launchConfig.secondaryText,
@@ -694,12 +969,20 @@ export default function PhotoboothLaunchingPage() {
         ? 'justify-end pb-6 md:pb-10'
         : 'justify-center';
 
+  const retakeCaptureNode = [...nodeHistory]
+    .reverse()
+    .map((id) => flowNodes.find((n) => n.id === id))
+    .find(
+      (n) =>
+        n?.type === 'CAMERA_CAPTURE' || n?.type === 'SCREEN_KONVENSIONAL'
+    );
+
   return (
     <div
       className={`${orbitron.variable} ${inter.variable} poly-bg relative min-h-screen w-full flex flex-col justify-between select-none font-sans text-white overflow-x-hidden`}
     >
       {/* BACKGROUND KHUSUS LAUNCH SCREEN (Dari Event Identity & UI) */}
-      {currentScreen === 'opening' && identityConfig && !bgMediaError && (
+      {isOnLaunchScreen && identityConfig && !bgMediaError && (
         <div
           aria-hidden="true"
           className="absolute inset-0 z-0 pointer-events-none overflow-hidden"
@@ -734,6 +1017,7 @@ export default function PhotoboothLaunchingPage() {
           />
         </div>
       )}
+
       {/* GLOBAL CUSTOM STYLES FOR NEON & POLYGONAL THEME */}
       <style jsx global>{`
         .font-tech {
@@ -810,7 +1094,7 @@ export default function PhotoboothLaunchingPage() {
 
       {/* TOP HEADER NAVBAR (Fullscreen & Gerigi selalu tampil dari Launch Screen hingga selesai) */}
       <header className="relative w-full px-6 py-4 flex justify-between items-center z-50">
-        {currentScreen !== 'opening' ? (
+        {showBackButton ? (
           <button
             type="button"
             onClick={handleGoBack}
@@ -824,7 +1108,7 @@ export default function PhotoboothLaunchingPage() {
         )}
 
         <div className="flex items-center space-x-3">
-          {(currentScreen !== 'opening' || launchConfig.enableFullscreenBtn) && (
+          {(!isOnLaunchScreen || launchConfig.enableFullscreenBtn) && (
             <button
               type="button"
               onClick={toggleFullScreen}
@@ -846,17 +1130,17 @@ export default function PhotoboothLaunchingPage() {
             </button>
           )}
 
-          {currentScreen !== 'opening' && (
+          {!isOnLaunchScreen && !isGalleryOverlayOpen && activeNode?.type !== 'GALLERY_SCREEN' && (
             <button
               type="button"
-              onClick={() => navigateTo('gallery')}
+              onClick={openGalleryView}
               className="bg-black/60 hover:bg-black/90 border border-white/20 px-4 py-2 rounded-lg text-xs font-tech tracking-wider uppercase transition cursor-pointer"
             >
               GALLERY
             </button>
           )}
 
-          {(currentScreen !== 'opening' || launchConfig.enableSettingsBtn) && (
+          {(!isOnLaunchScreen || launchConfig.enableSettingsBtn) && (
             <div ref={settingsMenuRef} className="relative">
               <button
                 type="button"
@@ -927,25 +1211,133 @@ export default function PhotoboothLaunchingPage() {
         </div>
       </header>
 
-      {/* MAIN CONTAINER FOR SCREENS */}
+      {/* MAIN CONTAINER FOR DYNAMIC FLOW SCREENS */}
       <main
         onClick={() => {
           if (
-            currentScreen === 'opening' &&
+            isOnLaunchScreen &&
             launchConfig.launchLayout === 'touch-anywhere'
           ) {
-            navigateTo('concept');
+            advanceFromCurrentNode();
           }
         }}
         className={`relative z-10 flex-1 flex items-center justify-center w-full px-4 py-2 ${
-          currentScreen === 'opening' &&
+          isOnLaunchScreen &&
           launchConfig.launchLayout === 'touch-anywhere'
             ? 'cursor-pointer'
             : ''
         }`}
       >
-        {/* 1. OPENING SCREEN */}
-        {currentScreen === 'opening' && (
+        {isLoadingKiosk ? (
+          <div className="flex flex-col items-center gap-3 text-purple-300">
+            <Loader2 className="w-8 h-8 animate-spin" />
+            <span className="font-tech text-xs tracking-widest uppercase">
+              MEMUAT INTERACTIVE FLOW...
+            </span>
+          </div>
+        ) : isGalleryOverlayOpen || activeNode?.type === 'GALLERY_SCREEN' ? (
+          /* GALLERY SCREEN */
+          <section className="w-full max-w-6xl flex flex-col items-center justify-center text-center space-y-6 transition-all duration-500">
+            <div className="flex flex-col md:flex-row justify-between items-center w-full px-4">
+              <div className="text-left">
+                <h2 className="text-2xl md:text-3xl font-bold font-tech tracking-wider neon-text-purple uppercase">
+                  CEKREKS.ID GALLERY
+                </h2>
+                <p className="text-xs font-tech text-gray-400 uppercase tracking-widest mt-1">
+                  YOUR AI TRANSFORMATIONS &amp; SAVED BOOTH PHOTOS
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeNode?.type === 'GALLERY_SCREEN') {
+                    advanceFromCurrentNode();
+                  } else {
+                    setIsGalleryOverlayOpen(false);
+                    const conceptNode = flowNodes.find(
+                      (n) => n.type === 'CONCEPT_SELECTION'
+                    );
+                    if (conceptNode) {
+                      navigateToNode(conceptNode.id, true);
+                    } else {
+                      advanceFromCurrentNode();
+                    }
+                  }
+                }}
+                className="mt-4 md:mt-0 neon-btn-purple px-5 py-2.5 text-xs font-tech font-bold tracking-widest uppercase rounded-md inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>NEW PHOTO</span>
+              </button>
+            </div>
+
+            <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 p-4 max-h-[60vh] overflow-y-auto">
+              {galleryPhotos.length === 0 ? (
+                <div className="col-span-full py-12 text-center text-gray-500 font-tech">
+                  NO PHOTOS TAKEN YET.
+                </div>
+              ) : (
+                galleryPhotos.map((photo) => (
+                  <div
+                    key={photo.id}
+                    className="relative group bg-black/50 border border-white/10 rounded-xl overflow-hidden shadow-lg hover:border-purple-500 transition duration-300"
+                  >
+                    <div className="relative aspect-[3/4] w-full overflow-hidden">
+                      <NextImage
+                        src={photo.url}
+                        alt={photo.concept}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                        unoptimized
+                        className="object-cover group-hover:scale-105 transition duration-500"
+                      />
+                    </div>
+                    <div className="p-3 text-left bg-black/80">
+                      <div className="font-tech font-bold text-xs text-white truncate">
+                        {photo.concept}
+                      </div>
+                      <div className="font-tech text-[9px] text-gray-400 mt-0.5">
+                        {photo.date}
+                      </div>
+                    </div>
+                    <div className="absolute inset-0 bg-purple-900/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadPhoto(photo.url, photo.concept)}
+                        className="p-2.5 bg-black/80 hover:bg-black text-white rounded-full transition cursor-pointer"
+                        title="Download"
+                        aria-label={`Download ${photo.concept}`}
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        ) : !activeNode ? (
+          /* FALLBACK JIKA BELUM ADA NODE AKTIF DI INTERACTIVE FLOW */
+          <section className="max-w-md w-full bg-[#0d0b14]/90 border border-purple-500/30 rounded-2xl p-8 text-center space-y-4">
+            <GitBranch className="w-10 h-10 text-purple-400 mx-auto" />
+            <h2 className="font-tech text-lg font-bold tracking-wider uppercase">
+              FLOW BELUM DIATUR
+            </h2>
+            <p className="text-xs text-gray-400 leading-relaxed">
+              Belum ada node aktif di Interactive Flow untuk event ini. Tambahkan node pada menu Interactive Flow.
+            </p>
+            {kode && (
+              <Link
+                href={`/event/${encodeURIComponent(kode)}/settings/interactive-flow`}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl neon-btn-purple text-xs font-tech font-bold uppercase tracking-wider"
+              >
+                <GitBranch className="w-4 h-4" />
+                <span>Buka Interactive Flow</span>
+              </Link>
+            )}
+          </section>
+        ) : activeNode.type === 'LAUNCH_SCREEN' ? (
+          /* 1. LAUNCH SCREEN (Dari Event Identity & UI) */
           <section className="w-full max-w-4xl min-h-[calc(100vh-140px)] flex flex-col justify-between py-6 transition-all duration-500">
             <div className={`flex-1 flex flex-col w-full ${openingVerticalClass}`}>
               {renderLaunchLogo('top')}
@@ -1029,10 +1421,8 @@ export default function PhotoboothLaunchingPage() {
               {renderLaunchLogo('bottom')}
             </div>
           </section>
-        )}
-
-        {/* 2. CHOOSE CONCEPT SCREEN */}
-        {currentScreen === 'concept' && (
+        ) : activeNode.type === 'CONCEPT_SELECTION' ? (
+          /* 2. CHOOSE CONCEPT SCREEN (Dari Tab Concepts) */
           <section className="w-full max-w-6xl flex flex-col items-center justify-center text-center space-y-6 transition-all duration-500">
             <div>
               <h2 className="text-2xl md:text-4xl font-extrabold font-tech tracking-wider neon-text-purple uppercase">
@@ -1043,28 +1433,30 @@ export default function PhotoboothLaunchingPage() {
               </p>
             </div>
 
-            {/* 3D CAROUSEL AREA */}
             <div className="relative w-full flex items-center justify-center min-h-[420px] md:min-h-[480px] my-4 overflow-hidden carousel-perspective">
-              {/* Nav Prev */}
               <button
+                type="button"
                 onClick={handlePrevConcept}
                 aria-label="Previous Concept"
-                className="absolute left-2 md:left-8 z-30 w-12 h-12 rounded-full bg-black/60 border border-white/20 hover:border-purple-500 text-white flex items-center justify-center transition"
+                className="absolute left-2 md:left-8 z-30 w-12 h-12 rounded-full bg-black/60 border border-white/20 hover:border-purple-500 text-white flex items-center justify-center transition cursor-pointer"
               >
                 <ChevronLeft className="w-6 h-6" />
               </button>
 
-              {/* Carousel Cards */}
               <div className="relative w-full max-w-4xl h-[420px] flex items-center justify-center">
-                {DEFAULT_CONCEPTS.map((concept, idx) => {
-                  const total = DEFAULT_CONCEPTS.length;
-                  const offset = idx - activeConceptIndex;
+                {safeConcepts.map((concept, idx) => {
+                  const total = safeConcepts.length;
+                  const currentIdx = activeConceptIndex % total;
+                  const offset = idx - currentIdx;
 
                   const isCenter = offset === 0;
                   const isLeft =
-                    offset === -1 || (offset === total - 1 && activeConceptIndex === 0);
+                    total > 1 &&
+                    (offset === -1 || (offset === total - 1 && currentIdx === 0));
                   const isRight =
-                    offset === 1 || (offset === -(total - 1) && activeConceptIndex === total - 1);
+                    total > 1 &&
+                    (offset === 1 ||
+                      (offset === -(total - 1) && currentIdx === total - 1));
 
                   let transformStyle = `translateX(${offset * 100}%) scale(0.6)`;
                   let zIndex = 0;
@@ -1093,14 +1485,16 @@ export default function PhotoboothLaunchingPage() {
                         zIndex,
                         opacity,
                       }}
-                      className={`carousel-card absolute w-64 md:w-80 h-[360px] md:h-[420px] rounded-2xl overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-end p-4 border ${isCenter ? 'neon-border-purple' : 'border-white/10'
-                        }`}
+                      className={`carousel-card absolute w-64 md:w-80 h-[360px] md:h-[420px] rounded-2xl overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-end p-4 border ${
+                        isCenter ? 'neon-border-purple' : 'border-white/10'
+                      }`}
                     >
                       <NextImage
                         src={concept.image}
                         alt={concept.title}
                         fill
                         sizes="(max-width: 768px) 256px, 320px"
+                        unoptimized
                         className="object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
@@ -1117,28 +1511,27 @@ export default function PhotoboothLaunchingPage() {
                 })}
               </div>
 
-              {/* Nav Next */}
               <button
+                type="button"
                 onClick={handleNextConcept}
                 aria-label="Next Concept"
-                className="absolute right-2 md:right-8 z-30 w-12 h-12 rounded-full bg-black/60 border border-white/20 hover:border-purple-500 text-white flex items-center justify-center transition"
+                className="absolute right-2 md:right-8 z-30 w-12 h-12 rounded-full bg-black/60 border border-white/20 hover:border-purple-500 text-white flex items-center justify-center transition cursor-pointer"
               >
                 <ChevronRight className="w-6 h-6" />
               </button>
             </div>
 
             <button
-              onClick={() => navigateTo('capture')}
-              className="py-3 px-8 neon-btn-purple text-white font-tech font-bold text-sm tracking-widest uppercase rounded-md transition transform hover:scale-105 inline-flex items-center gap-2"
+              type="button"
+              onClick={advanceFromCurrentNode}
+              className="py-3 px-8 neon-btn-purple text-white font-tech font-bold text-sm tracking-widest uppercase rounded-md transition transform hover:scale-105 inline-flex items-center gap-2 cursor-pointer"
             >
               <span>CONFIRM CONCEPT</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </section>
-        )}
-
-        {/* 3. CAPTURE CAMERA SCREEN */}
-        {currentScreen === 'capture' && (
+        ) : activeNode.type === 'CAMERA_CAPTURE' ? (
+          /* 3. CAMERA / CAPTURE SCREEN (STRIKE A POSE) */
           <section className="w-full max-w-4xl flex flex-col items-center justify-center text-center space-y-4 transition-all duration-500">
             <div className="space-y-1">
               <h2 className="text-xl md:text-2xl font-bold font-tech tracking-wider neon-text-purple uppercase">
@@ -1149,20 +1542,18 @@ export default function PhotoboothLaunchingPage() {
               </p>
             </div>
 
-            {/* CAMERA VIEWPORT CONTAINER */}
             <div className="relative w-full max-w-2xl aspect-[4/3] sm:aspect-[16/10] bg-black rounded-2xl neon-border-purple overflow-hidden flex items-center justify-center">
-              {/* Live Video Element (Mirrored) */}
               <video
                 ref={videoRef}
                 autoPlay
                 playsInline
                 muted
-                className={`w-full h-full object-cover -scale-x-100 ${isCameraReady && !cameraError ? 'block' : 'hidden'
-                  }`}
+                className={`w-full h-full object-cover -scale-x-100 ${
+                  isCameraReady && !cameraError ? 'block' : 'hidden'
+                }`}
               />
               <canvas ref={canvasRef} className="hidden" />
 
-              {/* Camera Error / Initial Loading UI */}
               {(!isCameraReady || cameraError) && (
                 <div className="flex flex-col items-center justify-center p-6 text-center space-y-4 z-10">
                   <div className="w-14 h-14 rounded-xl bg-red-900/30 border border-red-500/50 flex items-center justify-center text-red-500">
@@ -1178,8 +1569,9 @@ export default function PhotoboothLaunchingPage() {
                   </div>
                   {cameraError && (
                     <button
+                      type="button"
                       onClick={startCamera}
-                      className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-tech text-xs tracking-wider uppercase rounded-md font-bold transition"
+                      className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-tech text-xs tracking-wider uppercase rounded-md font-bold transition cursor-pointer"
                     >
                       RETRY CAMERA
                     </button>
@@ -1187,12 +1579,10 @@ export default function PhotoboothLaunchingPage() {
                 </div>
               )}
 
-              {/* Flash Overlay */}
               {isFlashing && (
                 <div className="absolute inset-0 bg-white z-40 animate-flash pointer-events-none" />
               )}
 
-              {/* Countdown Overlay */}
               {countdown !== null && (
                 <div className="absolute inset-0 bg-black/50 z-30 flex items-center justify-center">
                   <span
@@ -1204,7 +1594,6 @@ export default function PhotoboothLaunchingPage() {
                 </div>
               )}
 
-              {/* Captured Result Preview Overlay */}
               {capturedImageData && (
                 <div className="absolute inset-0 bg-black/90 z-20 flex flex-col items-center justify-center p-4">
                   <NextImage
@@ -1217,14 +1606,16 @@ export default function PhotoboothLaunchingPage() {
                   />
                   <div className="flex gap-4">
                     <button
+                      type="button"
                       onClick={handleRetakePhoto}
-                      className="px-5 py-2.5 bg-gray-800 hover:bg-gray-700 text-white font-tech text-xs uppercase tracking-wider rounded-md border border-white/20 transition"
+                      className="px-5 py-2.5 bg-gray-800 hover:bg-gray-700 text-white font-tech text-xs uppercase tracking-wider rounded-md border border-white/20 transition cursor-pointer"
                     >
                       RETAKE
                     </button>
                     <button
-                      onClick={handleProcessAIGeneration}
-                      className="px-6 py-2.5 neon-btn-purple text-white font-tech text-xs font-bold uppercase tracking-wider rounded-md inline-flex items-center gap-1.5"
+                      type="button"
+                      onClick={() => void handleConfirmCameraCapture()}
+                      className="px-6 py-2.5 neon-btn-purple text-white font-tech text-xs font-bold uppercase tracking-wider rounded-md inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>GENERATE AI</span>
                       <Wand2 className="w-3.5 h-3.5" />
@@ -1233,27 +1624,14 @@ export default function PhotoboothLaunchingPage() {
                 </div>
               )}
 
-              {/* AI Processing Overlay */}
-              {isProcessingAI && (
-                <div className="absolute inset-0 bg-black/90 z-50 flex flex-col items-center justify-center p-6 space-y-4">
-                  <div className="w-16 h-16 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
-                  <h3 className="font-tech text-lg text-purple-300 tracking-wider">
-                    GENERATING AI PHOTO...
-                  </h3>
-                  <p className="text-xs text-gray-400 font-tech">
-                    Applying {activeConcept.title} transformation
-                  </p>
-                </div>
-              )}
-
-              {/* Bottom Controls Bar Inside Viewport */}
-              {!capturedImageData && !isProcessingAI && (
+              {!capturedImageData && (
                 <div className="absolute bottom-4 left-0 right-0 z-10 flex justify-center items-center px-4">
                   <div className="bg-black/70 backdrop-blur-md border border-white/10 rounded-xl p-2 flex items-center space-x-3">
                     <button
+                      type="button"
                       onClick={triggerCaptureSequence}
                       disabled={countdown !== null}
-                      className="flex items-center space-x-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 px-5 py-2.5 rounded-lg font-tech text-xs tracking-wider uppercase font-bold transition"
+                      className="flex items-center space-x-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 px-5 py-2.5 rounded-lg font-tech text-xs tracking-wider uppercase font-bold transition cursor-pointer"
                     >
                       <Camera className="w-4 h-4" />
                       <div className="text-left">
@@ -1281,75 +1659,63 @@ export default function PhotoboothLaunchingPage() {
               )}
             </div>
           </section>
-        )}
-
-        {/* 4. GALLERY SCREEN */}
-        {currentScreen === 'gallery' && (
-          <section className="w-full max-w-6xl flex flex-col items-center justify-center text-center space-y-6 transition-all duration-500">
-            <div className="flex flex-col md:flex-row justify-between items-center w-full px-4">
-              <div className="text-left">
-                <h2 className="text-2xl md:text-3xl font-bold font-tech tracking-wider neon-text-purple uppercase">
-                  CEKREKS.ID GALLERY
-                </h2>
-                <p className="text-xs font-tech text-gray-400 uppercase tracking-widest mt-1">
-                  YOUR AI TRANSFORMATIONS & SAVED BOOTH PHOTOS
-                </p>
-              </div>
-              <button
-                onClick={() => navigateTo('concept')}
-                className="mt-4 md:mt-0 neon-btn-purple px-5 py-2.5 text-xs font-tech font-bold tracking-widest uppercase rounded-md inline-flex items-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" />
-                <span>NEW PHOTO</span>
-              </button>
+        ) : activeNode.type === 'SCREEN_KONVENSIONAL' ? (
+          /* 4. SCREEN KONVENSIONAL NODE (Dari Menu Screen Konvensional) */
+          <ScreenKonvensionalRunner
+            config={screenConfig}
+            onComplete={handleKonvensionalComplete}
+          />
+        ) : activeNode.type === 'AI_PROCESSING' ? (
+          /* 5. AI PROCESSING NODE (Loading Bar + Persentase Default) */
+          <section className="w-full max-w-lg flex flex-col items-center justify-center text-center space-y-6 bg-[#0d0b14]/90 border border-purple-500/30 rounded-3xl p-8 md:p-10 shadow-[0_0_50px_rgba(168,85,247,0.2)]">
+            <div className="w-16 h-16 rounded-2xl bg-purple-600/20 border border-purple-500/40 flex items-center justify-center text-purple-300 shadow-[0_0_25px_rgba(168,85,247,0.3)]">
+              <Sparkles className="w-8 h-8 animate-pulse" />
             </div>
 
-            {/* GALLERY GRID */}
-            <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 p-4 max-h-[60vh] overflow-y-auto">
-              {galleryPhotos.length === 0 ? (
-                <div className="col-span-full py-12 text-center text-gray-500 font-tech">
-                  NO PHOTOS TAKEN YET.
-                </div>
-              ) : (
-                galleryPhotos.map((photo) => (
-                  <div
-                    key={photo.id}
-                    className="relative group bg-black/50 border border-white/10 rounded-xl overflow-hidden shadow-lg hover:border-purple-500 transition duration-300"
-                  >
-                    <div className="relative aspect-[3/4] w-full overflow-hidden">
-                      <NextImage
-                        src={photo.url}
-                        alt={photo.concept}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                        unoptimized
-                        className="object-cover group-hover:scale-105 transition duration-500"
-                      />
-                    </div>
-                    <div className="p-3 text-left bg-black/80">
-                      <div className="font-tech font-bold text-xs text-white truncate">
-                        {photo.concept}
-                      </div>
-                      <div className="font-tech text-[9px] text-gray-400 mt-0.5">
-                        {photo.date}
-                      </div>
-                    </div>
-                    <div className="absolute inset-0 bg-purple-900/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center space-x-2">
-                      <button
-                        onClick={() => handleDownloadPhoto(photo.url, photo.concept)}
-                        className="p-2.5 bg-black/80 hover:bg-black text-white rounded-full transition"
-                        title="Download"
-                        aria-label={`Download ${photo.concept}`}
-                      >
-                        <Download className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
+            <div className="space-y-1.5">
+              <h2 className="font-tech text-xl md:text-2xl font-extrabold tracking-wider neon-text-purple uppercase">
+                AI PROCESSING
+              </h2>
+              <p className="text-xs font-tech text-gray-400 tracking-widest uppercase">
+                APPLYING {activeConcept.title}
+              </p>
+            </div>
+
+            <div className="w-full space-y-2">
+              <div className="flex items-center justify-between text-xs font-tech">
+                <span className="text-purple-300 tracking-wider">GENERATING...</span>
+                <span className="font-bold text-white">{aiProgress}%</span>
+              </div>
+              <div className="w-full h-3.5 rounded-full bg-black/80 border border-white/10 overflow-hidden p-0.5">
+                <div
+                  style={{ width: `${aiProgress}%` }}
+                  className="h-full rounded-full bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] shadow-[0_0_15px_rgba(217,70,239,0.7)] transition-all duration-150"
+                />
+              </div>
             </div>
           </section>
-        )}
+        ) : activeNode.type === 'RESULT_SCREEN' ? (
+          /* 6. RESULT SCREEN NODE (Dari Menu Output & Overlay PNG) */
+          <ResultScreenView
+            eventCode={kode || ''}
+            photoUrl={resultPhotoUrl || activeConcept.image}
+            capturedShots={resultCapturedShots}
+            conceptTitle={activeConcept.title}
+            outputConfig={outputConfig}
+            autoResetSeconds={
+              launchConfig.autoReset ? launchConfig.autoResetSeconds : null
+            }
+            onRetake={
+              retakeCaptureNode
+                ? () => {
+                    setCapturedImageData(null);
+                    navigateToNode(retakeCaptureNode.id, false);
+                  }
+                : undefined
+            }
+            onFinishSession={resetFlowToStart}
+          />
+        ) : null}
       </main>
 
       {/* FOOTER */}

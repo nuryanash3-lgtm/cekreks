@@ -1,14 +1,22 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useParams } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
+import { useRegisterSettingsSave } from '@/components/event/EventSettingsContext';
+import { uploadEventImageToR2 } from '@/lib/client-media-upload';
+import type { EventConceptsApiResponse } from '@/lib/event-settings-types';
 
 interface ConceptItem {
-  id: number;
+  id: string;
   title: string;
+  subtitle?: string | null;
   type: string;
   image: string;
+  referenceImageUrl?: string | null;
   prompt: string;
   modelOverride: string;
+  isActive?: boolean;
 }
 
 interface TemplateItem {
@@ -25,7 +33,7 @@ type AddConceptMethod =
 // Data awal konsep
 const initialConcepts: ConceptItem[] = [
   {
-    id: 1,
+    id: 'starter-1',
     title: 'SCHOOL PHOTOBOOK',
     type: 'TEMPLATE CONCEPT',
     image:
@@ -34,7 +42,7 @@ const initialConcepts: ConceptItem[] = [
     modelOverride: 'default',
   },
   {
-    id: 2,
+    id: 'starter-2',
     title: 'PAPPER TOM & JERRY',
     type: 'TEMPLATE CONCEPT',
     image:
@@ -43,7 +51,7 @@ const initialConcepts: ConceptItem[] = [
     modelOverride: 'default',
   },
   {
-    id: 3,
+    id: 'starter-3',
     title: 'FRAME ART',
     type: 'TEMPLATE CONCEPT',
     image:
@@ -52,7 +60,7 @@ const initialConcepts: ConceptItem[] = [
     modelOverride: 'default',
   },
   {
-    id: 4,
+    id: 'starter-4',
     title: 'PAINT BRUSH',
     type: 'TEMPLATE CONCEPT',
     image:
@@ -61,7 +69,7 @@ const initialConcepts: ConceptItem[] = [
     modelOverride: 'default',
   },
   {
-    id: 5,
+    id: 'starter-5',
     title: 'DARK NEON STREET ANIME...',
     type: 'TEMPLATE CONCEPT',
     image:
@@ -70,7 +78,7 @@ const initialConcepts: ConceptItem[] = [
     modelOverride: 'default',
   },
   {
-    id: 6,
+    id: 'starter-6',
     title: 'PHOTO BOX CEWE',
     type: 'CUSTOM CONCEPT',
     image:
@@ -79,7 +87,7 @@ const initialConcepts: ConceptItem[] = [
     modelOverride: 'default',
   },
   {
-    id: 7,
+    id: 'starter-7',
     title: 'DECORATIVE FRAME - R',
     type: 'CUSTOM CONCEPT',
     image:
@@ -88,7 +96,7 @@ const initialConcepts: ConceptItem[] = [
     modelOverride: 'default',
   },
   {
-    id: 8,
+    id: 'starter-8',
     title: 'STUDIO MINIMALIS',
     type: 'CUSTOM CONCEPT',
     image:
@@ -97,7 +105,7 @@ const initialConcepts: ConceptItem[] = [
     modelOverride: 'default',
   },
   {
-    id: 9,
+    id: 'starter-9',
     title: 'BATIK ART CONCEPT',
     type: 'CUSTOM CONCEPT',
     image:
@@ -168,10 +176,22 @@ const savedTemplates: TemplateItem[] = [
   },
 ];
 
+let conceptLocalCounter = 0;
+function nextLocalConceptId(): string {
+  conceptLocalCounter += 1;
+  return `local-${conceptLocalCounter}`;
+}
+
 export default function ConceptsSettingsPage() {
+  const { kode } = useParams<{ kode: string }>();
+
   // State Utama
   const [concepts, setConcepts] = useState<ConceptItem[]>(initialConcepts);
-  const [activeNavTab, setActiveNavTab] = useState<string>('CONCEPTS');
+  const [isLoadingConcepts, setIsLoadingConcepts] = useState<boolean>(() =>
+    Boolean(kode)
+  );
+  const [isUploadingThumb, setIsUploadingThumb] = useState<boolean>(false);
+  const [isUploadingRef, setIsUploadingRef] = useState<boolean>(false);
 
   // State Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
@@ -182,7 +202,7 @@ export default function ConceptsSettingsPage() {
   const [templateTab, setTemplateTab] = useState<'global' | 'saved'>('global');
 
   // State Edit / Create Modal
-  const [editingConceptId, setEditingConceptId] = useState<number | null>(null);
+  const [editingConceptId, setEditingConceptId] = useState<string | null>(null);
   const [conceptName, setConceptName] = useState<string>('NEW CONCEPT');
   const [thumbnailImg, setThumbnailImg] = useState<string>(
     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop'
@@ -208,6 +228,113 @@ export default function ConceptsSettingsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!kode) {
+      return;
+    }
+
+    let cancelled = false;
+    async function loadConcepts() {
+      try {
+        const res = await fetch(`/api/events/${encodeURIComponent(kode)}/concepts`, {
+          cache: 'no-store',
+        });
+        const data = (await res.json().catch(() => null)) as
+          | EventConceptsApiResponse
+          | null;
+        if (cancelled) return;
+        if (res.ok && data?.ok && data.hasSavedConcepts && Array.isArray(data.concepts)) {
+          setConcepts(
+            data.concepts.map((c) => ({
+              id: c.id,
+              title: c.title,
+              subtitle: c.subtitle,
+              type: c.conceptType,
+              image: c.thumbnailUrl,
+              referenceImageUrl: c.referenceImageUrl,
+              prompt: c.prompt,
+              modelOverride: c.modelOverride,
+              isActive: c.isActive,
+            }))
+          );
+        }
+      } catch (err) {
+        console.error('Gagal memuat daftar konsep:', err);
+      } finally {
+        if (!cancelled) {
+          setIsLoadingConcepts(false);
+        }
+      }
+    }
+
+    void loadConcepts();
+    return () => {
+      cancelled = true;
+    };
+  }, [kode]);
+
+  const syncConceptsToServer = useCallback(
+    async (items: ConceptItem[]) => {
+      if (!kode) {
+        return { ok: false, message: 'Kode event tidak ditemukan.' };
+      }
+
+      const res = await fetch(`/api/events/${encodeURIComponent(kode)}/concepts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          concepts: items.map((item, idx) => ({
+            id: item.id,
+            title: item.title,
+            subtitle: item.subtitle ?? null,
+            conceptType: item.type,
+            thumbnailUrl: item.image,
+            referenceImageUrl: item.referenceImageUrl ?? null,
+            prompt: item.prompt,
+            modelOverride: item.modelOverride,
+            isActive: item.isActive ?? true,
+            sortOrder: idx,
+          })),
+        }),
+      });
+
+      const data = (await res.json().catch(() => null)) as
+        | EventConceptsApiResponse
+        | null;
+      if (!res.ok || !data?.ok) {
+        return {
+          ok: false,
+          message: data?.error || 'Gagal menyimpan daftar konsep.',
+        };
+      }
+
+      if (Array.isArray(data.concepts)) {
+        setConcepts(
+          data.concepts.map((c) => ({
+            id: c.id,
+            title: c.title,
+            subtitle: c.subtitle,
+            type: c.conceptType,
+            image: c.thumbnailUrl,
+            referenceImageUrl: c.referenceImageUrl,
+            prompt: c.prompt,
+            modelOverride: c.modelOverride,
+            isActive: c.isActive,
+          }))
+        );
+      }
+
+      return { ok: true, message: 'Daftar konsep berhasil disimpan!' };
+    },
+    [kode]
+  );
+
+  const handleSaveConcepts = useCallback(async () => {
+    return syncConceptsToServer(concepts);
+  }, [concepts, syncConceptsToServer]);
+
+  useRegisterSettingsSave(handleSaveConcepts);
+
   // Fungsi Toast
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -221,9 +348,11 @@ export default function ConceptsSettingsPage() {
   };
 
   // Fungsi Hapus Konsep
-  const handleDeleteConcept = (id: number, e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleDeleteConcept = (id: string, e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
-    setConcepts((prev) => prev.filter((item) => item.id !== id));
+    const nextConcepts = concepts.filter((item) => item.id !== id);
+    setConcepts(nextConcepts);
+    void syncConceptsToServer(nextConcepts);
     showToast('Konsep telah dihapus.');
   };
 
@@ -235,7 +364,7 @@ export default function ConceptsSettingsPage() {
       setThumbnailImg(concept.image);
       setPromptText(concept.prompt || '');
       setModelOverride(concept.modelOverride || 'default');
-      setRefImg(null);
+      setRefImg(concept.referenceImageUrl ?? null);
     } else {
       setEditingConceptId(null);
       setConceptName('NEW CONCEPT');
@@ -250,34 +379,82 @@ export default function ConceptsSettingsPage() {
     setIsEditModalOpen(true);
   };
 
-  // Handler Upload Gambar Thumbnail
-  const handleThumbnailUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handler Upload Gambar Thumbnail ke Cloudflare R2
+  const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (typeof event.target?.result === 'string') {
-          setThumbnailImg(event.target.result);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
     e.target.value = '';
+    if (!file) return;
+
+    const allowed = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowed.includes(file.type.toLowerCase())) {
+      showToast('Format thumbnail harus PNG, JPG/JPEG, atau WEBP.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      showToast('Ukuran maksimal thumbnail adalah 2MB.');
+      return;
+    }
+
+    if (!kode) return;
+    setIsUploadingThumb(true);
+    try {
+      const uploaded = await uploadEventImageToR2({
+        eventCode: kode,
+        file,
+        fileName: file.name,
+        mimeType: file.type,
+        usage: 'concept',
+      });
+      if (uploaded.media?.url) {
+        setThumbnailImg(uploaded.media.url);
+        showToast('Thumbnail konsep berhasil diunggah ke Cloudflare R2!');
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal mengunggah thumbnail ke R2.'
+      );
+    } finally {
+      setIsUploadingThumb(false);
+    }
   };
 
-  // Handler Upload Gambar Referensi
-  const handleRefUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handler Upload Gambar Referensi ke Cloudflare R2
+  const handleRefUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (typeof event.target?.result === 'string') {
-          setRefImg(event.target.result);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
     e.target.value = '';
+    if (!file) return;
+
+    const allowed = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowed.includes(file.type.toLowerCase())) {
+      showToast('Format referensi harus PNG, JPG/JPEG, atau WEBP.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      showToast('Ukuran maksimal gambar referensi adalah 2MB.');
+      return;
+    }
+
+    if (!kode) return;
+    setIsUploadingRef(true);
+    try {
+      const uploaded = await uploadEventImageToR2({
+        eventCode: kode,
+        file,
+        fileName: file.name,
+        mimeType: file.type,
+        usage: 'concept',
+      });
+      if (uploaded.media?.url) {
+        setRefImg(uploaded.media.url);
+        showToast('Referensi berhasil diunggah ke Cloudflare R2!');
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal mengunggah referensi ke R2.'
+      );
+    } finally {
+      setIsUploadingRef(false);
+    }
   };
 
   // Optimasi Prompt AI
@@ -291,33 +468,37 @@ export default function ConceptsSettingsPage() {
   // Simpan Konsep Baru / Hasil Edit
   const handleSaveEditedConcept = () => {
     const finalName = conceptName.trim() || 'NEW CONCEPT';
+    let nextConcepts: ConceptItem[];
     if (editingConceptId !== null) {
-      setConcepts((prev) =>
-        prev.map((item) =>
-          item.id === editingConceptId
-            ? {
-                ...item,
-                title: finalName,
-                image: thumbnailImg,
-                prompt: promptText,
-                modelOverride,
-              }
-            : item
-        )
+      nextConcepts = concepts.map((item) =>
+        item.id === editingConceptId
+          ? {
+              ...item,
+              title: finalName,
+              image: thumbnailImg,
+              referenceImageUrl: refImg,
+              prompt: promptText,
+              modelOverride,
+            }
+          : item
       );
     } else {
       const newConcept: ConceptItem = {
-        id: Date.now(),
+        id: nextLocalConceptId(),
         title: finalName,
         type: 'CUSTOM CONCEPT',
         image: thumbnailImg,
+        referenceImageUrl: refImg,
         prompt: promptText,
         modelOverride,
+        isActive: true,
       };
-      setConcepts((prev) => [...prev, newConcept]);
+      nextConcepts = [...concepts, newConcept];
     }
+    setConcepts(nextConcepts);
     setIsEditModalOpen(false);
     setEditingConceptId(null);
+    void syncConceptsToServer(nextConcepts);
     showToast(`Konsep "${finalName}" berhasil disimpan!`);
   };
 
@@ -328,15 +509,18 @@ export default function ConceptsSettingsPage() {
       handleOpenEditModal(null);
     } else if (type === 'CREATE BY AI IMAGE') {
       const newConcept: ConceptItem = {
-        id: Date.now(),
-        title: 'AI CONCEPT ' + Math.floor(Math.random() * 100),
+        id: nextLocalConceptId(),
+        title: `AI CONCEPT ${concepts.length + 1}`,
         type: 'AI CONCEPT',
         image:
           'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop',
         prompt: 'Generated by Coro AI',
         modelOverride: 'default',
+        isActive: true,
       };
-      setConcepts((prev) => [...prev, newConcept]);
+      const nextConcepts = [...concepts, newConcept];
+      setConcepts(nextConcepts);
+      void syncConceptsToServer(nextConcepts);
       showToast(`Metode dipilih: ${type}`);
     } else if (type === 'SELECT BY TEMPLATE') {
       setTemplateTab('global');
@@ -348,14 +532,17 @@ export default function ConceptsSettingsPage() {
   const handleLoadTemplate = (tpl: TemplateItem) => {
     setIsTemplateModalOpen(false);
     const newConcept: ConceptItem = {
-      id: Date.now(),
+      id: nextLocalConceptId(),
       title: tpl.title.replace('...', ''),
       type: 'TEMPLATE CONCEPT',
       image: tpl.image,
       prompt: '',
       modelOverride: 'default',
+      isActive: true,
     };
-    setConcepts((prev) => [...prev, newConcept]);
+    const nextConcepts = [...concepts, newConcept];
+    setConcepts(nextConcepts);
+    void syncConceptsToServer(nextConcepts);
     showToast(`Template "${tpl.title}" berhasil dimuat!`);
   };
 
@@ -390,6 +577,12 @@ export default function ConceptsSettingsPage() {
 
       {/* MAIN CONTENT CONTAINER */}
       <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
+        {isLoadingConcepts && (
+          <div className="mb-4 flex items-center gap-2 text-xs text-purple-300">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Memuat daftar konsep event...</span>
+          </div>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
           {concepts.map((concept) => (
             <div
@@ -646,7 +839,7 @@ export default function ConceptsSettingsPage() {
                     THUMBNAIL
                   </label>
                   <div
-                    onClick={() => thumbnailInputRef.current?.click()}
+                    onClick={() => !isUploadingThumb && thumbnailInputRef.current?.click()}
                     className="w-full h-36 rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden relative group cursor-pointer"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -656,7 +849,11 @@ export default function ConceptsSettingsPage() {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs font-orbitron text-white">
-                      CHANGE
+                      {isUploadingThumb ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        'CHANGE'
+                      )}
                     </div>
                   </div>
                   <input
@@ -679,13 +876,15 @@ export default function ConceptsSettingsPage() {
 
                   <div className="flex items-center gap-2">
                     <div
-                      onClick={() => refInputRef.current?.click()}
+                      onClick={() => !isUploadingRef && refInputRef.current?.click()}
                       className="w-20 h-24 rounded-xl border border-zinc-800 bg-[#181a24] flex flex-col items-center justify-center cursor-pointer hover:border-purple-500/50 transition relative overflow-hidden group"
                     >
                       <span className="text-[8px] font-bold text-gray-500 font-orbitron absolute top-1 left-2 z-10">
                         REF 1
                       </span>
-                      {refImg ? (
+                      {isUploadingRef ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                      ) : refImg ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={refImg}

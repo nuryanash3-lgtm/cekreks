@@ -322,6 +322,17 @@ export async function PATCH(
     }
 
     let normalizedOutput: EventOutputConfig | null = null;
+    const hasCustomOverlaysField =
+      body.outputConfig !== undefined &&
+      body.outputConfig !== null &&
+      typeof body.outputConfig === "object" &&
+      "customOverlays" in (body.outputConfig as Record<string, unknown>);
+    const hasOverlayUrlField =
+      body.outputConfig !== undefined &&
+      body.outputConfig !== null &&
+      typeof body.outputConfig === "object" &&
+      "overlayUrl" in (body.outputConfig as Record<string, unknown>);
+
     if (body.outputConfig !== undefined) {
       if (
         !body.outputConfig ||
@@ -346,6 +357,29 @@ export async function PATCH(
       }
 
       normalizedOutput = normalizeOutputConfig(rawOutput);
+      if (
+        normalizedOutput.overlayUrl &&
+        !isAllowedLogoUrl(normalizedOutput.overlayUrl)
+      ) {
+        return NextResponse.json<EventSettingsApiResponse>(
+          {
+            ok: false,
+            error: "URL overlay PNG tidak valid atau ukuran terlalu besar.",
+          },
+          { status: 400 }
+        );
+      }
+      if (
+        normalizedOutput.customOverlays.some((item) => !isAllowedLogoUrl(item.url))
+      ) {
+        return NextResponse.json<EventSettingsApiResponse>(
+          {
+            ok: false,
+            error: "Daftar template overlay mengandung URL yang tidak valid.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     let normalizedScreen: ScreenKonvensionalConfig | null = null;
@@ -409,8 +443,26 @@ export async function PATCH(
         }
       }
 
+      let finalOutput: EventOutputConfig | null = null;
+      if (normalizedOutput) {
+        const existingOutput = normalizeOutputConfig(existingRow?.outputConfig);
+        finalOutput = {
+          ...normalizedOutput,
+          ...(hasOverlayUrlField
+            ? {}
+            : {
+                overlayUrl: existingOutput.overlayUrl,
+                overlayName: existingOutput.overlayName,
+                overlayDimensions: existingOutput.overlayDimensions,
+              }),
+          customOverlays: hasCustomOverlaysField
+            ? normalizedOutput.customOverlays
+            : existingOutput.customOverlays,
+        };
+      }
+
       let savedSettingsRow = existingRow;
-      if (finalIdentity || normalizedOutput || normalizedScreen) {
+      if (finalIdentity || finalOutput || normalizedScreen) {
         const now = new Date();
         const insertValues: {
           eventId: string;
@@ -436,8 +488,8 @@ export async function PATCH(
           insertValues.identityConfig = identityRecord;
           updateSet.identityConfig = identityRecord;
         }
-        if (normalizedOutput) {
-          const outputRecord = normalizedOutput as unknown as Record<string, unknown>;
+        if (finalOutput) {
+          const outputRecord = finalOutput as unknown as Record<string, unknown>;
           insertValues.outputConfig = outputRecord;
           updateSet.outputConfig = outputRecord;
         }
