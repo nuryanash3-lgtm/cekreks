@@ -102,10 +102,32 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-let flowNodeCounter = 0;
-function nextFlowNodeId(): string {
-  flowNodeCounter += 1;
-  return `node-${flowNodeCounter}`;
+function createUniqueFlowId(
+  prefix: 'node' | 'edge',
+  existingIds: Iterable<string>,
+  counterRef: React.MutableRefObject<number>
+): string {
+  const used = new Set<string>();
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+  let maxSequential = 0;
+
+  for (const id of existingIds) {
+    used.add(id);
+    const match = pattern.exec(id);
+    if (match) {
+      const parsed = Number(match[1]);
+      if (Number.isSafeInteger(parsed) && parsed < 1_000_000_000 && parsed > maxSequential) {
+        maxSequential = parsed;
+      }
+    }
+  }
+
+  let nextNumber = Math.max(counterRef.current, maxSequential) + 1;
+  while (used.has(`${prefix}-${nextNumber}`)) {
+    nextNumber += 1;
+  }
+  counterRef.current = nextNumber;
+  return `${prefix}-${nextNumber}`;
 }
 
 export default function InteractiveFlowPage() {
@@ -157,6 +179,8 @@ export default function InteractiveFlowPage() {
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nodeIdCounterRef = useRef<number>(0);
+  const edgeIdCounterRef = useRef<number>(0);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -337,7 +361,11 @@ export default function InteractiveFlowPage() {
       showToast('Canvas is locked! Unlock to add nodes.');
       return;
     }
-    const newId = nextFlowNodeId();
+    const newId = createUniqueFlowId(
+      'node',
+      nodes.map((n) => n.id),
+      nodeIdCounterRef
+    );
     const stepOffset = ((nodes.length % 5) - 2) * 18;
     const centerX = (-pan.x + 420) / zoom + stepOffset;
     const centerY = (-pan.y + 240) / zoom + stepOffset;
@@ -417,9 +445,14 @@ export default function InteractiveFlowPage() {
         (edge) => edge.source === sourceId && edge.target === targetId
       );
       if (!exists) {
+        const newEdgeId = createUniqueFlowId(
+          'edge',
+          edges.map((edge) => edge.id),
+          edgeIdCounterRef
+        );
         setEdges((prev) => [
           ...prev,
-          { id: `edge-${Date.now()}`, source: sourceId, target: targetId },
+          { id: newEdgeId, source: sourceId, target: targetId },
         ]);
         showToast('Cable connected!');
       }
