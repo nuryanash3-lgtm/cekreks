@@ -27,20 +27,24 @@ import {
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
   DEFAULT_EVENT_OUTPUT_CONFIG,
+  DEFAULT_GUEST_DOWNLOAD_CONFIG,
   DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
   type EventConceptsApiResponse,
   type EventIdentityConfig,
   type EventOutputConfig,
   type EventSettingsApiResponse,
+  type GuestDownloadConfig,
   type LogoPositionType,
   type ScreenKonvensionalConfig,
 } from '@/lib/event-settings-types';
 import {
+  type ConceptSelectionNodeSettings,
   DEFAULT_FLOW_EDGES,
   DEFAULT_FLOW_NODES,
   type FlowEdge,
   type FlowNode,
   type InteractiveFlowApiResponse,
+  normalizeConceptSelectionSettings,
   resolveNextExecutableNode,
   resolveStartNode,
 } from '@/lib/interactive-flow-types';
@@ -173,6 +177,9 @@ export default function PhotoboothLaunchingPage() {
   const [screenConfig, setScreenConfig] = useState<ScreenKonvensionalConfig>(
     DEFAULT_SCREEN_KONVENSIONAL_CONFIG
   );
+  const [guestConfig, setGuestConfig] = useState<GuestDownloadConfig>(
+    DEFAULT_GUEST_DOWNLOAD_CONFIG
+  );
   const [bgMediaError, setBgMediaError] = useState<boolean>(false);
 
   // --- STATE INTERACTIVE FLOW RUNNER ---
@@ -199,9 +206,12 @@ export default function PhotoboothLaunchingPage() {
 
   // --- STATE AI PROCESSING & RESULT ---
   const [pendingSourceImage, setPendingSourceImage] = useState<string | null>(null);
+  const [originalCapturePhotoUrl, setOriginalCapturePhotoUrl] = useState<string | null>(null);
   const [aiProgress, setAiProgress] = useState<number>(0);
   const [resultPhotoUrl, setResultPhotoUrl] = useState<string | null>(null);
   const [resultCapturedShots, setResultCapturedShots] = useState<string[]>([]);
+  const [resultRegenCount, setResultRegenCount] = useState<number>(0);
+  const [isConceptExiting, setIsConceptExiting] = useState<boolean>(false);
 
   // --- STATE GALERI ---
   const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhoto[]>(INITIAL_GALLERY);
@@ -270,14 +280,34 @@ export default function PhotoboothLaunchingPage() {
           if (settingsData.settings?.screenEditorConfig) {
             setScreenConfig(settingsData.settings.screenEditorConfig);
           }
+          if (settingsData.settings?.guestDownloadConfig) {
+            setGuestConfig(settingsData.settings.guestDownloadConfig);
+          }
         }
+
+        const loadedConceptCount =
+          conceptsRes.ok &&
+          conceptsData?.ok &&
+          conceptsData.hasSavedConcepts &&
+          Array.isArray(conceptsData.concepts)
+            ? conceptsData.concepts.filter((c) => c.isActive).length
+            : DEFAULT_CONCEPTS.length;
 
         if (flowRes.ok && flowData?.ok && flowData.flow) {
           const loadedNodes = flowData.flow.nodes;
           const loadedEdges = flowData.flow.edges;
           setFlowNodes(loadedNodes);
           setFlowEdges(loadedEdges);
-          const start = resolveStartNode(loadedNodes, loadedEdges);
+          let start = resolveStartNode(loadedNodes, loadedEdges);
+          if (
+            start?.type === 'CONCEPT_SELECTION' &&
+            normalizeConceptSelectionSettings(start.settings).autoRandom
+          ) {
+            const count = Math.max(1, loadedConceptCount);
+            setActiveConceptIndex(Math.floor(Math.random() * count));
+            start =
+              resolveNextExecutableNode(start.id, loadedNodes, loadedEdges) ?? start;
+          }
           setActiveNodeId(start?.id ?? null);
           setNodeHistory([]);
         } else {
@@ -506,38 +536,75 @@ export default function PhotoboothLaunchingPage() {
   const resetFlowToStart = useCallback(() => {
     setIsSettingsMenuOpen(false);
     setIsGalleryOverlayOpen(false);
+    setIsConceptExiting(false);
     stopCamera();
     clearCountdownTimer();
     setCameraError(null);
     setCapturedImageData(null);
     setPendingSourceImage(null);
+    setOriginalCapturePhotoUrl(null);
     setResultPhotoUrl(null);
     setResultCapturedShots([]);
+    setResultRegenCount(0);
     setAiProgress(0);
-    const start = resolveStartNode(flowNodes, flowEdges);
+    let start = resolveStartNode(flowNodes, flowEdges);
+    if (
+      start?.type === 'CONCEPT_SELECTION' &&
+      normalizeConceptSelectionSettings(start.settings).autoRandom
+    ) {
+      setActiveConceptIndex(Math.floor(Math.random() * safeConcepts.length));
+      start = resolveNextExecutableNode(start.id, flowNodes, flowEdges) ?? start;
+    }
     setActiveNodeId(start?.id ?? null);
     setNodeHistory([]);
-  }, [flowNodes, flowEdges, stopCamera, clearCountdownTimer]);
+  }, [flowNodes, flowEdges, safeConcepts.length, stopCamera, clearCountdownTimer]);
 
   const navigateToNode = useCallback(
     (targetNodeId: string, pushCurrentToHistory = true) => {
       setIsSettingsMenuOpen(false);
       setIsGalleryOverlayOpen(false);
+      setIsConceptExiting(false);
       if (activeNode?.type === 'CAMERA_CAPTURE') {
         stopCamera();
         clearCountdownTimer();
         setCameraError(null);
       }
+
+      let resolvedTarget = flowNodes.find((n) => n.id === targetNodeId) ?? null;
+
+      // Auto Random Select: pick a random concept & skip Concept Selection node
+      if (
+        resolvedTarget?.type === 'CONCEPT_SELECTION' &&
+        normalizeConceptSelectionSettings(resolvedTarget.settings).autoRandom
+      ) {
+        setActiveConceptIndex(Math.floor(Math.random() * safeConcepts.length));
+        const skippedNext = resolveNextExecutableNode(
+          resolvedTarget.id,
+          flowNodes,
+          flowEdges
+        );
+        if (skippedNext) {
+          resolvedTarget = skippedNext;
+        }
+      }
+
       if (pushCurrentToHistory && activeNodeId) {
         setNodeHistory((prev) => [...prev, activeNodeId]);
       }
-      const target = flowNodes.find((n) => n.id === targetNodeId);
-      if (target?.type === 'AI_PROCESSING') {
+      if (resolvedTarget?.type === 'AI_PROCESSING') {
         setAiProgress(5);
       }
-      setActiveNodeId(targetNodeId);
+      setActiveNodeId(resolvedTarget?.id ?? targetNodeId);
     },
-    [activeNode?.type, activeNodeId, flowNodes, stopCamera, clearCountdownTimer]
+    [
+      activeNode?.type,
+      activeNodeId,
+      flowNodes,
+      flowEdges,
+      safeConcepts.length,
+      stopCamera,
+      clearCountdownTimer,
+    ]
   );
 
   const advanceFromCurrentNode = useCallback(() => {
@@ -735,7 +802,7 @@ export default function PhotoboothLaunchingPage() {
         prev.length > 0 ? prev : [processedImageUrl]
       );
       setCapturedImageData(null);
-      setPendingSourceImage(null);
+      // Keep originalCapturePhotoUrl intact for Result Screen Original / Print Original
 
       await new Promise((resolve) => setTimeout(resolve, 250));
       if (cancelled) return;
@@ -772,6 +839,8 @@ export default function PhotoboothLaunchingPage() {
 
   const handleConfirmCameraCapture = async () => {
     const sourceImage = capturedImageData || activeConcept.image;
+    setOriginalCapturePhotoUrl(sourceImage);
+    setResultRegenCount(0);
     const nextNode = activeNodeId
       ? resolveNextExecutableNode(activeNodeId, flowNodes, flowEdges)
       : null;
@@ -810,6 +879,8 @@ export default function PhotoboothLaunchingPage() {
       ? resolveNextExecutableNode(activeNodeId, flowNodes, flowEdges)
       : null;
 
+    setOriginalCapturePhotoUrl(primaryPhoto);
+    setResultRegenCount(0);
     setResultCapturedShots(shots);
     setResultPhotoUrl(primaryPhoto);
 
@@ -969,6 +1040,79 @@ export default function PhotoboothLaunchingPage() {
         ? 'justify-end pb-6 md:pb-10'
         : 'justify-center';
 
+  const isOnConceptSelection =
+    !isGalleryOverlayOpen && activeNode?.type === 'CONCEPT_SELECTION';
+  const isOnResultScreen =
+    !isGalleryOverlayOpen && activeNode?.type === 'RESULT_SCREEN';
+
+  const conceptNodeSettings: ConceptSelectionNodeSettings =
+    activeNode?.type === 'CONCEPT_SELECTION'
+      ? normalizeConceptSelectionSettings(activeNode.settings)
+      : normalizeConceptSelectionSettings(null);
+
+  const handleConfirmConceptWithAnim = () => {
+    if (conceptNodeSettings.animationEnabled) {
+      setIsConceptExiting(true);
+      setTimeout(() => {
+        setIsConceptExiting(false);
+        advanceFromCurrentNode();
+      }, 260);
+    } else {
+      advanceFromCurrentNode();
+    }
+  };
+
+  const handleRegenerateResult = async () => {
+    const sourceImage =
+      originalCapturePhotoUrl || resultPhotoUrl || activeConcept.image;
+    const processed = await applyConceptFilterToCanvas(
+      sourceImage,
+      activeConcept.styleFilter
+    );
+    setResultRegenCount((prev) => prev + 1);
+    setResultPhotoUrl(processed);
+    setResultCapturedShots([processed]);
+  };
+
+  const conceptRoundingClass =
+    conceptNodeSettings.cornerRounding === 'sharp'
+      ? 'rounded-none'
+      : conceptNodeSettings.cornerRounding === 'round'
+        ? 'rounded-md'
+        : conceptNodeSettings.cornerRounding === 'pill'
+          ? 'rounded-3xl'
+          : 'rounded-2xl';
+
+  const conceptAspectClass =
+    conceptNodeSettings.aspectRatio === '3:4'
+      ? 'aspect-[3/4]'
+      : conceptNodeSettings.aspectRatio === '1:1'
+        ? 'aspect-square'
+        : conceptNodeSettings.aspectRatio === '9:16'
+          ? 'aspect-[9/16]'
+          : 'aspect-[2/3]';
+
+  const conceptAnimInClass = conceptNodeSettings.animationEnabled
+    ? conceptNodeSettings.animationIn === 'flip3d'
+      ? 'cs-kiosk-flip3d'
+      : conceptNodeSettings.animationIn === 'fadein'
+        ? 'cs-kiosk-fadein'
+        : conceptNodeSettings.animationIn === 'leftright'
+          ? 'cs-kiosk-leftright'
+          : 'cs-kiosk-zoomout'
+    : '';
+
+  const conceptGridColsClass =
+    conceptNodeSettings.gridColumns === 2
+      ? 'grid-cols-2'
+      : conceptNodeSettings.gridColumns === 3
+        ? 'grid-cols-3'
+        : conceptNodeSettings.gridColumns === 5
+          ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+          : conceptNodeSettings.gridColumns === 6
+            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+            : 'grid-cols-2 sm:grid-cols-4';
+
   const retakeCaptureNode = [...nodeHistory]
     .reverse()
     .map((id) => flowNodes.find((n) => n.id === id))
@@ -1014,6 +1158,81 @@ export default function PhotoboothLaunchingPage() {
           <div
             className="absolute inset-0 bg-black transition-opacity duration-200"
             style={{ opacity: (launchConfig.backgroundDimmer ?? 40) / 100 }}
+          />
+        </div>
+      )}
+
+      {/* BACKGROUND KHUSUS CONCEPT SELECTION NODE */}
+      {isOnConceptSelection && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 z-0 pointer-events-none overflow-hidden"
+          style={
+            conceptNodeSettings.bgType === 'color'
+              ? { backgroundColor: conceptNodeSettings.bgColor }
+              : undefined
+          }
+        >
+          {conceptNodeSettings.bgType === 'image' &&
+            conceptNodeSettings.bgImageUrl && (
+              <NextImage
+                src={conceptNodeSettings.bgImageUrl}
+                alt="Concept selection background"
+                fill
+                unoptimized
+                className="object-cover"
+              />
+            )}
+          {conceptNodeSettings.bgType === 'video' &&
+            conceptNodeSettings.bgVideoUrl && (
+              <video
+                key={conceptNodeSettings.bgVideoUrl}
+                src={conceptNodeSettings.bgVideoUrl}
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="w-full h-full object-cover"
+              />
+            )}
+          <div
+            className="absolute inset-0 bg-black transition-opacity duration-200"
+            style={{ opacity: (conceptNodeSettings.dimmerOpacity ?? 25) / 100 }}
+          />
+        </div>
+      )}
+
+      {/* BACKGROUND KHUSUS RESULT SCREEN (Dari Menu Guest Download Page) */}
+      {isOnResultScreen && (
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 z-0 pointer-events-none overflow-hidden ${
+            !guestConfig.customBgUrl ? guestConfig.bgClass : ''
+          }`}
+        >
+          {guestConfig.customBgType === 'image' && guestConfig.customBgUrl && (
+            <NextImage
+              src={guestConfig.customBgUrl}
+              alt="Result screen background"
+              fill
+              unoptimized
+              className="object-cover"
+            />
+          )}
+          {guestConfig.customBgType === 'video' && guestConfig.customBgUrl && (
+            <video
+              key={guestConfig.customBgUrl}
+              src={guestConfig.customBgUrl}
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="w-full h-full object-cover"
+            />
+          )}
+          <div
+            className="absolute inset-0 bg-black transition-opacity duration-200"
+            style={{ opacity: (guestConfig.resultDimmer ?? 60) / 100 }}
           />
         </div>
       )}
@@ -1076,6 +1295,26 @@ export default function PhotoboothLaunchingPage() {
             opacity: 0;
           }
         }
+        @keyframes csKioskFlip3D {
+          0% { opacity: 0; transform: perspective(800px) rotateY(70deg) scale(0.85); }
+          100% { opacity: 1; transform: perspective(800px) rotateY(0deg) scale(1); }
+        }
+        @keyframes csKioskFadeIn {
+          0% { opacity: 0; transform: translateY(15px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes csKioskLeftRight {
+          0% { opacity: 0; transform: translateX(-30px); }
+          100% { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes csKioskZoomOut {
+          0% { opacity: 0; transform: scale(1.22); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        .cs-kiosk-flip3d { animation: csKioskFlip3D 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .cs-kiosk-fadein { animation: csKioskFadeIn 0.45s ease-out forwards; }
+        .cs-kiosk-leftright { animation: csKioskLeftRight 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .cs-kiosk-zoomout { animation: csKioskZoomOut 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
         .animate-flash {
           animation: flashAnim 0.4s ease-out forwards;
         }
@@ -1108,7 +1347,9 @@ export default function PhotoboothLaunchingPage() {
         )}
 
         <div className="flex items-center space-x-3">
-          {(!isOnLaunchScreen || launchConfig.enableFullscreenBtn) && (
+          {((!isOnLaunchScreen && !isOnConceptSelection) ||
+            (isOnLaunchScreen && launchConfig.enableFullscreenBtn) ||
+            (isOnConceptSelection && conceptNodeSettings.showFullscreen)) && (
             <button
               type="button"
               onClick={toggleFullScreen}
@@ -1130,7 +1371,10 @@ export default function PhotoboothLaunchingPage() {
             </button>
           )}
 
-          {!isOnLaunchScreen && !isGalleryOverlayOpen && activeNode?.type !== 'GALLERY_SCREEN' && (
+          {!isOnLaunchScreen &&
+            !isGalleryOverlayOpen &&
+            activeNode?.type !== 'GALLERY_SCREEN' &&
+            (!isOnConceptSelection || conceptNodeSettings.showGallery) && (
             <button
               type="button"
               onClick={openGalleryView}
@@ -1422,8 +1666,16 @@ export default function PhotoboothLaunchingPage() {
             </div>
           </section>
         ) : activeNode.type === 'CONCEPT_SELECTION' ? (
-          /* 2. CHOOSE CONCEPT SCREEN (Dari Tab Concepts) */
-          <section className="w-full max-w-6xl flex flex-col items-center justify-center text-center space-y-6 transition-all duration-500">
+          /* 2. CHOOSE CONCEPT SCREEN (Dari Node Concept Selection + Tab Concepts) */
+          <section
+            className={`w-full max-w-6xl flex flex-col items-center justify-center text-center space-y-5 transition-all duration-300 ${
+              isConceptExiting
+                ? conceptNodeSettings.animationOut === 'split'
+                  ? 'opacity-0 scale-105'
+                  : 'opacity-0'
+                : 'opacity-100'
+            }`}
+          >
             <div>
               <h2 className="text-2xl md:text-4xl font-extrabold font-tech tracking-wider neon-text-purple uppercase">
                 CHOOSE CONCEPT
@@ -1433,76 +1685,53 @@ export default function PhotoboothLaunchingPage() {
               </p>
             </div>
 
-            <div className="relative w-full flex items-center justify-center min-h-[420px] md:min-h-[480px] my-4 overflow-hidden carousel-perspective">
-              <button
-                type="button"
-                onClick={handlePrevConcept}
-                aria-label="Previous Concept"
-                className="absolute left-2 md:left-8 z-30 w-12 h-12 rounded-full bg-black/60 border border-white/20 hover:border-purple-500 text-white flex items-center justify-center transition cursor-pointer"
+            {conceptNodeSettings.eventDescPosition === 'top' && (
+              <div className="px-5 py-2.5 rounded-xl bg-black/50 border border-white/10 backdrop-blur-sm max-w-2xl">
+                <div className="font-tech text-sm font-bold text-purple-300 tracking-wider uppercase">
+                  {eventTitle}
+                </div>
+                {eventDescription && (
+                  <p className="text-xs text-zinc-300 mt-0.5">{eventDescription}</p>
+                )}
+              </div>
+            )}
+
+            {conceptNodeSettings.selectorStyle === 'grid' ? (
+              <div
+                className={`grid ${conceptGridColsClass} gap-4 w-full max-w-5xl px-2 py-2 max-h-[58vh] overflow-y-auto`}
               >
-                <ChevronLeft className="w-6 h-6" />
-              </button>
-
-              <div className="relative w-full max-w-4xl h-[420px] flex items-center justify-center">
                 {safeConcepts.map((concept, idx) => {
-                  const total = safeConcepts.length;
-                  const currentIdx = activeConceptIndex % total;
-                  const offset = idx - currentIdx;
-
-                  const isCenter = offset === 0;
-                  const isLeft =
-                    total > 1 &&
-                    (offset === -1 || (offset === total - 1 && currentIdx === 0));
-                  const isRight =
-                    total > 1 &&
-                    (offset === 1 ||
-                      (offset === -(total - 1) && currentIdx === total - 1));
-
-                  let transformStyle = `translateX(${offset * 100}%) scale(0.6)`;
-                  let zIndex = 0;
-                  let opacity = 0;
-
-                  if (isCenter) {
-                    transformStyle = 'translateX(0) scale(1) translateZ(0)';
-                    zIndex = 20;
-                    opacity = 1;
-                  } else if (isLeft) {
-                    transformStyle = 'translateX(-70%) scale(0.85) rotateY(15deg)';
-                    zIndex = 10;
-                    opacity = 0.6;
-                  } else if (isRight) {
-                    transformStyle = 'translateX(70%) scale(0.85) rotateY(-15deg)';
-                    zIndex = 10;
-                    opacity = 0.6;
-                  }
-
+                  const isCenter = idx === activeConceptIndex % safeConcepts.length;
                   return (
                     <div
                       key={concept.id}
                       onClick={() => setActiveConceptIndex(idx)}
                       style={{
-                        transform: transformStyle,
-                        zIndex,
-                        opacity,
+                        maxWidth: `${conceptNodeSettings.cardWidth}px`,
+                        animationDelay: conceptNodeSettings.animationEnabled
+                          ? `${idx * 45}ms`
+                          : undefined,
                       }}
-                      className={`carousel-card absolute w-64 md:w-80 h-[360px] md:h-[420px] rounded-2xl overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-end p-4 border ${
-                        isCenter ? 'neon-border-purple' : 'border-white/10'
+                      className={`${conceptAspectClass} ${conceptRoundingClass} ${conceptAnimInClass} relative w-full mx-auto overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-end p-3 border transition-all duration-200 ${
+                        isCenter
+                          ? 'neon-border-purple scale-[1.03]'
+                          : 'border-white/15 hover:border-purple-400/70'
                       }`}
                     >
                       <NextImage
                         src={concept.image}
                         alt={concept.title}
                         fill
-                        sizes="(max-width: 768px) 256px, 320px"
+                        sizes="320px"
                         unoptimized
                         className="object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-                      <div className="relative z-10 text-center space-y-1">
-                        <h3 className="font-tech font-bold text-lg md:text-xl text-white tracking-wider leading-tight">
+                      <div className="relative z-10 text-center space-y-0.5">
+                        <h3 className="font-tech font-bold text-sm text-white tracking-wider leading-tight">
                           {concept.title}
                         </h3>
-                        <p className="text-[10px] font-tech text-purple-300 tracking-widest opacity-80 uppercase">
+                        <p className="text-[9px] font-tech text-purple-300 tracking-widest opacity-80 uppercase">
                           {concept.subtitle}
                         </p>
                       </div>
@@ -1510,20 +1739,120 @@ export default function PhotoboothLaunchingPage() {
                   );
                 })}
               </div>
+            ) : (
+              <div className="relative w-full flex items-center justify-center min-h-[400px] md:min-h-[460px] my-2 overflow-hidden carousel-perspective">
+                <button
+                  type="button"
+                  onClick={handlePrevConcept}
+                  aria-label="Previous Concept"
+                  className="absolute left-2 md:left-8 z-30 w-12 h-12 rounded-full bg-black/60 border border-white/20 hover:border-purple-500 text-white flex items-center justify-center transition cursor-pointer"
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
 
-              <button
-                type="button"
-                onClick={handleNextConcept}
-                aria-label="Next Concept"
-                className="absolute right-2 md:right-8 z-30 w-12 h-12 rounded-full bg-black/60 border border-white/20 hover:border-purple-500 text-white flex items-center justify-center transition cursor-pointer"
-              >
-                <ChevronRight className="w-6 h-6" />
-              </button>
-            </div>
+                <div className="relative w-full max-w-4xl h-[420px] flex items-center justify-center">
+                  {safeConcepts.map((concept, idx) => {
+                    const total = safeConcepts.length;
+                    const currentIdx = activeConceptIndex % total;
+                    const offset = idx - currentIdx;
+
+                    const isCenter = offset === 0;
+                    const isLeft =
+                      total > 1 &&
+                      (offset === -1 || (offset === total - 1 && currentIdx === 0));
+                    const isRight =
+                      total > 1 &&
+                      (offset === 1 ||
+                        (offset === -(total - 1) && currentIdx === total - 1));
+
+                    let transformStyle = `translateX(${offset * 100}%) scale(0.6)`;
+                    let zIndex = 0;
+                    let opacity = 0;
+
+                    if (isCenter) {
+                      transformStyle = 'translateX(0) scale(1) translateZ(0)';
+                      zIndex = 20;
+                      opacity = 1;
+                    } else if (isLeft) {
+                      transformStyle =
+                        conceptNodeSettings.animationOut === 'split' && isConceptExiting
+                          ? 'translateX(-120%) scale(0.75)'
+                          : 'translateX(-70%) scale(0.85) rotateY(15deg)';
+                      zIndex = 10;
+                      opacity = 0.6;
+                    } else if (isRight) {
+                      transformStyle =
+                        conceptNodeSettings.animationOut === 'split' && isConceptExiting
+                          ? 'translateX(120%) scale(0.75)'
+                          : 'translateX(70%) scale(0.85) rotateY(-15deg)';
+                      zIndex = 10;
+                      opacity = 0.6;
+                    }
+
+                    return (
+                      <div
+                        key={concept.id}
+                        onClick={() => setActiveConceptIndex(idx)}
+                        style={{
+                          width: `${conceptNodeSettings.cardWidth}px`,
+                          maxWidth: '72vw',
+                          transform: transformStyle,
+                          zIndex,
+                          opacity,
+                        }}
+                        className={`carousel-card absolute ${conceptAspectClass} ${conceptRoundingClass} ${
+                          isCenter ? conceptAnimInClass : ''
+                        } max-h-[420px] overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-end p-4 border ${
+                          isCenter ? 'neon-border-purple' : 'border-white/10'
+                        }`}
+                      >
+                        <NextImage
+                          src={concept.image}
+                          alt={concept.title}
+                          fill
+                          sizes="(max-width: 768px) 256px, 320px"
+                          unoptimized
+                          className="object-cover"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+                        <div className="relative z-10 text-center space-y-1">
+                          <h3 className="font-tech font-bold text-lg md:text-xl text-white tracking-wider leading-tight">
+                            {concept.title}
+                          </h3>
+                          <p className="text-[10px] font-tech text-purple-300 tracking-widest opacity-80 uppercase">
+                            {concept.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleNextConcept}
+                  aria-label="Next Concept"
+                  className="absolute right-2 md:right-8 z-30 w-12 h-12 rounded-full bg-black/60 border border-white/20 hover:border-purple-500 text-white flex items-center justify-center transition cursor-pointer"
+                >
+                  <ChevronRight className="w-6 h-6" />
+                </button>
+              </div>
+            )}
+
+            {conceptNodeSettings.eventDescPosition === 'bottom' && (
+              <div className="px-5 py-2.5 rounded-xl bg-black/50 border border-white/10 backdrop-blur-sm max-w-2xl">
+                <div className="font-tech text-sm font-bold text-purple-300 tracking-wider uppercase">
+                  {eventTitle}
+                </div>
+                {eventDescription && (
+                  <p className="text-xs text-zinc-300 mt-0.5">{eventDescription}</p>
+                )}
+              </div>
+            )}
 
             <button
               type="button"
-              onClick={advanceFromCurrentNode}
+              onClick={handleConfirmConceptWithAnim}
               className="py-3 px-8 neon-btn-purple text-white font-tech font-bold text-sm tracking-widest uppercase rounded-md transition transform hover:scale-105 inline-flex items-center gap-2 cursor-pointer"
             >
               <span>CONFIRM CONCEPT</span>
@@ -1695,16 +2024,21 @@ export default function PhotoboothLaunchingPage() {
             </div>
           </section>
         ) : activeNode.type === 'RESULT_SCREEN' ? (
-          /* 6. RESULT SCREEN NODE (Dari Menu Output & Overlay PNG) */
+          /* 6. RESULT SCREEN NODE (Dari Menu Guest Download Page + Output Overlay) */
           <ResultScreenView
             eventCode={kode || ''}
+            eventTitle={eventTitle}
             photoUrl={resultPhotoUrl || activeConcept.image}
+            originalPhotoUrl={originalCapturePhotoUrl}
             capturedShots={resultCapturedShots}
             conceptTitle={activeConcept.title}
             outputConfig={outputConfig}
+            guestConfig={guestConfig}
             autoResetSeconds={
               launchConfig.autoReset ? launchConfig.autoResetSeconds : null
             }
+            regenCount={resultRegenCount}
+            onRegenerate={handleRegenerateResult}
             onRetake={
               retakeCaptureNode
                 ? () => {

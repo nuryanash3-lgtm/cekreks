@@ -32,17 +32,24 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useRegisterSettingsSave } from '@/components/event/EventSettingsContext';
+import ConceptSelectionSidebar from '@/components/event/interactive-flow/ConceptSelectionSidebar';
+import CanvasConceptPreview, {
+  type PreviewConceptCard,
+} from '@/components/event/interactive-flow/CanvasConceptPreview';
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
   DEFAULT_EVENT_OUTPUT_CONFIG,
+  DEFAULT_GUEST_DOWNLOAD_CONFIG,
   DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
   type EventConceptsApiResponse,
   type EventIdentityConfig,
   type EventOutputConfig,
   type EventSettingsApiResponse,
+  type GuestDownloadConfig,
   type ScreenKonvensionalConfig,
 } from '@/lib/event-settings-types';
 import {
+  type ConceptSelectionNodeSettings,
   DEFAULT_FLOW_EDGES,
   DEFAULT_FLOW_NODES,
   DEFAULT_INTERACTIVE_GLOBAL_SETTINGS,
@@ -52,6 +59,7 @@ import {
   type InteractiveFlowApiResponse,
   type InteractiveFlowGlobalSettings,
   isSupportedRuntimeNodeType,
+  normalizeConceptSelectionSettings,
 } from '@/lib/interactive-flow-types';
 
 interface CatalogNodeItem {
@@ -157,7 +165,12 @@ export default function InteractiveFlowPage() {
   const [screenConfig, setScreenConfig] = useState<ScreenKonvensionalConfig>(
     DEFAULT_SCREEN_KONVENSIONAL_CONFIG
   );
+  const [guestDownloadConfig, setGuestDownloadConfig] = useState<GuestDownloadConfig>(
+    DEFAULT_GUEST_DOWNLOAD_CONFIG
+  );
   const [conceptsCount, setConceptsCount] = useState<number | null>(null);
+  const [previewConcepts, setPreviewConcepts] = useState<PreviewConceptCard[]>([]);
+  const [conceptAnimNonce, setConceptAnimNonce] = useState<number>(0);
 
   // Canvas Transform & Interaction States
   const [zoom, setZoom] = useState<number>(1);
@@ -256,13 +269,28 @@ export default function InteractiveFlowPage() {
           if (settingsData.settings?.screenEditorConfig) {
             setScreenConfig(settingsData.settings.screenEditorConfig);
           }
+          if (settingsData.settings?.guestDownloadConfig) {
+            setGuestDownloadConfig(settingsData.settings.guestDownloadConfig);
+          }
         }
 
         if (conceptsRes.ok && conceptsData?.ok) {
+          const activeList =
+            conceptsData.hasSavedConcepts && Array.isArray(conceptsData.concepts)
+              ? conceptsData.concepts.filter((c) => c.isActive)
+              : [];
           setConceptsCount(
             conceptsData.hasSavedConcepts && Array.isArray(conceptsData.concepts)
-              ? conceptsData.concepts.filter((c) => c.isActive).length
+              ? activeList.length
               : null
+          );
+          setPreviewConcepts(
+            activeList.map((c) => ({
+              id: c.id,
+              title: c.title,
+              subtitle: c.subtitle,
+              thumbnailUrl: c.thumbnailUrl,
+            }))
           );
         }
       } catch (err) {
@@ -567,18 +595,39 @@ export default function InteractiveFlowPage() {
     }
 
     if (node.type === 'RESULT_SCREEN') {
+      const enabledBtns = [
+        guestDownloadConfig.showRegenerateBtn ? 'Regen' : null,
+        guestDownloadConfig.showPrintBtn ? 'Print' : null,
+        guestDownloadConfig.showVideoBtn ? 'Video' : null,
+        guestDownloadConfig.showOriginalBtn ? 'Original' : null,
+        guestDownloadConfig.showDownloadBtn ? 'Download' : null,
+      ]
+        .filter(Boolean)
+        .join(', ');
+
       return (
         <div className="rounded-xl bg-[#18181f] border border-white/10 px-3.5 py-2">
+          <SummaryRow label="Result Box Size" value={`${guestDownloadConfig.resultBoxSize}%`} />
+          <SummaryRow
+            label="Buttons Placement"
+            value={
+              guestDownloadConfig.actionPlacement === 'inside'
+                ? `INSIDE (${guestDownloadConfig.insidePosition.toUpperCase()})`
+                : 'BELOW BOX'
+            }
+          />
+          <SummaryRow label="Action Buttons" value={enabledBtns || 'None'} />
+          <SummaryRow label="QR Code" value={guestDownloadConfig.showQrCode ? 'Aktif' : 'Off'} />
+          <SummaryRow
+            label="Auto Save PC"
+            value={
+              guestDownloadConfig.autoSaveToPc
+                ? `ON (.${guestDownloadConfig.autoSaveFormat})`
+                : 'OFF'
+            }
+          />
+          <SummaryRow label="Bg Dimmer" value={`${guestDownloadConfig.resultDimmer}%`} />
           <SummaryRow label="Output Ratio" value={`${outputConfig.aspectRatio} (${outputConfig.ratioLabel})`} />
-          <SummaryRow label="Output Size" value={`${outputConfig.outputWidth} x ${outputConfig.outputHeight} px`} />
-          <SummaryRow
-            label="Overlay Frame"
-            value={outputConfig.overlayUrl ? (outputConfig.overlayName || 'Terpasang') : 'Belum ada overlay'}
-          />
-          <SummaryRow
-            label="Overlay Templates"
-            value={`${outputConfig.customOverlays.length} template`}
-          />
         </div>
       );
     }
@@ -633,6 +682,31 @@ export default function InteractiveFlowPage() {
       </div>
     );
   };
+
+  const selectedConceptSettings: ConceptSelectionNodeSettings | null =
+    selectedNode?.type === 'CONCEPT_SELECTION'
+      ? normalizeConceptSelectionSettings(selectedNode.settings)
+      : null;
+
+  const updateSelectedNodeSettings = useCallback(
+    (nextSettings: ConceptSelectionNodeSettings) => {
+      if (!selectedNodeId) return;
+      setNodes((prev) =>
+        prev.map((n) =>
+          n.id === selectedNodeId
+            ? {
+                ...n,
+                settings: nextSettings as unknown as Record<
+                  string,
+                  string | number | boolean | undefined
+                >,
+              }
+            : n
+        )
+      );
+    },
+    [selectedNodeId]
+  );
 
   const selectedCatalogItem = selectedNode
     ? NODE_CATALOG.find((c) => c.type === selectedNode.type)
@@ -789,48 +863,69 @@ export default function InteractiveFlowPage() {
           {/* FLOATING DEVICE PREVIEW OVERLAY (Local Preview Only, Never Saved to DB) */}
           <div
             onMouseDown={(e) => e.stopPropagation()}
-            className="hidden xl:flex flex-col items-center absolute top-5 right-5 z-20 pointer-events-auto"
+            className="hidden lg:flex flex-col items-center absolute top-5 right-5 z-20 pointer-events-auto"
           >
             <div
               className={`relative rounded-2xl border-2 border-purple-500/40 bg-[#0d0d12] overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-all duration-300 flex flex-col items-center justify-center ${
-                previewOrientation === 'PORTRAIT' ? 'w-28 h-48' : 'w-48 h-28'
+                selectedNode?.type === 'CONCEPT_SELECTION'
+                  ? previewOrientation === 'PORTRAIT'
+                    ? 'w-[210px] h-[360px]'
+                    : 'w-[320px] h-[200px]'
+                  : previewOrientation === 'PORTRAIT'
+                    ? 'w-28 h-48'
+                    : 'w-48 h-28'
               }`}
             >
-              <div
-                className="absolute inset-0 opacity-35"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 50% 50%, #581c87 0%, #09090b 85%)',
-                }}
-              />
-              <div
-                className="absolute inset-0 bg-black transition-opacity"
-                style={{
-                  opacity: ((identityConfig.backgroundDimmer ?? 40) / 100) * 0.85,
-                }}
-              />
+              {selectedNode?.type === 'CONCEPT_SELECTION' && selectedConceptSettings ? (
+                <CanvasConceptPreview
+                  orientation={previewOrientation}
+                  eventTitle={eventTitle}
+                  eventDesc={eventDesc}
+                  settings={selectedConceptSettings}
+                  concepts={previewConcepts}
+                  animNonce={conceptAnimNonce}
+                  onReplayAnimation={() => setConceptAnimNonce((n) => n + 1)}
+                  onToast={showToast}
+                />
+              ) : (
+                <>
+                  <div
+                    className="absolute inset-0 opacity-35"
+                    style={{
+                      backgroundImage:
+                        'radial-gradient(circle at 50% 50%, #581c87 0%, #09090b 85%)',
+                    }}
+                  />
+                  <div
+                    className="absolute inset-0 bg-black transition-opacity"
+                    style={{
+                      opacity: ((identityConfig.backgroundDimmer ?? 40) / 100) * 0.85,
+                    }}
+                  />
 
-              <div className="relative z-10 flex flex-col items-center text-center px-2">
-                <span className="font-cyber text-[8px] font-extrabold tracking-widest text-white drop-shadow truncate max-w-full">
-                  {eventTitle || 'ARTBOOTH'}
-                </span>
-                <span className="text-[5px] text-zinc-300 tracking-wider mt-0.5 truncate max-w-full">
-                  {selectedNode?.label || 'PREVIEW'}
-                </span>
-                <div className="mt-2 flex items-center gap-1">
-                  <span className="px-2 py-0.5 rounded bg-purple-600 text-[5px] font-bold tracking-wider text-white shadow-[0_0_8px_#9333ea]">
-                    {selectedNode?.type === 'CAMERA_CAPTURE'
-                      ? 'CAPTURE'
-                      : selectedNode?.type === 'SCREEN_KONVENSIONAL'
-                        ? screenConfig.activeMode.toUpperCase()
-                        : selectedNode?.type === 'RESULT_SCREEN'
-                          ? 'RESULT'
-                          : selectedNode?.type === 'AI_PROCESSING'
-                            ? 'LOADING'
-                            : identityConfig.launchLabel || 'LAUNCH'}
-                  </span>
-                </div>
-              </div>
+                  <div className="relative z-10 flex flex-col items-center text-center px-2">
+                    <span className="font-cyber text-[8px] font-extrabold tracking-widest text-white drop-shadow truncate max-w-full">
+                      {eventTitle || 'ARTBOOTH'}
+                    </span>
+                    <span className="text-[5px] text-zinc-300 tracking-wider mt-0.5 truncate max-w-full">
+                      {selectedNode?.label || 'PREVIEW'}
+                    </span>
+                    <div className="mt-2 flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded bg-purple-600 text-[5px] font-bold tracking-wider text-white shadow-[0_0_8px_#9333ea]">
+                        {selectedNode?.type === 'CAMERA_CAPTURE'
+                          ? 'CAPTURE'
+                          : selectedNode?.type === 'SCREEN_KONVENSIONAL'
+                            ? screenConfig.activeMode.toUpperCase()
+                            : selectedNode?.type === 'RESULT_SCREEN'
+                              ? 'RESULT'
+                              : selectedNode?.type === 'AI_PROCESSING'
+                                ? 'LOADING'
+                                : identityConfig.launchLabel || 'LAUNCH'}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Toggle Portrait / Landscape (Local Only) */}
@@ -1040,9 +1135,21 @@ export default function InteractiveFlowPage() {
           </div>
         </div>
 
-        {/* ---------- RIGHT SIDEBAR: READ-ONLY SUMMARY + REDIRECT KE SETTINGS ---------- */}
+        {/* ---------- RIGHT SIDEBAR: NODE SETTINGS / SUMMARY ---------- */}
         <aside className="w-80 lg:w-96 h-full min-h-0 bg-[#131317] border-l border-white/10 flex flex-col z-20 shrink-0 overflow-hidden">
-          {selectedNode && selectedLinkInfo ? (
+          {selectedNode?.type === 'CONCEPT_SELECTION' && selectedConceptSettings ? (
+            <ConceptSelectionSidebar
+              eventCode={kode || ''}
+              nodeLabel={selectedNode.label}
+              nodeColor={selectedNode.color}
+              settings={selectedConceptSettings}
+              conceptsCount={conceptsCount}
+              onChange={updateSelectedNodeSettings}
+              onReplayAnimation={() => setConceptAnimNonce((n) => n + 1)}
+              onDeleteNode={() => handleDeleteNode(selectedNode.id)}
+              onToast={showToast}
+            />
+          ) : selectedNode && selectedLinkInfo ? (
             <>
               <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
                 <span className="text-[11px] font-bold tracking-widest text-zinc-400 uppercase">

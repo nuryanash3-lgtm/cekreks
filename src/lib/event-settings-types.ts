@@ -504,8 +504,83 @@ export interface EventSettingsApiResponse {
     identityConfig: EventIdentityConfig;
     outputConfig: EventOutputConfig;
     screenEditorConfig?: ScreenKonvensionalConfig;
+    guestDownloadConfig?: GuestDownloadConfig;
   };
 }
+
+export type ResultBoxSize = 75 | 85 | 95 | 100;
+export type ResultActionPlacement = "inside" | "below";
+export type ResultInsidePosition = "bottom" | "right" | "top";
+export type AutoSaveFormat = "JPG" | "PNG" | "WEBP";
+
+export interface GuestDownloadConfig {
+  headerText: string;
+  subText: string;
+  welcomeEnabled: boolean;
+  popupMessage: string;
+  popupButtonText: string;
+  filePattern: string;
+  bgClass: string;
+  customBgUrl: string;
+  customBgType: "image" | "video" | null;
+  customBgName: string;
+  originalPhotoEnabled: boolean;
+  dlPhotoText: string;
+  dlVideoText: string;
+  layoutStyle: "neon" | "minimal";
+  orientation: "portrait" | "landscape";
+
+  // Result Screen & Screen Sharing additions
+  resultDimmer: number;
+  resultBoxSize: ResultBoxSize;
+  actionPlacement: ResultActionPlacement;
+  insidePosition: ResultInsidePosition;
+  showRegenerateBtn: boolean;
+  maxRegenerateCount: number;
+  showPrintBtn: boolean;
+  printOriginalPhoto: boolean;
+  autoReturnAfterPrint: boolean;
+  showVideoBtn: boolean;
+  showOriginalBtn: boolean;
+  showDownloadBtn: boolean;
+  showQrCode: boolean;
+  autoSaveToPc: boolean;
+  autoSaveFormat: AutoSaveFormat;
+}
+
+export const DEFAULT_GUEST_DOWNLOAD_CONFIG: GuestDownloadConfig = {
+  headerText: "YOUR DIGITAL ART",
+  subText: "COROAI PHOTOBOOTH",
+  welcomeEnabled: true,
+  popupMessage: "Thank you for attending! You can now download your photos.",
+  popupButtonText: "Agree & Continue",
+  filePattern: "",
+  bgClass: "tpl-hex",
+  customBgUrl: "",
+  customBgType: null,
+  customBgName: "",
+  originalPhotoEnabled: true,
+  dlPhotoText: "DOWNLOAD PHOTO",
+  dlVideoText: "DOWNLOAD VIDEO",
+  layoutStyle: "neon",
+  orientation: "portrait",
+
+  resultDimmer: 60,
+  resultBoxSize: 75,
+  actionPlacement: "inside",
+  insidePosition: "bottom",
+  showRegenerateBtn: true,
+  maxRegenerateCount: 0,
+  showPrintBtn: true,
+  printOriginalPhoto: false,
+  autoReturnAfterPrint: false,
+  showVideoBtn: true,
+  showOriginalBtn: true,
+  showDownloadBtn: false,
+  showQrCode: true,
+  autoSaveToPc: true,
+  autoSaveFormat: "JPG",
+};
 
 export interface UploadedEventMediaResponse {
   ok: boolean;
@@ -1031,5 +1106,120 @@ export function normalizeScreenKonvensionalConfig(
         def.videoSettings.duration
       ),
     },
+  };
+}
+
+export function normalizeGuestDownloadConfig(
+  raw: unknown
+): GuestDownloadConfig {
+  const def = DEFAULT_GUEST_DOWNLOAD_CONFIG;
+  if (!raw || typeof raw !== "object") {
+    return { ...def };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  const rawBgClass =
+    typeof obj.bgClass === "string" && /^(tpl-[a-z0-9-]+|bg-black)$/i.test(obj.bgClass.trim())
+      ? obj.bgClass.trim()
+      : def.bgClass;
+
+  const customBgUrl =
+    typeof obj.customBgUrl === "string" ? obj.customBgUrl.trim().slice(0, 500) : "";
+  const customBgType =
+    customBgUrl && (obj.customBgType === "image" || obj.customBgType === "video")
+      ? obj.customBgType
+      : null;
+
+  return {
+    headerText:
+      typeof obj.headerText === "string"
+        ? obj.headerText.trim().slice(0, 100)
+        : def.headerText,
+    subText:
+      typeof obj.subText === "string"
+        ? obj.subText.trim().slice(0, 120)
+        : def.subText,
+    welcomeEnabled: normalizeBool(obj.welcomeEnabled, def.welcomeEnabled),
+    popupMessage:
+      typeof obj.popupMessage === "string"
+        ? obj.popupMessage.trim().slice(0, 300)
+        : def.popupMessage,
+    popupButtonText:
+      typeof obj.popupButtonText === "string"
+        ? obj.popupButtonText.trim().slice(0, 60)
+        : def.popupButtonText,
+    filePattern:
+      typeof obj.filePattern === "string"
+        ? obj.filePattern.trim().slice(0, 120)
+        : def.filePattern,
+    bgClass: rawBgClass,
+    customBgUrl,
+    customBgType,
+    customBgName:
+      typeof obj.customBgName === "string"
+        ? obj.customBgName.trim().slice(0, 120)
+        : "",
+    originalPhotoEnabled: normalizeBool(
+      obj.originalPhotoEnabled,
+      def.originalPhotoEnabled
+    ),
+    dlPhotoText: normalizeStr(obj.dlPhotoText, def.dlPhotoText, 60),
+    dlVideoText: normalizeStr(obj.dlVideoText, def.dlVideoText, 60),
+    layoutStyle: normalizeChoice(
+      obj.layoutStyle,
+      ["neon", "minimal"] as const,
+      def.layoutStyle
+    ),
+    orientation: normalizeChoice(
+      obj.orientation,
+      ["portrait", "landscape"] as const,
+      def.orientation
+    ),
+
+    resultDimmer: normalizeRange(obj.resultDimmer, 0, 100, def.resultDimmer),
+    resultBoxSize: normalizeChoice(
+      Number(obj.resultBoxSize),
+      [75, 85, 95, 100] as const,
+      def.resultBoxSize
+    ),
+    actionPlacement: normalizeChoice(
+      obj.actionPlacement,
+      ["inside", "below"] as const,
+      def.actionPlacement
+    ),
+    insidePosition: normalizeChoice(
+      obj.insidePosition,
+      ["bottom", "right", "top"] as const,
+      def.insidePosition
+    ),
+    showRegenerateBtn: normalizeBool(
+      obj.showRegenerateBtn,
+      def.showRegenerateBtn
+    ),
+    maxRegenerateCount: normalizeRange(
+      obj.maxRegenerateCount,
+      0,
+      99,
+      def.maxRegenerateCount
+    ),
+    showPrintBtn: normalizeBool(obj.showPrintBtn, def.showPrintBtn),
+    printOriginalPhoto: normalizeBool(
+      obj.printOriginalPhoto,
+      def.printOriginalPhoto
+    ),
+    autoReturnAfterPrint: normalizeBool(
+      obj.autoReturnAfterPrint,
+      def.autoReturnAfterPrint
+    ),
+    showVideoBtn: normalizeBool(obj.showVideoBtn, def.showVideoBtn),
+    showOriginalBtn: normalizeBool(obj.showOriginalBtn, def.showOriginalBtn),
+    showDownloadBtn: normalizeBool(obj.showDownloadBtn, def.showDownloadBtn),
+    showQrCode: normalizeBool(obj.showQrCode, def.showQrCode),
+    autoSaveToPc: normalizeBool(obj.autoSaveToPc, def.autoSaveToPc),
+    autoSaveFormat: normalizeChoice(
+      obj.autoSaveFormat,
+      ["JPG", "PNG", "WEBP"] as const,
+      def.autoSaveFormat
+    ),
   };
 }

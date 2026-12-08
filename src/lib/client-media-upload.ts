@@ -3,6 +3,25 @@ import type {
   UploadedEventMediaResponse,
 } from "@/lib/event-settings-types";
 
+export type MediaUploadUsage =
+  | "background"
+  | "logo"
+  | "overlay"
+  | "concept"
+  | "concept-bg"
+  | "guest-bg";
+
+export interface UploadEventMediaOptions {
+  eventCode: string;
+  file: File | Blob;
+  fileName: string;
+  mimeType: string;
+  kind: "image" | "video";
+  usage: MediaUploadUsage;
+  dimensions?: string;
+  source?: "upload" | "editor";
+}
+
 export interface UploadEventImageOptions {
   eventCode: string;
   file: File | Blob;
@@ -14,24 +33,26 @@ export interface UploadEventImageOptions {
 }
 
 /**
- * Uploads an event image to Cloudflare R2 using presigned PUT when allowed by CORS,
+ * Uploads an event image or video to Cloudflare R2 using presigned PUT when allowed by CORS,
  * automatically falling back to multipart upload through the API route.
  */
-export async function uploadEventImageToR2(
-  options: UploadEventImageOptions
+export async function uploadEventMediaToR2(
+  options: UploadEventMediaOptions
 ): Promise<UploadedEventMediaResponse> {
   const {
     eventCode,
     file,
     fileName,
     mimeType,
+    kind,
     usage,
     dimensions = "",
     source = "upload",
   } = options;
 
   const endpoint = `/api/events/${encodeURIComponent(eventCode)}/upload-media`;
-  const normalizedMime = mimeType.trim().toLowerCase() || "image/png";
+  const normalizedMime =
+    mimeType.trim().toLowerCase() || (kind === "video" ? "video/mp4" : "image/png");
 
   // 1. Try presigned direct browser-to-R2 upload first
   try {
@@ -40,7 +61,7 @@ export async function uploadEventImageToR2(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "presign",
-        kind: "image",
+        kind,
         usage,
         mimeType: normalizedMime,
         sizeBytes: file.size,
@@ -66,7 +87,7 @@ export async function uploadEventImageToR2(
             action: "confirm",
             objectKey: presignData.presigned.objectKey,
             originalName: fileName,
-            kind: "image",
+            kind,
             usage,
             dimensions,
             source,
@@ -92,7 +113,7 @@ export async function uploadEventImageToR2(
       ? file
       : new File([file], fileName, { type: normalizedMime });
   formData.append("file", uploadFile);
-  formData.append("kind", "image");
+  formData.append("kind", kind);
   formData.append("usage", usage);
   if (dimensions) formData.append("dimensions", dimensions);
   if (source) formData.append("source", source);
@@ -108,11 +129,25 @@ export async function uploadEventImageToR2(
 
   if (!fallbackRes.ok || !fallbackData?.ok || !fallbackData.media?.url) {
     throw new Error(
-      fallbackData?.error || "Gagal mengunggah gambar ke Cloudflare R2."
+      fallbackData?.error ||
+        `Gagal mengunggah ${kind === "video" ? "video" : "gambar"} ke Cloudflare R2.`
     );
   }
 
   return fallbackData;
+}
+
+/**
+ * Uploads an event image to Cloudflare R2 using presigned PUT when allowed by CORS,
+ * automatically falling back to multipart upload through the API route.
+ */
+export async function uploadEventImageToR2(
+  options: UploadEventImageOptions
+): Promise<UploadedEventMediaResponse> {
+  return uploadEventMediaToR2({
+    ...options,
+    kind: "image",
+  });
 }
 
 /**

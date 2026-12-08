@@ -4,23 +4,26 @@ import { useState } from "react";
 import NextImage from "next/image";
 import {
   Download,
+  Eye,
   Maximize,
-  MessageSquare,
   Monitor,
   Play,
+  Printer,
+  RefreshCw,
   Settings,
   Smartphone,
   Sparkles,
   Square,
-  UserCheck,
   Video,
   VideoOff,
   X,
 } from "lucide-react";
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
+  DEFAULT_GUEST_DOWNLOAD_CONFIG,
   DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
   type EventIdentityConfig,
+  type GuestDownloadConfig,
   type IdentityBackgroundType,
   type LogoPositionType,
   type ScreenKonvensionalConfig,
@@ -57,24 +60,22 @@ interface LivePreviewOverlayProps {
   onStartSimulation?: () => void;
   onCancelSimulation?: () => void;
 
-  // Properti khusus untuk Guest Download Page (Opsional)
+  // Properti khusus untuk Guest Download Page (Result Screen / Screen Sharing)
   activeTab?: string; // "identity", "output", "screen", "guest"
-  headerText?: string;
-  subText?: string;
-  welcomeEnabled?: boolean;
-  popupMessage?: string;
-  popupButtonText?: string;
-  bgClass?: string;
-  customBgUrl?: string | null;
-  customBgType?: "image" | "video" | null;
-  originalPhotoEnabled?: boolean;
-  dlPhotoText?: string;
-  dlVideoText?: string;
-  layoutStyle?: "neon" | "minimal";
-  orientation?: "portrait" | "landscape";
-  onOrientationChange?: (mode: "portrait" | "landscape") => void;
+  guestConfig?: GuestDownloadConfig;
+  onGuestOrientationChange?: (mode: "portrait" | "landscape") => void;
   onDownload?: (type: "Photo" | "Video") => void;
 }
+
+const SAMPLE_AI_PHOTOS = [
+  "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=800&q=80",
+  "https://images.unsplash.com/photo-1552196563-55cd4e45efb3?auto=format&fit=crop&w=800&q=80",
+];
+
+const SAMPLE_ORIGINAL_PHOTO =
+  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80";
 
 export default function LivePreviewOverlay({
   previewMode,
@@ -96,19 +97,8 @@ export default function LivePreviewOverlay({
   onStartSimulation,
   onCancelSimulation,
   activeTab = "identity",
-  headerText = "YOUR DIGITAL ART",
-  subText = "COROAI PHOTOBOOTH",
-  welcomeEnabled = true,
-  popupMessage = "Thank you for attending! You can now download your photos.",
-  popupButtonText = "Agree & Continue",
-  bgClass = "tpl-hex",
-  customBgUrl = null,
-  customBgType = null,
-  originalPhotoEnabled = true,
-  dlPhotoText = "DOWNLOAD PHOTO",
-  dlVideoText = "DOWNLOAD VIDEO",
-  layoutStyle = "neon",
-  orientation = "portrait",
+  guestConfig = DEFAULT_GUEST_DOWNLOAD_CONFIG,
+  onGuestOrientationChange,
   onDownload,
 }: LivePreviewOverlayProps) {
   const effectiveBgValue = backgroundValue ?? selectedBackground;
@@ -116,11 +106,22 @@ export default function LivePreviewOverlay({
   const isGuestMode = activeTab === "guest";
   const isScreenMode = activeTab === "screen";
 
-  const [showPopup, setShowPopup] = useState<boolean>(true);
-  const [photoTab, setPhotoTab] = useState<"ai" | "orig">("ai");
+  const [regenCount, setRegenCount] = useState(0);
+  const [currentPhotoIdx, setCurrentPhotoIdx] = useState(0);
+  const [isShowingOriginal, setIsShowingOriginal] = useState(false);
+  const [resultFlash, setResultFlash] = useState(false);
+  const [previewToast, setPreviewToast] = useState<string | null>(null);
 
-  const isNeon = layoutStyle === "neon";
-  const isPortrait = isGuestMode ? orientation === "portrait" : previewMode === "portrait";
+  const showPreviewToast = (msg: string) => {
+    setPreviewToast(msg);
+    setTimeout(() => {
+      setPreviewToast((prev) => (prev === msg ? null : prev));
+    }, 2400);
+  };
+
+  const isPortrait = isGuestMode
+    ? guestConfig.orientation === "portrait"
+    : previewMode === "portrait";
 
   const getDynamicPreviewStyle = () => {
     if (isScreenMode) {
@@ -299,14 +300,18 @@ export default function LivePreviewOverlay({
           <span>LIVE PREVIEW</span>
         </div>
 
-        {!isGuestMode && !isScreenMode && setPreviewMode && (
+        {!isScreenMode && (setPreviewMode || (isGuestMode && onGuestOrientationChange)) && (
           <div className="flex items-center bg-[#130d22] border border-white/10 rounded-lg p-0.5">
             <button
               type="button"
-              onClick={() => setPreviewMode("portrait")}
+              onClick={() =>
+                isGuestMode
+                  ? onGuestOrientationChange?.("portrait")
+                  : setPreviewMode?.("portrait")
+              }
               title="Preview Portrait"
               className={`p-1 rounded transition cursor-pointer ${
-                previewMode === "portrait"
+                isPortrait
                   ? "bg-[#8b35ff] text-white"
                   : "text-gray-400 hover:text-white"
               }`}
@@ -315,10 +320,14 @@ export default function LivePreviewOverlay({
             </button>
             <button
               type="button"
-              onClick={() => setPreviewMode("landscape")}
+              onClick={() =>
+                isGuestMode
+                  ? onGuestOrientationChange?.("landscape")
+                  : setPreviewMode?.("landscape")
+              }
               title="Preview Landscape"
               className={`p-1 rounded transition cursor-pointer ${
-                previewMode === "landscape"
+                !isPortrait
                   ? "bg-[#8b35ff] text-white"
                   : "text-gray-400 hover:text-white"
               }`}
@@ -349,17 +358,6 @@ export default function LivePreviewOverlay({
                 <span>Test</span>
               </>
             )}
-          </button>
-        )}
-
-        {isGuestMode && welcomeEnabled && !showPopup && (
-          <button
-            type="button"
-            onClick={() => setShowPopup(true)}
-            title="Tampilkan Welcome Popup"
-            className="text-purple-300 hover:text-white transition p-1 cursor-pointer"
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
@@ -640,164 +638,309 @@ export default function LivePreviewOverlay({
           </div>
         )}
 
-        {/* --- TAMPILAN 3: GUEST DOWNLOAD PAGE MODE --- */}
-        {isGuestMode && (
-          <div
-            className={`rounded-2xl border border-purple-500/40 overflow-hidden relative transition-all duration-300 flex flex-col justify-between p-3.5 shadow-inner ${bgClass} ${getDynamicPreviewStyle()}`}
-          >
-            {customBgType === "image" && customBgUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={customBgUrl}
-                alt="Custom Background"
-                className="absolute inset-0 w-full h-full object-cover z-0"
-              />
-            )}
-            {customBgType === "video" && customBgUrl && (
-              <video
-                src={customBgUrl}
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="absolute inset-0 w-full h-full object-cover z-0"
-              />
-            )}
-            <div className="absolute inset-0 bg-black/45 z-0 pointer-events-none" />
+        {/* --- TAMPILAN 3: GUEST DOWNLOAD PAGE / RESULT SCREEN PREVIEW --- */}
+        {isGuestMode && (() => {
+          const isRightSide =
+            guestConfig.actionPlacement === "inside" &&
+            guestConfig.insidePosition === "right";
 
-            {/* Welcome Popup Overlay */}
-            {welcomeEnabled && showPopup && (
-              <div className="absolute inset-0 z-20 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 transition-opacity duration-200">
-                <div
-                  className={`rounded-xl p-3 text-center space-y-2 w-full ${
-                    isNeon
-                      ? "bg-[#14141c] border border-purple-500/70 shadow-[0_0_20px_rgba(168,85,247,0.4)]"
-                      : "bg-zinc-900 border border-zinc-700"
-                  }`}
+          const handlePreviewRegen = () => {
+            if (
+              guestConfig.maxRegenerateCount > 0 &&
+              regenCount >= guestConfig.maxRegenerateCount
+            ) {
+              showPreviewToast(
+                `Batas maksimal regenerate (${guestConfig.maxRegenerateCount}x) tercapai`
+              );
+              return;
+            }
+            setRegenCount((c) => c + 1);
+            setIsShowingOriginal(false);
+            setCurrentPhotoIdx((idx) => (idx + 1) % SAMPLE_AI_PHOTOS.length);
+            setResultFlash(true);
+            setTimeout(() => setResultFlash(false), 380);
+            showPreviewToast(
+              `Regenerate (${regenCount + 1}${
+                guestConfig.maxRegenerateCount > 0
+                  ? `/${guestConfig.maxRegenerateCount}`
+                  : ""
+              })`
+            );
+          };
+
+          const handlePreviewPrint = () => {
+            const msg =
+              isShowingOriginal && guestConfig.printOriginalPhoto
+                ? "Mencetak FOTO ORIGINAL..."
+                : "Mencetak HASIL AI PHOTO...";
+            showPreviewToast(
+              guestConfig.autoReturnAfterPrint
+                ? `${msg} (Auto-return aktif)`
+                : msg
+            );
+          };
+
+          const actionButtons = [
+            guestConfig.showRegenerateBtn
+              ? {
+                  key: "regen",
+                  label: "Regen",
+                  icon: RefreshCw,
+                  cls: "bg-purple-600 hover:bg-purple-500 text-white",
+                  onClick: handlePreviewRegen,
+                }
+              : null,
+            guestConfig.showPrintBtn
+              ? {
+                  key: "print",
+                  label: "Print",
+                  icon: Printer,
+                  cls: "bg-blue-600 hover:bg-blue-500 text-white",
+                  onClick: handlePreviewPrint,
+                }
+              : null,
+            guestConfig.showVideoBtn
+              ? {
+                  key: "video",
+                  label: "Video",
+                  icon: Video,
+                  cls: "bg-pink-600 hover:bg-pink-500 text-white",
+                  onClick: () =>
+                    showPreviewToast("Memproses AI Motion Video Loop..."),
+                }
+              : null,
+            guestConfig.showOriginalBtn
+              ? {
+                  key: "original",
+                  label: isShowingOriginal ? "AI" : "Orig",
+                  icon: Eye,
+                  cls: isShowingOriginal
+                    ? "bg-amber-500 text-black"
+                    : "bg-zinc-800/90 hover:bg-zinc-700 text-white",
+                  onClick: () => {
+                    const next = !isShowingOriginal;
+                    setIsShowingOriginal(next);
+                    showPreviewToast(
+                      next ? "Menampilkan foto asli" : "Kembali ke hasil AI"
+                    );
+                  },
+                }
+              : null,
+            guestConfig.showDownloadBtn
+              ? {
+                  key: "download",
+                  label: "Save",
+                  icon: Download,
+                  cls: "bg-emerald-600 hover:bg-emerald-500 text-white",
+                  onClick: () => {
+                    if (onDownload) onDownload("Photo");
+                    showPreviewToast(
+                      `Mengunduh (.${guestConfig.autoSaveFormat})`
+                    );
+                  },
+                }
+              : null,
+          ].filter(Boolean) as {
+            key: string;
+            label: string;
+            icon: React.ComponentType<{ className?: string }>;
+            cls: string;
+            onClick: () => void;
+          }[];
+
+          const renderButtons = () =>
+            actionButtons.map((btn) => {
+              const IconComp = btn.icon;
+              return (
+                <button
+                  key={btn.key}
+                  type="button"
+                  onClick={btn.onClick}
+                  title={btn.label}
+                  className={`${btn.cls} ${
+                    isRightSide ? "p-1 w-5 h-5" : "px-1.5 py-1"
+                  } rounded-md shadow border border-white/15 flex items-center justify-center gap-0.5 text-[7px] font-bold transition-transform active:scale-90 cursor-pointer`}
                 >
-                  <div className="w-6 h-6 rounded-full bg-purple-600/20 border border-purple-500/50 flex items-center justify-center mx-auto text-purple-400">
-                    <Sparkles className="w-3 h-3" />
-                  </div>
-                  <p className="text-[9px] text-zinc-200 leading-tight">
-                    {popupMessage ||
-                      "Thank you for attending! You can now download your photos."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowPopup(false)}
-                    className="w-full py-1 px-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[9px] font-bold tracking-wide transition cursor-pointer"
-                  >
-                    {popupButtonText || "Agree & Continue"}
-                  </button>
-                </div>
-              </div>
-            )}
+                  <IconComp className="w-2.5 h-2.5 shrink-0" />
+                  {!isRightSide && <span>{btn.label}</span>}
+                </button>
+              );
+            });
 
-            {/* Top Header */}
-            <div className="relative z-10 text-center pt-0.5">
-              <h4 className="font-cyber text-[10px] font-extrabold tracking-wider text-white uppercase drop-shadow">
-                {headerText || "YOUR DIGITAL ART"}
-              </h4>
-              <p className="text-[7px] tracking-widest text-purple-300/90 uppercase font-medium mt-0.5">
-                {subText || "COROAI PHOTOBOOTH"}
-              </p>
-            </div>
-
-            {/* Center Photo Card Mockup */}
-            <div className="relative z-10 my-auto flex flex-col items-center justify-center gap-1.5">
+          return (
+            <div className="flex flex-col items-center gap-2.5 w-full">
               <div
-                className={`rounded-xl p-1.5 transition-all ${
-                  isPortrait ? "w-24" : "w-20"
-                } ${
-                  isNeon
-                    ? "bg-zinc-950/90 border border-purple-500/60 shadow-[0_0_15px_rgba(168,85,247,0.35)]"
-                    : "bg-zinc-900/95 border border-zinc-700"
-                }`}
+                className={`rounded-2xl border border-purple-500/40 overflow-hidden relative transition-all duration-300 flex flex-col justify-between bg-black shadow-2xl ${
+                  !guestConfig.customBgUrl ? guestConfig.bgClass : ""
+                } ${getDynamicPreviewStyle()}`}
               >
-                <div className="flex items-center justify-between px-1 pb-0.5">
-                  <span className="text-[5px] font-cyber text-zinc-300 tracking-wider">
-                    AI PHOTO
-                  </span>
-                  <span className="text-[5px] px-1 rounded bg-purple-600/40 text-purple-200">
-                    {photoTab === "ai" ? "AI" : "ORIG"}
-                  </span>
-                </div>
-                <div
-                  className={`w-full rounded-lg relative overflow-hidden flex items-center justify-center ${
-                    isPortrait ? "h-14" : "h-8"
-                  } ${
-                    photoTab === "ai"
-                      ? "bg-gradient-to-tr from-cyan-400 via-purple-500 to-amber-300"
-                      : "bg-gradient-to-tr from-zinc-700 via-zinc-600 to-stone-500"
-                  }`}
-                >
-                  {photoTab === "ai" && (
-                    <>
-                      <div className="absolute -bottom-3 -left-3 w-12 h-12 rounded-full bg-fuchsia-600/60 blur-md" />
-                      <div className="absolute -top-3 -right-3 w-10 h-10 rounded-full bg-sky-400/70 blur-md" />
-                    </>
+                {/* Background Media */}
+                {guestConfig.customBgType === "image" &&
+                  guestConfig.customBgUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={guestConfig.customBgUrl}
+                      alt="Result Screen Background"
+                      className="absolute inset-0 w-full h-full object-cover z-0"
+                    />
                   )}
-                  <UserCheck className="w-5 h-5 text-white/90 relative z-10 drop-shadow" />
+                {guestConfig.customBgType === "video" &&
+                  guestConfig.customBgUrl && (
+                    <video
+                      key={guestConfig.customBgUrl}
+                      src={guestConfig.customBgUrl}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="absolute inset-0 w-full h-full object-cover z-0"
+                    />
+                  )}
+
+                {/* Background Dimmer */}
+                <div
+                  className="absolute inset-0 bg-black z-0 pointer-events-none transition-opacity duration-200"
+                  style={{ opacity: guestConfig.resultDimmer / 100 }}
+                />
+
+                {/* Camera Flash Effect */}
+                <div
+                  className={`absolute inset-0 bg-white z-40 pointer-events-none transition-opacity duration-300 ${
+                    resultFlash ? "opacity-90" : "opacity-0"
+                  }`}
+                />
+
+                {/* Kiosk Result Content Wrapper */}
+                <div className="relative z-10 flex-1 flex flex-col items-center justify-center p-2.5 w-full h-full min-h-0">
+                  <div
+                    className="relative flex flex-col items-center justify-center transition-all duration-300"
+                    style={{
+                      width: `${guestConfig.resultBoxSize}%`,
+                      height: `${guestConfig.resultBoxSize}%`,
+                    }}
+                  >
+                    {/* Photo Frame */}
+                    <div className="relative w-full h-full rounded-xl overflow-hidden shadow-2xl border border-white/20 bg-zinc-900">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={
+                          isShowingOriginal
+                            ? SAMPLE_ORIGINAL_PHOTO
+                            : SAMPLE_AI_PHOTOS[currentPhotoIdx]
+                        }
+                        alt="Result Photo"
+                        className="w-full h-full object-cover transition-all duration-300"
+                      />
+
+                      {overlayUrl && (
+                        <NextImage
+                          src={overlayUrl}
+                          alt="Overlay Frame"
+                          fill
+                          unoptimized
+                          className="object-fill pointer-events-none z-10"
+                        />
+                      )}
+
+                      {/* Mode Badge */}
+                      <div className="absolute top-1.5 left-1.5 z-20 bg-black/70 backdrop-blur-md border border-white/15 px-1.5 py-0.5 rounded-full text-[6px] font-bold tracking-wider uppercase text-purple-300">
+                        {isShowingOriginal ? "ORIGINAL" : "AI RESULT"}
+                      </div>
+
+                      {/* Regen Counter Badge */}
+                      {guestConfig.showRegenerateBtn &&
+                        guestConfig.maxRegenerateCount > 0 && (
+                          <div className="absolute top-1.5 right-1.5 z-20 bg-purple-600/90 px-1.5 py-0.5 rounded-full text-[6px] font-bold text-white">
+                            {regenCount}/{guestConfig.maxRegenerateCount}
+                          </div>
+                        )}
+
+                      {/* QR Code Overlay */}
+                      {guestConfig.showQrCode && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            showPreviewToast(
+                              "QR Code siap dipindai tamu untuk mengunduh foto!"
+                            )
+                          }
+                          title="Simulasi Scan QR"
+                          className={`absolute right-1.5 z-20 bg-white p-1 rounded-md shadow-md hover:scale-105 transition cursor-pointer ${
+                            guestConfig.showRegenerateBtn &&
+                            guestConfig.maxRegenerateCount > 0
+                              ? "top-6"
+                              : "top-1.5"
+                          }`}
+                        >
+                          <svg
+                            className="w-4 h-4 text-zinc-900"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                          >
+                            <path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm13-2h3v2h-3v-2zm-5 0h2v3h-2v-3zm3 3h2v2h-2v-2zm2 2h3v3h-3v-3zm-5 1h2v2h-2v-2z" />
+                          </svg>
+                        </button>
+                      )}
+
+                      {/* INSIDE BOX ACTION BAR */}
+                      {guestConfig.actionPlacement === "inside" &&
+                        actionButtons.length > 0 && (
+                          <div
+                            className={`absolute z-20 p-1.5 flex items-center justify-center gap-1 transition-all ${
+                              guestConfig.insidePosition === "bottom"
+                                ? "inset-x-0 bottom-0 flex-row flex-wrap bg-gradient-to-t from-black/90 via-black/50 to-transparent"
+                                : guestConfig.insidePosition === "top"
+                                  ? "inset-x-0 top-0 pt-5 flex-row flex-wrap bg-gradient-to-b from-black/90 via-black/50 to-transparent"
+                                  : "inset-y-0 right-0 flex-col bg-gradient-to-l from-black/85 via-black/40 to-transparent"
+                            }`}
+                          >
+                            {renderButtons()}
+                          </div>
+                        )}
+                    </div>
+
+                    {/* BELOW BOX ACTION BAR */}
+                    {guestConfig.actionPlacement === "below" &&
+                      actionButtons.length > 0 && (
+                        <div className="w-full pt-1.5 flex items-center justify-center gap-1 flex-wrap shrink-0">
+                          {renderButtons()}
+                        </div>
+                      )}
+                  </div>
                 </div>
 
-                {originalPhotoEnabled && (
-                  <div className="grid grid-cols-2 gap-1 mt-1">
-                    <button
-                      type="button"
-                      onClick={() => setPhotoTab("ai")}
-                      className={`py-0.5 text-[5px] font-bold rounded transition cursor-pointer ${
-                        photoTab === "ai"
-                          ? "bg-purple-600 text-white"
-                          : "bg-zinc-800 text-zinc-400"
-                      }`}
-                    >
-                      AI
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPhotoTab("orig")}
-                      className={`py-0.5 text-[5px] font-bold rounded transition cursor-pointer ${
-                        photoTab === "orig"
-                          ? "bg-purple-600 text-white"
-                          : "bg-zinc-800 text-zinc-400"
-                      }`}
-                    >
-                      ORIG
-                    </button>
+                {/* Bottom Neon Accent Line */}
+                <div className="relative z-10 h-1 w-14 mx-auto mb-1.5 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-blue-500 opacity-80 shrink-0" />
+              </div>
+
+              {/* Simulasi & Feedback */}
+              <div className="w-full flex flex-col items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (guestConfig.autoSaveToPc) {
+                      showPreviewToast(
+                        `Auto-Save Aktif: Tersimpan otomatis (.${guestConfig.autoSaveFormat})`
+                      );
+                    } else {
+                      showPreviewToast("Result screen tampil (Auto-Save OFF)");
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#0b061a] hover:bg-purple-950/50 border border-white/10 text-[10px] font-semibold text-purple-200 flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Play className="w-2.5 h-2.5 text-purple-400" />
+                  <span>Simulasi Sesi Selesai</span>
+                </button>
+
+                {previewToast && (
+                  <div className="w-full text-center px-2.5 py-1.5 rounded-lg bg-[#0b061a]/95 border border-purple-500/40 text-[10px] text-purple-200">
+                    {previewToast}
                   </div>
                 )}
               </div>
             </div>
-
-            {/* Bottom Action Buttons */}
-            <div className="relative z-10 space-y-1 pb-0.5">
-              <button
-                type="button"
-                onClick={() => onDownload && onDownload("Photo")}
-                className={`w-full py-1 px-2 rounded-lg text-[8px] font-bold tracking-wider uppercase flex items-center justify-center gap-1 transition cursor-pointer ${
-                  isNeon
-                    ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-[0_0_10px_rgba(168,85,247,0.5)]"
-                    : "bg-white text-zinc-950 rounded-md"
-                }`}
-              >
-                <Download className="w-2.5 h-2.5" />
-                <span>{dlPhotoText || "DOWNLOAD PHOTO"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onDownload && onDownload("Video")}
-                className={`w-full py-1 px-2 rounded-lg text-[8px] font-bold tracking-wider uppercase flex items-center justify-center gap-1 transition cursor-pointer ${
-                  isNeon
-                    ? "bg-zinc-900/90 border border-purple-500/60 text-purple-200"
-                    : "bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-md"
-                }`}
-              >
-                <Video className="w-2.5 h-2.5" />
-                <span>{dlVideoText || "DOWNLOAD VIDEO"}</span>
-              </button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     </aside>
   );

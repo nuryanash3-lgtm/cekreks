@@ -7,7 +7,9 @@ import {
   type EventOutputConfig,
   type EventSettingsApiResponse,
   getOutputRatioPreset,
+  type GuestDownloadConfig,
   isDefaultVideoTemplateUrl,
+  normalizeGuestDownloadConfig,
   normalizeIdentityConfig,
   normalizeOutputConfig,
   normalizeScreenKonvensionalConfig,
@@ -159,6 +161,9 @@ export async function GET(
         screenEditorConfig: normalizeScreenKonvensionalConfig(
           settingsRow?.screenEditorConfig
         ),
+        guestDownloadConfig: normalizeGuestDownloadConfig(
+          settingsRow?.guestDownloadConfig
+        ),
       },
     });
   } catch (error) {
@@ -233,6 +238,7 @@ export async function PATCH(
       identityConfig?: unknown;
       outputConfig?: unknown;
       screenEditorConfig?: unknown;
+      guestDownloadConfig?: unknown;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -397,11 +403,44 @@ export async function PATCH(
       normalizedScreen = normalizeScreenKonvensionalConfig(body.screenEditorConfig);
     }
 
+    let normalizedGuestDownload: GuestDownloadConfig | null = null;
+    if (body.guestDownloadConfig !== undefined) {
+      if (
+        !body.guestDownloadConfig ||
+        typeof body.guestDownloadConfig !== "object" ||
+        Array.isArray(body.guestDownloadConfig)
+      ) {
+        return NextResponse.json<EventSettingsApiResponse>(
+          { ok: false, error: "Konfigurasi Guest Download Page tidak valid." },
+          { status: 400 }
+        );
+      }
+      normalizedGuestDownload = normalizeGuestDownloadConfig(
+        body.guestDownloadConfig
+      );
+      if (
+        normalizedGuestDownload.customBgUrl &&
+        !isAllowedMediaValue(
+          normalizedGuestDownload.customBgType ?? "image",
+          normalizedGuestDownload.customBgUrl
+        )
+      ) {
+        return NextResponse.json<EventSettingsApiResponse>(
+          {
+            ok: false,
+            error: "URL background custom Guest Download Page tidak valid.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     if (
       Object.keys(eventUpdates).length === 0 &&
       !normalizedIdentity &&
       !normalizedOutput &&
-      !normalizedScreen
+      !normalizedScreen &&
+      !normalizedGuestDownload
     ) {
       return NextResponse.json<EventSettingsApiResponse>(
         { ok: false, error: "Tidak ada perubahan yang diberikan." },
@@ -462,13 +501,14 @@ export async function PATCH(
       }
 
       let savedSettingsRow = existingRow;
-      if (finalIdentity || finalOutput || normalizedScreen) {
+      if (finalIdentity || finalOutput || normalizedScreen || normalizedGuestDownload) {
         const now = new Date();
         const insertValues: {
           eventId: string;
           identityConfig?: Record<string, unknown>;
           outputConfig?: Record<string, unknown>;
           screenEditorConfig?: Record<string, unknown>;
+          guestDownloadConfig?: Record<string, unknown>;
           updatedAt: Date;
         } = {
           eventId: event.id,
@@ -478,6 +518,7 @@ export async function PATCH(
           identityConfig?: Record<string, unknown>;
           outputConfig?: Record<string, unknown>;
           screenEditorConfig?: Record<string, unknown>;
+          guestDownloadConfig?: Record<string, unknown>;
           updatedAt: Date;
         } = {
           updatedAt: now,
@@ -498,6 +539,11 @@ export async function PATCH(
           insertValues.screenEditorConfig = screenRecord;
           updateSet.screenEditorConfig = screenRecord;
         }
+        if (normalizedGuestDownload) {
+          const guestRecord = normalizedGuestDownload as unknown as Record<string, unknown>;
+          insertValues.guestDownloadConfig = guestRecord;
+          updateSet.guestDownloadConfig = guestRecord;
+        }
 
         const [upserted] = await tx
           .insert(eventSettings)
@@ -514,6 +560,9 @@ export async function PATCH(
       const savedOutput = normalizeOutputConfig(savedSettingsRow?.outputConfig);
       const savedScreen = normalizeScreenKonvensionalConfig(
         savedSettingsRow?.screenEditorConfig
+      );
+      const savedGuestDownload = normalizeGuestDownloadConfig(
+        savedSettingsRow?.guestDownloadConfig
       );
 
       await tx.insert(activityLogs).values({
@@ -532,7 +581,13 @@ export async function PATCH(
         },
       });
 
-      return { currentEvent, savedIdentity, savedOutput, savedScreen };
+      return {
+        currentEvent,
+        savedIdentity,
+        savedOutput,
+        savedScreen,
+        savedGuestDownload,
+      };
     });
 
     return NextResponse.json<EventSettingsApiResponse>({
@@ -548,6 +603,7 @@ export async function PATCH(
         identityConfig: result.savedIdentity,
         outputConfig: result.savedOutput,
         screenEditorConfig: result.savedScreen,
+        guestDownloadConfig: result.savedGuestDownload,
       },
     });
   } catch (error) {

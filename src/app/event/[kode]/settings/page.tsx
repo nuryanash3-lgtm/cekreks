@@ -28,10 +28,12 @@ import { useRegisterSettingsSave } from "@/components/event/EventSettingsContext
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
   DEFAULT_EVENT_OUTPUT_CONFIG,
+  DEFAULT_GUEST_DOWNLOAD_CONFIG,
   DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
   type EventIdentityConfig,
   type EventSettingsApiResponse,
   getOutputRatioPreset,
+  type GuestDownloadConfig,
   type OutputOverlayTemplateItem,
   type ScreenKonvensionalConfig,
 } from "@/lib/event-settings-types";
@@ -91,6 +93,11 @@ export default function EventSettingsPage() {
     gifSettings: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.gifSettings },
     boomSettings: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.boomSettings },
     videoSettings: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.videoSettings },
+  });
+
+  // State lengkap Guest Download Page & Result Screen
+  const [guestConfig, setGuestConfig] = useState<GuestDownloadConfig>({
+    ...DEFAULT_GUEST_DOWNLOAD_CONFIG,
   });
 
   // State Overlay PNG
@@ -266,6 +273,9 @@ export default function EventSettingsPage() {
         if (data.settings?.screenEditorConfig) {
           setScreenConfig(data.settings.screenEditorConfig);
         }
+        if (data.settings?.guestDownloadConfig) {
+          setGuestConfig(data.settings.guestDownloadConfig);
+        }
       } catch (error) {
         if (!cancelled) {
           console.error("Gagal memuat detail event:", error);
@@ -312,6 +322,7 @@ export default function EventSettingsPage() {
           customOverlays,
         },
         screenEditorConfig: screenConfig,
+        guestDownloadConfig: guestConfig,
       }),
     });
 
@@ -346,6 +357,9 @@ export default function EventSettingsPage() {
     if (data.settings?.screenEditorConfig) {
       setScreenConfig(data.settings.screenEditorConfig);
     }
+    if (data.settings?.guestDownloadConfig) {
+      setGuestConfig(data.settings.guestDownloadConfig);
+    }
 
     return { ok: true, message: "Pengaturan Event & Screen berhasil disimpan!" };
   }, [
@@ -358,6 +372,7 @@ export default function EventSettingsPage() {
     overlayInfo,
     customOverlays,
     screenConfig,
+    guestConfig,
   ]);
 
   useRegisterSettingsSave(handleSaveSettings);
@@ -429,24 +444,6 @@ export default function EventSettingsPage() {
     },
     [kode]
   );
-
-  // State Form Guest Download
-  const [headerText, setHeaderText] = useState<string>("YOUR DIGITAL ART");
-  const [subText, setSubText] = useState<string>("COROAI PHOTOBOOTH");
-  const [welcomeEnabled, setWelcomeEnabled] = useState<boolean>(true);
-  const [popupMessage, setPopupMessage] = useState<string>(
-    "Thank you for attending! You can now download your photos."
-  );
-  const [popupButtonText, setPopupButtonText] = useState<string>("Agree & Continue");
-  const [filePattern, setFilePattern] = useState<string>("");
-  const [bgClass, setBgClass] = useState<string>("tpl-hex");
-  const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
-  const [customBgType, setCustomBgType] = useState<"image" | "video" | null>(null);
-  const [originalPhotoEnabled, setOriginalPhotoEnabled] = useState<boolean>(true);
-  const [dlPhotoText, setDlPhotoText] = useState<string>("DOWNLOAD PHOTO");
-  const [dlVideoText, setDlVideoText] = useState<string>("DOWNLOAD VIDEO");
-  const [layoutStyle, setLayoutStyle] = useState<"neon" | "minimal">("neon");
-  const [orientation, setOrientation] = useState<"portrait" | "landscape">("portrait");
 
   const sidebarMenus = [
     { id: "identity", name: "EVENT IDENTITY & UI", icon: Sparkles },
@@ -615,34 +612,9 @@ export default function EventSettingsPage() {
             {activeMenu === "print" && <PrintSettings />}
             {activeMenu === "guest" && (
               <GuestDownload
-                headerText={headerText}
-                setHeaderText={setHeaderText}
-                subText={subText}
-                setSubText={setSubText}
-                welcomeEnabled={welcomeEnabled}
-                setWelcomeEnabled={setWelcomeEnabled}
-                popupMessage={popupMessage}
-                setPopupMessage={setPopupMessage}
-                popupButtonText={popupButtonText}
-                setPopupButtonText={setPopupButtonText}
-                filePattern={filePattern}
-                setFilePattern={setFilePattern}
-                bgClass={bgClass}
-                setBgClass={setBgClass}
-                customBgUrl={customBgUrl}
-                setCustomBgUrl={setCustomBgUrl}
-                customBgType={customBgType}
-                setCustomBgType={setCustomBgType}
-                originalPhotoEnabled={originalPhotoEnabled}
-                setOriginalPhotoEnabled={setOriginalPhotoEnabled}
-                dlPhotoText={dlPhotoText}
-                setDlPhotoText={setDlPhotoText}
-                dlVideoText={dlVideoText}
-                setDlVideoText={setDlVideoText}
-                layoutStyle={layoutStyle}
-                setLayoutStyle={setLayoutStyle}
-                orientation={orientation}
-                setOrientation={setOrientation}
+                eventCode={kode}
+                config={guestConfig}
+                setConfig={setGuestConfig}
               />
             )}
             {activeMenu === "data" && <DataMaintenance />}
@@ -670,28 +642,22 @@ export default function EventSettingsPage() {
             onStartSimulation={startSimulation}
             onCancelSimulation={cancelSimulation}
             activeTab={activeMenu}
-            headerText={headerText}
-            subText={subText}
-            welcomeEnabled={welcomeEnabled}
-            popupMessage={popupMessage}
-            popupButtonText={popupButtonText}
-            bgClass={bgClass}
-            customBgUrl={customBgUrl}
-            customBgType={customBgType}
-            originalPhotoEnabled={originalPhotoEnabled}
-            dlPhotoText={dlPhotoText}
-            dlVideoText={dlVideoText}
-            layoutStyle={layoutStyle}
-            orientation={orientation}
-            onOrientationChange={setOrientation}
+            guestConfig={guestConfig}
+            onGuestOrientationChange={(mode) =>
+              setGuestConfig((prev) => ({ ...prev, orientation: mode }))
+            }
             outputRatio={outputRatio}
             onDownload={(type) => {
-              const pattern = filePattern.trim() || "[EventName]_[Nama]";
+              const pattern = guestConfig.filePattern.trim() || "[EventName]_[Nama]";
               const safeEventName = (eventName.trim() || "Event").replace(/\s+/g, "_");
+              const ext =
+                type === "Photo"
+                  ? guestConfig.autoSaveFormat.toLowerCase()
+                  : "mp4";
               const fileName = pattern
                 .replace("[EventName]", safeEventName)
                 .replace("[Nama]", "Guest01");
-              alert(`Simulasi unduhan: ${fileName}.${type === "Photo" ? "jpg" : "mp4"}`);
+              alert(`Simulasi unduhan: ${fileName}.${ext}`);
             }}
           />
         )}

@@ -29,10 +29,22 @@ import {
 } from "@/lib/media-storage";
 import { getSession, type SessionPayload } from "@/lib/session";
 
-type MediaUploadUsage = "background" | "logo" | "overlay" | "concept";
+type MediaUploadUsage =
+  | "background"
+  | "logo"
+  | "overlay"
+  | "concept"
+  | "concept-bg"
+  | "guest-bg";
 
 function parseMediaUsage(raw: unknown): MediaUploadUsage {
-  if (raw === "logo" || raw === "overlay" || raw === "concept") {
+  if (
+    raw === "logo" ||
+    raw === "overlay" ||
+    raw === "concept" ||
+    raw === "concept-bg" ||
+    raw === "guest-bg"
+  ) {
     return raw;
   }
   return "background";
@@ -228,16 +240,27 @@ async function persistUploadedMediaItem(params: {
   } = params;
   const displayName = originalName.trim() || saved.fileName;
 
-  if (usage === "logo" || usage === "concept") {
+  if (
+    usage === "logo" ||
+    usage === "concept" ||
+    usage === "concept-bg" ||
+    usage === "guest-bg"
+  ) {
     await db.insert(activityLogs).values({
       userId: session.sub,
       eventId: event.id,
       actorName: session.name,
-      action: usage === "logo" ? "UPLOAD_EVENT_LOGO" : "UPLOAD_EVENT_CONCEPT_MEDIA",
+      action:
+        usage === "logo"
+          ? "UPLOAD_EVENT_LOGO"
+          : usage === "concept"
+            ? "UPLOAD_EVENT_CONCEPT_MEDIA"
+            : "UPLOAD_EVENT_MEDIA",
       tokensDelta: 0,
       status: "success",
       metadata: {
         code: event.code,
+        usage,
         url: saved.url,
         sizeBytes: saved.sizeBytes,
         originalName: displayName,

@@ -309,6 +309,143 @@ export function resolveNextExecutableNode(
   return null;
 }
 
+export type ConceptSelectorStyle = "carousel" | "grid";
+export type ConceptAspectRatio = "2:3" | "3:4" | "1:1" | "9:16";
+export type ConceptCornerRounding = "sharp" | "round" | "smooth" | "pill";
+export type ConceptBgType = "default" | "color" | "image" | "video";
+export type ConceptAnimationIn = "flip3d" | "fadein" | "leftright" | "zoomout";
+export type ConceptAnimationOut = "split" | "fade";
+export type ConceptEventDescPosition = "hidden" | "top" | "bottom";
+
+export interface ConceptSelectionNodeSettings {
+  autoRandom: boolean;
+  showFullscreen: boolean;
+  showGallery: boolean;
+  selectorStyle: ConceptSelectorStyle;
+  gridColumns: number;
+  cardWidth: number;
+  aspectRatio: ConceptAspectRatio;
+  cornerRounding: ConceptCornerRounding;
+  bgType: ConceptBgType;
+  bgColor: string;
+  bgImageUrl: string;
+  bgImageName: string;
+  bgVideoUrl: string;
+  bgVideoName: string;
+  dimmerOpacity: number;
+  animationEnabled: boolean;
+  animationIn: ConceptAnimationIn;
+  animationOut: ConceptAnimationOut;
+  eventDescPosition: ConceptEventDescPosition;
+}
+
+export const DEFAULT_CONCEPT_SELECTION_SETTINGS: ConceptSelectionNodeSettings = {
+  autoRandom: false,
+  showFullscreen: true,
+  showGallery: false,
+  selectorStyle: "carousel",
+  gridColumns: 4,
+  cardWidth: 260,
+  aspectRatio: "2:3",
+  cornerRounding: "smooth",
+  bgType: "default",
+  bgColor: "#09090b",
+  bgImageUrl: "",
+  bgImageName: "",
+  bgVideoUrl: "",
+  bgVideoName: "",
+  dimmerOpacity: 25,
+  animationEnabled: true,
+  animationIn: "flip3d",
+  animationOut: "split",
+  eventDescPosition: "hidden",
+};
+
+export function normalizeConceptSelectionSettings(
+  raw: unknown
+): ConceptSelectionNodeSettings {
+  const def = DEFAULT_CONCEPT_SELECTION_SETTINGS;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ...def };
+  }
+  const obj = raw as Record<string, unknown>;
+  const boolVal = (v: unknown, fb: boolean) =>
+    typeof v === "boolean" ? v : fb;
+  const numRange = (v: unknown, min: number, max: number, fb: number) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fb;
+    return Math.min(max, Math.max(min, Math.round(n)));
+  };
+  const choice = <T extends string>(
+    v: unknown,
+    allowed: readonly T[],
+    fb: T
+  ): T => (allowed.includes(v as T) ? (v as T) : fb);
+
+  let bgColor = def.bgColor;
+  if (typeof obj.bgColor === "string") {
+    let clean = obj.bgColor.trim();
+    if (!clean.startsWith("#")) clean = `#${clean}`;
+    if (/^#[0-9a-f]{6}$/i.test(clean)) {
+      bgColor = clean.toLowerCase();
+    }
+  }
+
+  return {
+    autoRandom: boolVal(obj.autoRandom, def.autoRandom),
+    showFullscreen: boolVal(obj.showFullscreen, def.showFullscreen),
+    showGallery: boolVal(obj.showGallery, def.showGallery),
+    selectorStyle: choice(
+      obj.selectorStyle,
+      ["carousel", "grid"] as const,
+      def.selectorStyle
+    ),
+    gridColumns: numRange(obj.gridColumns, 2, 6, def.gridColumns),
+    cardWidth: numRange(obj.cardWidth, 140, 420, def.cardWidth),
+    aspectRatio: choice(
+      obj.aspectRatio,
+      ["2:3", "3:4", "1:1", "9:16"] as const,
+      def.aspectRatio
+    ),
+    cornerRounding: choice(
+      obj.cornerRounding,
+      ["sharp", "round", "smooth", "pill"] as const,
+      def.cornerRounding
+    ),
+    bgType: choice(
+      obj.bgType,
+      ["default", "color", "image", "video"] as const,
+      def.bgType
+    ),
+    bgColor,
+    bgImageUrl:
+      typeof obj.bgImageUrl === "string" ? obj.bgImageUrl.trim().slice(0, 500) : "",
+    bgImageName:
+      typeof obj.bgImageName === "string" ? obj.bgImageName.trim().slice(0, 120) : "",
+    bgVideoUrl:
+      typeof obj.bgVideoUrl === "string" ? obj.bgVideoUrl.trim().slice(0, 500) : "",
+    bgVideoName:
+      typeof obj.bgVideoName === "string" ? obj.bgVideoName.trim().slice(0, 120) : "",
+    dimmerOpacity: numRange(obj.dimmerOpacity, 0, 90, def.dimmerOpacity),
+    animationEnabled: boolVal(obj.animationEnabled, def.animationEnabled),
+    animationIn: choice(
+      obj.animationIn,
+      ["flip3d", "fadein", "leftright", "zoomout"] as const,
+      def.animationIn
+    ),
+    animationOut: choice(
+      obj.animationOut,
+      ["split", "fade"] as const,
+      def.animationOut
+    ),
+    eventDescPosition: choice(
+      obj.eventDescPosition,
+      ["hidden", "top", "bottom"] as const,
+      def.eventDescPosition
+    ),
+  };
+}
+
 export interface NodeSettingsLinkInfo {
   label: string;
   description: string;
@@ -336,17 +473,17 @@ export function getNodeSettingsLinkInfo(nodeType: string): NodeSettingsLinkInfo 
       };
     case "RESULT_SCREEN":
       return {
-        label: "Edit di Output & Overlay (PNG)",
+        label: "Edit di Guest Download Page",
         description:
-          "Rasio output, resolusi, dan bingkai Screen Overlay Template untuk Result Screen diatur di menu Output & Overlay (PNG).",
-        hrefSuffix: "?menu=output",
+          "Pengaturan Result Screen & Guest Download Page (box size, tombol aksi, QR Code, print/regenerate/video, auto-save, background & dimmer) diatur di menu Guest Download Page.",
+        hrefSuffix: "?menu=guest",
         isSupportedAtRuntime: true,
       };
     case "CONCEPT_SELECTION":
       return {
-        label: "Edit di Menu Concepts",
+        label: "Kelola Daftar Konsep",
         description:
-          "Daftar konsep & template AI yang ditampilkan pada layar Choose Concept diatur di tab Concepts.",
+          "Atur tampilan Concept Selection (layout grid/carousel, ukuran kartu, rasio, background, animasi) langsung di sidebar ini. Daftar konsep AI dikelola di tab Concepts.",
         hrefSuffix: "/concepts",
         isSupportedAtRuntime: true,
       };
