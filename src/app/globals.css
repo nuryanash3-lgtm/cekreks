@@ -99,6 +99,22 @@ body {
                 repeating-radial-gradient(circle at 0 0, transparent 0, #121215 15px),
                 #09090b;
 }
-.tpl-galaxy-sky {
+.tpl-galaxy-sky,
+.tpl-starrynight {
     background: radial-gradient(ellipse at top, #3b82f6 0%, #1e1b4b 50%, #09090b 100%);
+}
+.tpl-bluecrystal {
+    background: repeating-linear-gradient(125deg, #09090b 0px, #09090b 12px, #1d4ed8 14px, #09090b 28px),
+                radial-gradient(circle at center, #2563eb, #000000);
+}
+.tpl-purplefracture {
+    background: linear-gradient(135deg, #18181b 25%, #3b0764 50%, #1d4ed8 75%, #09090b 100%);
+}
+.tpl-darkprism {
+    background: conic-gradient(from 45deg at 30% 40%, #09090b, #1e1b4b, #3b82f6, #09090b, #7e22ce, #09090b);
+}
+.tpl-magmacrack {
+    background: radial-gradient(circle at 25% 50%, rgba(192, 132, 252, 0.4) 0%, transparent 40%),
+                repeating-radial-gradient(circle at 0 0, transparent 0, #121215 15px),
+                #09090b;
 }
