@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Download,
   Eye,
@@ -35,6 +35,7 @@ interface GalleryScreenViewProps {
   guestConfig?: GuestDownloadConfig;
   onNewPhoto: () => void;
   onRegeneratePhoto?: (photo: GalleryPhotoItem) => Promise<GalleryPhotoItem | null>;
+  onPreviewOpenChange?: (isOpen: boolean) => void;
 }
 
 interface ToastItem {
@@ -52,6 +53,7 @@ export default function GalleryScreenView({
   guestConfig = DEFAULT_GUEST_DOWNLOAD_CONFIG,
   onNewPhoto,
   onRegeneratePhoto,
+  onPreviewOpenChange,
 }: GalleryScreenViewProps) {
   const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
   const [isShowingOriginal, setIsShowingOriginal] = useState(false);
@@ -80,13 +82,36 @@ export default function GalleryScreenView({
     setActivePhotoId(photo.id);
     setIsShowingOriginal(false);
     setQrModalOpen(false);
+    onPreviewOpenChange?.(true);
   };
 
-  const closePreviewModal = () => {
+  const closePreviewModal = useCallback(() => {
     setActivePhotoId(null);
     setIsShowingOriginal(false);
     setQrModalOpen(false);
-  };
+    onPreviewOpenChange?.(false);
+  }, [onPreviewOpenChange]);
+
+  useEffect(() => {
+    return () => {
+      onPreviewOpenChange?.(false);
+    };
+  }, [onPreviewOpenChange]);
+
+  useEffect(() => {
+    if (!activePhoto) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (qrModalOpen) {
+          setQrModalOpen(false);
+        } else {
+          closePreviewModal();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [activePhoto, qrModalOpen, closePreviewModal]);
 
   const getActiveAiImage = (photo: GalleryPhotoItem): string => {
     const variants =
@@ -493,12 +518,12 @@ export default function GalleryScreenView({
       {/* MODAL 1: INTERACTIVE PHOTOBOOTH SCREEN PREVIEW (Synced w/ Guest Config) */}
       {/* ===================================================================== */}
       {activePhoto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-3 sm:p-6">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-3 sm:p-6">
           <button
             type="button"
             onClick={closePreviewModal}
             aria-label="Tutup Preview"
-            className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2.5 rounded-full bg-white/10 hover:bg-red-500/20 border border-white/15 hover:border-red-500/50 text-white transition-all z-50 cursor-pointer"
+            className="fixed top-4 right-4 sm:top-6 sm:right-6 p-2.5 rounded-full bg-white/15 hover:bg-red-500/25 border border-white/20 hover:border-red-500/50 text-white transition-all z-[110] cursor-pointer shadow-lg"
           >
             <X className="w-5 h-5" />
           </button>
@@ -654,7 +679,7 @@ export default function GalleryScreenView({
       {/* MODAL 2: QR CODE POPUP                                                */}
       {/* ===================================================================== */}
       {qrModalOpen && activePhoto && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
           <div className="w-full max-w-xs rounded-2xl bg-[#110f1d] border border-purple-500/40 p-6 text-center shadow-2xl">
             <h3 className="font-tech text-sm font-bold tracking-wider text-white mb-1 uppercase">
               {guestConfig.headerText || 'SCAN TO DOWNLOAD'}
@@ -692,7 +717,7 @@ export default function GalleryScreenView({
 
       {/* TOAST NOTIFICATION BANNER */}
       {toasts.length > 0 && (
-        <div className="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none">
+        <div className="fixed bottom-5 right-5 z-[130] flex flex-col gap-2 pointer-events-none">
           {toasts.map((toast) => {
             const toneCls =
               toast.type === 'success'

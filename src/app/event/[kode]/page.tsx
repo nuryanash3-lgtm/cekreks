@@ -191,6 +191,7 @@ export default function PhotoboothLaunchingPage() {
   // --- STATE GALERI (DATABASE) ---
   const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhotoItem[]>([]);
   const [isLoadingGallery, setIsLoadingGallery] = useState<boolean>(true);
+  const [isGalleryPreviewOpen, setIsGalleryPreviewOpen] = useState<boolean>(false);
 
   // --- REFS ---
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -531,6 +532,7 @@ export default function PhotoboothLaunchingPage() {
   const resetFlowToStart = useCallback(() => {
     setIsSettingsMenuOpen(false);
     setIsGalleryOverlayOpen(false);
+    setIsGalleryPreviewOpen(false);
     setIsConceptExiting(false);
     stopCamera();
     clearCountdownTimer();
@@ -560,6 +562,7 @@ export default function PhotoboothLaunchingPage() {
     (targetNodeId: string, pushCurrentToHistory = true) => {
       setIsSettingsMenuOpen(false);
       setIsGalleryOverlayOpen(false);
+      setIsGalleryPreviewOpen(false);
       setIsConceptExiting(false);
       if (activeNode?.type === 'CAMERA_CAPTURE') {
         stopCamera();
@@ -621,6 +624,7 @@ export default function PhotoboothLaunchingPage() {
     setIsSettingsMenuOpen(false);
     if (isGalleryOverlayOpen) {
       setIsGalleryOverlayOpen(false);
+      setIsGalleryPreviewOpen(false);
       return;
     }
     if (activeNode?.type === 'CAMERA_CAPTURE') {
@@ -1481,8 +1485,9 @@ export default function PhotoboothLaunchingPage() {
         }
       `}</style>
 
-      {/* TOP HEADER NAVBAR (Fullscreen & Gerigi selalu tampil dari Launch Screen hingga selesai) */}
-      <header className="relative w-full px-6 py-4 flex justify-between items-center z-50">
+      {/* TOP HEADER NAVBAR (Disembunyikan saat Preview Foto Galeri terbuka agar tidak menghalangi tombol X) */}
+      {!isGalleryPreviewOpen ? (
+        <header className="relative w-full px-6 py-4 flex justify-between items-center z-50">
         {showBackButton ? (
           <button
             type="button"
@@ -1612,7 +1617,10 @@ export default function PhotoboothLaunchingPage() {
             </div>
           )}
         </div>
-      </header>
+        </header>
+      ) : (
+        <div className="h-[68px] shrink-0" aria-hidden="true" />
+      )}
 
       {/* MAIN CONTAINER FOR DYNAMIC FLOW SCREENS */}
       <main
@@ -1624,7 +1632,7 @@ export default function PhotoboothLaunchingPage() {
             advanceFromCurrentNode();
           }
         }}
-        className={`relative z-10 flex-1 flex items-center justify-center w-full px-4 py-2 ${
+        className={`relative ${isGalleryPreviewOpen ? 'z-[60]' : 'z-10'} flex-1 flex items-center justify-center w-full px-4 py-2 ${
           isOnLaunchScreen &&
           launchConfig.launchLayout === 'touch-anywhere'
             ? 'cursor-pointer'
@@ -1663,6 +1671,7 @@ export default function PhotoboothLaunchingPage() {
               }
             }}
             onRegeneratePhoto={handleRegenerateFromGallery}
+            onPreviewOpenChange={setIsGalleryPreviewOpen}
           />
         ) : !activeNode ? (
           /* FALLBACK JIKA BELUM ADA NODE AKTIF DI INTERACTIVE FLOW */
