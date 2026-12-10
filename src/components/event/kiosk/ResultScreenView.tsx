@@ -19,11 +19,17 @@ import {
   type EventOutputConfig,
   type GuestDownloadConfig,
 } from '@/lib/event-settings-types';
+import {
+  compositeOutputImage,
+  formatDownloadFilename,
+} from '@/lib/booth-composite';
+import QrCodeImage from '@/components/event/kiosk/QrCodeImage';
 
 interface ResultScreenViewProps {
   eventCode: string;
   eventTitle?: string;
   photoUrl: string;
+  qrShareUrl?: string | null;
   originalPhotoUrl?: string | null;
   capturedShots?: string[];
   conceptTitle?: string;
@@ -36,67 +42,11 @@ interface ResultScreenViewProps {
   onFinishSession: () => void;
 }
 
-function loadHtmlImage(src: string, useCors: boolean): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    if (useCors) {
-      img.crossOrigin = 'anonymous';
-    }
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Failed to load image: ${src}`));
-    img.src = src;
-  });
-}
-
-async function loadCorsSafeImage(
-  eventCode: string,
-  url: string
-): Promise<HTMLImageElement> {
-  if (!url) {
-    throw new Error('Empty URL');
-  }
-  if (url.startsWith('data:') || url.startsWith('/')) {
-    return loadHtmlImage(url, false);
-  }
-  try {
-    return await loadHtmlImage(url, true);
-  } catch {
-    const proxyUrl = `/api/events/${encodeURIComponent(eventCode)}/upload-media?proxyUrl=${encodeURIComponent(url)}`;
-    return loadHtmlImage(proxyUrl, false);
-  }
-}
-
-function formatDownloadFilename(
-  pattern: string,
-  eventTitle: string,
-  eventCode: string,
-  conceptTitle: string,
-  ext: string
-): string {
-  const today = new Date().toISOString().slice(0, 10);
-  const safeEvent = (eventTitle || 'Cekreks').replace(/[^a-zA-Z0-9_-]+/g, '_');
-  const safeConcept = (conceptTitle || 'Photo').replace(/[^a-zA-Z0-9_-]+/g, '_');
-  const sessionId = `${eventCode || 'EVT'}-${Date.now().toString().slice(-6)}`;
-
-  const raw = (pattern || '').trim();
-  if (!raw) {
-    return `cekreks-${safeConcept.toLowerCase()}-${Date.now()}.${ext}`;
-  }
-
-  const resolved = raw
-    .replace(/\[EventName\]/gi, safeEvent)
-    .replace(/\[Nama\]/gi, 'Guest')
-    .replace(/\[Date\]/gi, today)
-    .replace(/\[SessionID\]/gi, sessionId)
-    .replace(/[^a-zA-Z0-9_.-]+/g, '_');
-
-  return `${resolved}.${ext}`;
-}
-
 export default function ResultScreenView({
   eventCode,
   eventTitle = 'CEKREKS EVENT',
   photoUrl,
+  qrShareUrl = null,
   originalPhotoUrl = null,
   capturedShots = [],
   conceptTitle,
@@ -121,6 +71,11 @@ export default function ResultScreenView({
     autoResetSeconds && autoResetSeconds > 0 ? autoResetSeconds : null
   );
   const autoSavedUrlRef = useRef<string | null>(null);
+  const onFinishSessionRef = useRef(onFinishSession);
+
+  useEffect(() => {
+    onFinishSessionRef.current = onFinishSession;
+  }, [onFinishSession]);
 
   const activeAiUrl = shots[selectedShotIdx] || photoUrl;
   const displayedPhotoUrl =
@@ -143,76 +98,17 @@ export default function ResultScreenView({
     const timer = setInterval(() => {
       setRemainingSeconds((prev) => {
         if (prev === null) return autoResetSeconds;
-        if (prev <= 1) {
-          clearInterval(timer);
-          onFinishSession();
-          return 0;
-        }
-        return prev - 1;
+        return prev > 0 ? prev - 1 : 0;
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [autoResetSeconds, onFinishSession]);
+  }, [autoResetSeconds]);
 
-  const buildCompositeDataUrl = useCallback(
-    async (
-      sourceUrl: string,
-      format: 'JPG' | 'PNG' | 'WEBP',
-      includeOverlay: boolean
-    ): Promise<string> => {
-      const targetW = outputConfig.outputWidth || 1205;
-      const targetH = outputConfig.outputHeight || 1795;
-
-      const canvas = document.createElement('canvas');
-      canvas.width = targetW;
-      canvas.height = targetH;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas not supported');
-
-      ctx.fillStyle = '#09090d';
-      ctx.fillRect(0, 0, targetW, targetH);
-
-      const baseImg = await loadCorsSafeImage(eventCode, sourceUrl);
-      const imgAspect = baseImg.width / Math.max(1, baseImg.height);
-      const canvasAspect = targetW / targetH;
-      let drawW = targetW;
-      let drawH = targetH;
-      let offsetX = 0;
-      let offsetY = 0;
-
-      if (imgAspect > canvasAspect) {
-        drawH = targetH;
-        drawW = targetH * imgAspect;
-        offsetX = (targetW - drawW) / 2;
-      } else {
-        drawW = targetW;
-        drawH = targetW / imgAspect;
-        offsetY = (targetH - drawH) / 2;
-      }
-      ctx.drawImage(baseImg, offsetX, offsetY, drawW, drawH);
-
-      if (includeOverlay && outputConfig.overlayUrl) {
-        try {
-          const overlayImg = await loadCorsSafeImage(
-            eventCode,
-            outputConfig.overlayUrl
-          );
-          ctx.drawImage(overlayImg, 0, 0, targetW, targetH);
-        } catch (err) {
-          console.warn('Overlay failed to composite:', err);
-        }
-      }
-
-      const mime =
-        format === 'JPG'
-          ? 'image/jpeg'
-          : format === 'WEBP'
-            ? 'image/webp'
-            : 'image/png';
-      return canvas.toDataURL(mime, 0.92);
-    },
-    [eventCode, outputConfig.outputHeight, outputConfig.outputWidth, outputConfig.overlayUrl]
-  );
+  useEffect(() => {
+    if (autoResetSeconds && autoResetSeconds > 0 && remainingSeconds === 0) {
+      onFinishSessionRef.current();
+    }
+  }, [autoResetSeconds, remainingSeconds]);
 
   const handleDownloadComposite = useCallback(
     async (overrideFormat?: 'JPG' | 'PNG' | 'WEBP', silent = false) => {
@@ -221,11 +117,13 @@ export default function ResultScreenView({
       const ext = targetFormat.toLowerCase();
       setIsDownloading(true);
       try {
-        const finalDataUrl = await buildCompositeDataUrl(
-          displayedPhotoUrl,
-          targetFormat,
-          !isShowingOriginal
-        );
+        const finalDataUrl = await compositeOutputImage({
+          eventCode,
+          sourceUrl: displayedPhotoUrl,
+          outputConfig,
+          format: targetFormat,
+          includeOverlay: !isShowingOriginal,
+        });
         const link = document.createElement('a');
         link.href = finalDataUrl;
         link.download = formatDownloadFilename(
@@ -260,7 +158,6 @@ export default function ResultScreenView({
       }
     },
     [
-      buildCompositeDataUrl,
       conceptTitle,
       displayedPhotoUrl,
       eventCode,
@@ -269,6 +166,7 @@ export default function ResultScreenView({
       guestConfig.filePattern,
       isDownloading,
       isShowingOriginal,
+      outputConfig,
       showNotice,
     ]
   );
@@ -324,16 +222,20 @@ export default function ResultScreenView({
     setIsPrinting(true);
     try {
       const shouldPrintOrig =
-        isShowingOriginal && guestConfig.printOriginalPhoto && Boolean(originalPhotoUrl);
+        isShowingOriginal &&
+        guestConfig.printOriginalPhoto &&
+        Boolean(originalPhotoUrl);
       const sourceToPrint = shouldPrintOrig
         ? (originalPhotoUrl as string)
         : activeAiUrl;
 
-      const printableUrl = await buildCompositeDataUrl(
-        sourceToPrint,
-        'PNG',
-        !shouldPrintOrig
-      );
+      const printableUrl = await compositeOutputImage({
+        eventCode,
+        sourceUrl: sourceToPrint,
+        outputConfig,
+        format: 'PNG',
+        includeOverlay: !shouldPrintOrig,
+      });
 
       const printWin = window.open('', '_blank', 'width=800,height=900');
       if (printWin) {
@@ -366,7 +268,6 @@ export default function ResultScreenView({
   };
 
   const boxScaleRatio = (guestConfig.resultBoxSize || 75) / 100;
-  const maxBoxWidthPx = Math.round(440 * boxScaleRatio);
   const isRightSide =
     guestConfig.actionPlacement === 'inside' &&
     guestConfig.insidePosition === 'right';
@@ -463,32 +364,43 @@ export default function ResultScreenView({
       );
     });
 
+  // Maximize photo display area according to Guest Download Page Result Box Size & Aspect Ratio
+  const aspectW = outputConfig.outputWidth || 1205;
+  const aspectH = outputConfig.outputHeight || 1795;
+  const hasBelowActionBar =
+    guestConfig.actionPlacement === 'below' && actionButtons.length > 0;
+  const hasMultiShots = shots.length > 1;
+  const baseMaxVh = 78 - (hasBelowActionBar ? 6 : 0) - (hasMultiShots ? 7 : 0);
+  const targetVh = Number((baseMaxVh * boxScaleRatio).toFixed(2));
+  const targetVw = Math.round(94 * boxScaleRatio);
+
+  const effectiveQrValue = qrShareUrl || activeAiUrl;
+
   return (
-    <section className="w-full max-w-4xl flex flex-col items-center justify-center text-center space-y-4">
-      <div className="space-y-1">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-tech font-bold tracking-widest uppercase">
-          <CheckCircle2 className="w-3.5 h-3.5" />
+    <section className="w-full max-w-[96vw] flex flex-col items-center justify-center text-center gap-2.5 sm:gap-3">
+      <div className="space-y-0.5">
+        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-tech font-bold tracking-widest uppercase">
+          <CheckCircle2 className="w-3 h-3" />
           <span>RESULT READY</span>
         </div>
-        <h2 className="text-2xl md:text-3xl font-extrabold font-tech tracking-wider neon-text-purple uppercase">
+        <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold font-tech tracking-wider neon-text-purple uppercase leading-tight">
           YOUR PHOTO RESULT
         </h2>
-        <p className="text-[11px] font-tech text-purple-300/80 tracking-widest uppercase">
+        <p className="text-[10px] sm:text-[11px] font-tech text-purple-300/80 tracking-widest uppercase">
           {conceptTitle ? `${conceptTitle} • ` : ''}
-          {outputConfig.aspectRatio} ({outputConfig.outputWidth}x{outputConfig.outputHeight} px)
+          {outputConfig.aspectRatio} ({aspectW}x{aspectH} px) • {guestConfig.resultBoxSize}%
         </p>
       </div>
 
-      {/* Framed Result Container scaled by Result Box Size */}
-      <div
-        style={{ maxWidth: `${maxBoxWidthPx}px` }}
-        className="w-full flex flex-col items-center"
-      >
+      {/* Maximized Framed Result Container scaled proportionally by Result Box Size */}
+      <div className="w-full flex flex-col items-center">
         <div
           style={{
-            aspectRatio: `${outputConfig.outputWidth || 1205} / ${outputConfig.outputHeight || 1795}`,
+            aspectRatio: `${aspectW} / ${aspectH}`,
+            width: `min(${targetVw}vw, calc(${targetVh}dvh * ${aspectW} / ${aspectH}))`,
+            maxHeight: `${targetVh}dvh`,
           }}
-          className="relative w-full max-h-[58vh] rounded-2xl overflow-hidden neon-border-purple bg-black shadow-[0_0_40px_rgba(168,85,247,0.35)]"
+          className="relative rounded-2xl overflow-hidden neon-border-purple bg-black shadow-[0_0_40px_rgba(168,85,247,0.35)] transition-all duration-300"
         >
           {/* Flash overlay for Regenerate */}
           <div
@@ -560,22 +472,22 @@ export default function ResultScreenView({
         </div>
 
         {/* BELOW BOX ACTION BAR */}
-        {guestConfig.actionPlacement === 'below' && actionButtons.length > 0 && (
-          <div className="w-full pt-3 flex items-center justify-center gap-2 flex-wrap">
+        {hasBelowActionBar && (
+          <div className="w-full pt-2.5 flex items-center justify-center gap-2 flex-wrap">
             {renderActionButtons()}
           </div>
         )}
       </div>
 
       {/* Pilihan jika mode konvensional menghasilkan lebih dari 1 foto */}
-      {shots.length > 1 && (
+      {hasMultiShots && (
         <div className="flex items-center justify-center gap-2">
           {shots.map((shot, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => setSelectedShotIdx(idx)}
-              className={`w-12 h-14 rounded-lg overflow-hidden border-2 transition cursor-pointer ${
+              className={`w-11 h-12 rounded-lg overflow-hidden border-2 transition cursor-pointer ${
                 selectedShotIdx === idx
                   ? 'border-purple-400 scale-105'
                   : 'border-white/20 opacity-60 hover:opacity-100'
@@ -589,7 +501,7 @@ export default function ResultScreenView({
       )}
 
       {statusNotice && (
-        <div className="px-4 py-2 rounded-xl bg-purple-950/80 border border-purple-500/40 text-xs font-medium text-purple-200">
+        <div className="px-4 py-1.5 rounded-xl bg-purple-950/80 border border-purple-500/40 text-xs font-medium text-purple-200">
           {statusNotice}
         </div>
       )}
@@ -600,7 +512,7 @@ export default function ResultScreenView({
           <button
             type="button"
             onClick={onRetake}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-black/70 hover:bg-black border border-white/20 text-gray-200 hover:text-white font-tech text-xs font-bold tracking-wider uppercase cursor-pointer transition"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-black/70 hover:bg-black border border-white/20 text-gray-200 hover:text-white font-tech text-xs font-bold tracking-wider uppercase cursor-pointer transition"
           >
             <RotateCcw className="w-4 h-4" />
             <span>FOTO ULANG</span>
@@ -610,18 +522,18 @@ export default function ResultScreenView({
         <button
           type="button"
           onClick={onFinishSession}
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600/85 hover:bg-emerald-500 text-white font-tech text-xs font-bold tracking-wider uppercase cursor-pointer transition"
+          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600/85 hover:bg-emerald-500 text-white font-tech text-xs font-bold tracking-wider uppercase cursor-pointer transition"
         >
           <span>SELESAI</span>
         </button>
-      </div>
 
-      {displayedRemaining !== null && (
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-gray-400">
-          <Clock className="w-3.5 h-3.5 text-purple-400" />
-          <span>Auto reset dalam {displayedRemaining} detik</span>
-        </div>
-      )}
+        {displayedRemaining !== null && (
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-gray-400">
+            <Clock className="w-3.5 h-3.5 text-purple-400" />
+            <span>Auto reset {displayedRemaining}d</span>
+          </div>
+        )}
+      </div>
 
       {/* QR Code Modal */}
       {qrModalOpen && (
@@ -642,8 +554,8 @@ export default function ResultScreenView({
             <p className="text-xs text-purple-300 uppercase tracking-wider">
               {guestConfig.subText || eventTitle}
             </p>
-            <div className="bg-white p-4 rounded-2xl inline-flex items-center justify-center mx-auto">
-              <QrCode className="w-36 h-36 text-zinc-900" />
+            <div className="bg-white p-3 rounded-2xl inline-flex items-center justify-center mx-auto">
+              <QrCodeImage value={effectiveQrValue} size={160} />
             </div>
             <p className="text-[11px] text-zinc-400">
               Pindai QR Code untuk mengunduh foto di perangkat tamu.
