@@ -29,9 +29,15 @@ export const ALLOWED_VIDEO_MIMES = new Map<string, string>([
 
 const EVENT_CODE_REGEX = /^[A-Z0-9]{4,12}$/;
 const SAFE_MEDIA_FILENAME_REGEX =
-  /^(bg|logo|overlay|concept)-[0-9]+-[a-f0-9]+\.(png|jpg|webp|mp4|webm)$/i;
+  /^(bg|logo|overlay|concept|photo|original)-[0-9]+-[a-f0-9]+\.(png|jpg|webp|mp4|webm)$/i;
 
-export type MediaFilePrefix = "bg" | "logo" | "overlay" | "concept";
+export type MediaFilePrefix =
+  | "bg"
+  | "logo"
+  | "overlay"
+  | "concept"
+  | "photo"
+  | "original";
 
 /**
  * Thrown when local filesystem writes fail on read-only serverless runtimes.
@@ -141,11 +147,13 @@ function getR2Client(config: R2Config): S3Client {
 function resolveValidatedMedia(
   mimeType: string,
   sizeBytes: number,
-  expectedKind?: "image" | "video"
+  expectedKind?: "image" | "video",
+  maxImageBytesOverride?: number
 ): { backgroundType: "image" | "video"; ext: string } {
   const normalizedMime = mimeType.trim().toLowerCase();
   const imageExt = ALLOWED_IMAGE_MIMES.get(normalizedMime);
   const videoExt = ALLOWED_VIDEO_MIMES.get(normalizedMime);
+  const effectiveMaxImageBytes = maxImageBytesOverride ?? MAX_IMAGE_BYTES;
 
   if (expectedKind === "image" && !imageExt) {
     throw new Error("Format gambar harus PNG, JPG/JPEG, atau WEBP.");
@@ -158,8 +166,10 @@ function resolveValidatedMedia(
     if (sizeBytes <= 0) {
       throw new Error("File kosong tidak dapat diunggah.");
     }
-    if (sizeBytes > MAX_IMAGE_BYTES) {
-      throw new Error("Ukuran maksimal gambar adalah 2MB.");
+    if (sizeBytes > effectiveMaxImageBytes) {
+      throw new Error(
+        `Ukuran maksimal gambar adalah ${Math.round(effectiveMaxImageBytes / (1024 * 1024))}MB.`
+      );
     }
     return { backgroundType: "image", ext: imageExt };
   }
@@ -325,8 +335,10 @@ export async function saveEventMediaFile(params: {
   mimeType: string;
   expectedKind?: "image" | "video";
   prefix?: MediaFilePrefix;
+  maxImageBytes?: number;
 }): Promise<{
   url: string;
+  objectKey: string;
   backgroundType: "image" | "video";
   fileName: string;
   mimeType: string;
@@ -342,7 +354,8 @@ export async function saveEventMediaFile(params: {
   const { backgroundType, ext } = resolveValidatedMedia(
     normalizedMime,
     params.buffer.byteLength,
-    params.expectedKind
+    params.expectedKind,
+    params.maxImageBytes
   );
 
   const config = getR2Config();
@@ -364,6 +377,7 @@ export async function saveEventMediaFile(params: {
 
   return {
     url: `${config.publicUrl}/${objectKey}`,
+    objectKey,
     backgroundType,
     fileName,
     mimeType: normalizedMime,

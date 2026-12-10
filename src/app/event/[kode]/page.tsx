@@ -14,8 +14,6 @@ import {
   Wand2,
   Camera,
   Upload,
-  Plus,
-  Download,
   Maximize,
   Minimize,
   Sliders,
@@ -23,6 +21,7 @@ import {
   GitBranch,
   LayoutDashboard,
   Loader2,
+  CloudDownload,
 } from 'lucide-react';
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
@@ -58,6 +57,12 @@ import {
 } from '@/lib/launch-ui-helpers';
 import ScreenKonvensionalRunner from '@/components/event/kiosk/ScreenKonvensionalRunner';
 import ResultScreenView from '@/components/event/kiosk/ResultScreenView';
+import GalleryScreenView from '@/components/event/kiosk/GalleryScreenView';
+import {
+  compositeOutputImage,
+  type EventGalleryApiResponse,
+  type GalleryPhotoItem,
+} from '@/lib/booth-composite';
 
 // --- KONFIGURASI FONT NEXT.JS ---
 const orbitron = Orbitron({
@@ -82,14 +87,7 @@ export interface ConceptItem {
   cssFilterClass: string;
 }
 
-export interface GalleryPhoto {
-  id: number;
-  concept: string;
-  url: string;
-  date: string;
-}
-
-// --- DATA KONSEP DEFAULT ---
+  // --- DATA KONSEP DEFAULT ---
 const DEFAULT_CONCEPTS: ConceptItem[] = [
   {
     id: 'portrait-monochrome',
@@ -137,31 +135,6 @@ const DEFAULT_CONCEPTS: ConceptItem[] = [
     cssFilterClass: 'hue-rotate-[280deg] saturate-150 contrast-125',
   },
 ];
-
-const INITIAL_GALLERY: GalleryPhoto[] = [
-  {
-    id: 1,
-    concept: 'PORTRAIT MONOCHROME',
-    url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-    date: 'JUST NOW',
-  },
-  {
-    id: 2,
-    concept: 'SCHOOL PHOTOBOOK',
-    url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80',
-    date: 'TODAY',
-  },
-];
-
-function triggerPhotoDownload(url: string, conceptName: string) {
-  const a = document.createElement('a');
-  a.href = url;
-  const slug = conceptName.toLowerCase().replace(/\s+/g, '-');
-  a.download = `cekreks-${slug}-${Date.now()}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-}
 
 export default function PhotoboothLaunchingPage() {
   const { kode } = useParams<{ kode: string }>();
@@ -211,10 +184,13 @@ export default function PhotoboothLaunchingPage() {
   const [resultPhotoUrl, setResultPhotoUrl] = useState<string | null>(null);
   const [resultCapturedShots, setResultCapturedShots] = useState<string[]>([]);
   const [resultRegenCount, setResultRegenCount] = useState<number>(0);
+  const [activeResultSessionId, setActiveResultSessionId] = useState<string | null>(null);
+  const [savedResultCloudUrl, setSavedResultCloudUrl] = useState<string | null>(null);
   const [isConceptExiting, setIsConceptExiting] = useState<boolean>(false);
 
-  // --- STATE GALERI ---
-  const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhoto[]>(INITIAL_GALLERY);
+  // --- STATE GALERI (DATABASE) ---
+  const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhotoItem[]>([]);
+  const [isLoadingGallery, setIsLoadingGallery] = useState<boolean>(true);
 
   // --- REFS ---
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -240,8 +216,9 @@ export default function PhotoboothLaunchingPage() {
 
     async function loadKioskData() {
       setIsLoadingKiosk(true);
+      setIsLoadingGallery(true);
       try {
-        const [settingsRes, flowRes, conceptsRes] = await Promise.all([
+        const [settingsRes, flowRes, conceptsRes, galleryRes] = await Promise.all([
           fetch(`/api/events/${encodeURIComponent(kode)}/settings`, {
             cache: 'no-store',
           }),
@@ -249,6 +226,9 @@ export default function PhotoboothLaunchingPage() {
             cache: 'no-store',
           }),
           fetch(`/api/events/${encodeURIComponent(kode)}/concepts`, {
+            cache: 'no-store',
+          }),
+          fetch(`/api/events/${encodeURIComponent(kode)}/gallery`, {
             cache: 'no-store',
           }),
         ]);
@@ -262,8 +242,22 @@ export default function PhotoboothLaunchingPage() {
         const conceptsData = (await conceptsRes.json().catch(() => null)) as
           | EventConceptsApiResponse
           | null;
+        const galleryData = (await galleryRes.json().catch(() => null)) as
+          | EventGalleryApiResponse
+          | null;
 
         if (cancelled) return;
+
+        if (galleryRes.ok && galleryData?.ok && Array.isArray(galleryData.items)) {
+          setGalleryPhotos(galleryData.items);
+        }
+
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('gallery') === '1') {
+            setIsGalleryOverlayOpen(true);
+          }
+        }
 
         if (!settingsRes.ok || !settingsData?.ok || !settingsData.event?.title) {
           setEventTitle('Event tidak ditemukan');
@@ -346,6 +340,7 @@ export default function PhotoboothLaunchingPage() {
       } finally {
         if (!cancelled) {
           setIsLoadingKiosk(false);
+          setIsLoadingGallery(false);
         }
       }
     }
@@ -546,6 +541,8 @@ export default function PhotoboothLaunchingPage() {
     setResultPhotoUrl(null);
     setResultCapturedShots([]);
     setResultRegenCount(0);
+    setActiveResultSessionId(null);
+    setSavedResultCloudUrl(null);
     setAiProgress(0);
     let start = resolveStartNode(flowNodes, flowEdges);
     if (
@@ -764,6 +761,116 @@ export default function PhotoboothLaunchingPage() {
     []
   );
 
+  // --- SAVE BOOTH RESULT TO DATABASE & CLOUDFLARE R2 ---
+  const saveBoothResultToDb = useCallback(
+    async (params: {
+      resultImageUrl: string;
+      originalImageUrl?: string | null;
+      conceptId?: string | null;
+      conceptTitle: string;
+      sessionId?: string | null;
+      renderDurationMs?: number;
+      includeOverlay?: boolean;
+    }): Promise<GalleryPhotoItem | null> => {
+      if (!kode) return null;
+      const {
+        resultImageUrl,
+        originalImageUrl = null,
+        conceptId = null,
+        conceptTitle,
+        sessionId = null,
+        renderDurationMs,
+        includeOverlay = true,
+      } = params;
+
+      let uploadableResult = resultImageUrl;
+      try {
+        uploadableResult = await compositeOutputImage({
+          eventCode: kode,
+          sourceUrl: resultImageUrl,
+          outputConfig,
+          format: 'JPG',
+          includeOverlay,
+          quality: 0.9,
+        });
+      } catch (err) {
+        console.warn('Composite before DB save fell back to raw image:', err);
+      }
+
+      const tempId = sessionId || `temp-${Date.now()}`;
+      const optimisticItem: GalleryPhotoItem = {
+        id: tempId,
+        sessionId: tempId,
+        sessionCode: `${kode}-SAVING`,
+        title: conceptTitle,
+        conceptId,
+        createdAt: new Date().toISOString(),
+        timestamp: 'JUST NOW',
+        aiImage: uploadableResult,
+        originalImage: originalImageUrl,
+        regenVariants: [uploadableResult],
+        featured: true,
+      };
+
+      setGalleryPhotos((prev) => {
+        const rest = prev
+          .filter((item) => item.id !== tempId && item.sessionId !== tempId)
+          .map((item) => ({ ...item, featured: false }));
+        return [optimisticItem, ...rest];
+      });
+
+      try {
+        const res = await fetch(
+          `/api/events/${encodeURIComponent(kode)}/gallery`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...(sessionId ? { sessionId } : {}),
+              ...(conceptId ? { conceptId } : {}),
+              conceptTitle,
+              aiModelUsed: conceptTitle,
+              ...(typeof renderDurationMs === 'number' ? { renderDurationMs } : {}),
+              resultImage: uploadableResult,
+              ...(!sessionId && originalImageUrl
+                ? { originalImage: originalImageUrl }
+                : {}),
+            }),
+          }
+        );
+
+        const data = (await res.json().catch(() => null)) as
+          | EventGalleryApiResponse
+          | null;
+
+        if (!res.ok || !data?.ok || !data.item) {
+          console.error('Gagal menyimpan hasil foto ke database:', data?.error);
+          return null;
+        }
+
+        const savedItem = data.item;
+        setActiveResultSessionId(savedItem.sessionId);
+        setSavedResultCloudUrl(savedItem.aiImage);
+        setGalleryPhotos((prev) => {
+          const rest = prev
+            .filter(
+              (item) =>
+                item.id !== tempId &&
+                item.id !== savedItem.id &&
+                item.sessionId !== savedItem.sessionId
+            )
+            .map((item) => ({ ...item, featured: false }));
+          return [{ ...savedItem, featured: true }, ...rest];
+        });
+        return savedItem;
+      } catch (err) {
+        console.error('Error saving booth result to DB:', err);
+        return null;
+      }
+    },
+    [kode, outputConfig]
+  );
+
   // --- AI PROCESSING NODE EFFECT (Loading Bar + Persentase Default) ---
   const isAiProcessingActive =
     !isGalleryOverlayOpen && activeNode?.type === 'AI_PROCESSING';
@@ -772,6 +879,7 @@ export default function PhotoboothLaunchingPage() {
     if (!isAiProcessingActive || !activeNodeId) return;
 
     let cancelled = false;
+    const startedAt = Date.now();
 
     const progressTimer = setInterval(() => {
       setAiProgress((prev) => (prev < 92 ? Math.min(92, prev + 7) : prev));
@@ -790,19 +898,20 @@ export default function PhotoboothLaunchingPage() {
       clearInterval(progressTimer);
       setAiProgress(100);
 
-      const newPhoto: GalleryPhoto = {
-        id: Date.now(),
-        concept: activeConcept.title,
-        url: processedImageUrl,
-        date: 'JUST NOW',
-      };
-      setGalleryPhotos((prev) => [newPhoto, ...prev]);
       setResultPhotoUrl(processedImageUrl);
       setResultCapturedShots((prev) =>
         prev.length > 0 ? prev : [processedImageUrl]
       );
       setCapturedImageData(null);
-      // Keep originalCapturePhotoUrl intact for Result Screen Original / Print Original
+
+      // Persist finished AI session & media to DB + R2
+      void saveBoothResultToDb({
+        resultImageUrl: processedImageUrl,
+        originalImageUrl: originalCapturePhotoUrl || sourceImage,
+        conceptId: activeConcept.id,
+        conceptTitle: activeConcept.title,
+        renderDurationMs: Date.now() - startedAt,
+      });
 
       await new Promise((resolve) => setTimeout(resolve, 250));
       if (cancelled) return;
@@ -829,8 +938,10 @@ export default function PhotoboothLaunchingPage() {
     isAiProcessingActive,
     activeNodeId,
     pendingSourceImage,
+    originalCapturePhotoUrl,
     activeConcept,
     applyConceptFilterToCanvas,
+    saveBoothResultToDb,
     flowNodes,
     flowEdges,
     navigateToNode,
@@ -841,6 +952,8 @@ export default function PhotoboothLaunchingPage() {
     const sourceImage = capturedImageData || activeConcept.image;
     setOriginalCapturePhotoUrl(sourceImage);
     setResultRegenCount(0);
+    setActiveResultSessionId(null);
+    setSavedResultCloudUrl(null);
     const nextNode = activeNodeId
       ? resolveNextExecutableNode(activeNodeId, flowNodes, flowEdges)
       : null;
@@ -856,16 +969,16 @@ export default function PhotoboothLaunchingPage() {
       sourceImage,
       activeConcept.styleFilter
     );
-    const newPhoto: GalleryPhoto = {
-      id: Date.now(),
-      concept: activeConcept.title,
-      url: processedImageUrl,
-      date: 'JUST NOW',
-    };
-    setGalleryPhotos((prev) => [newPhoto, ...prev]);
     setResultPhotoUrl(processedImageUrl);
     setResultCapturedShots([processedImageUrl]);
     setCapturedImageData(null);
+
+    void saveBoothResultToDb({
+      resultImageUrl: processedImageUrl,
+      originalImageUrl: sourceImage,
+      conceptId: activeConcept.id,
+      conceptTitle: activeConcept.title,
+    });
 
     if (nextNode) {
       navigateToNode(nextNode.id, true);
@@ -881,6 +994,8 @@ export default function PhotoboothLaunchingPage() {
 
     setOriginalCapturePhotoUrl(primaryPhoto);
     setResultRegenCount(0);
+    setActiveResultSessionId(null);
+    setSavedResultCloudUrl(null);
     setResultCapturedShots(shots);
     setResultPhotoUrl(primaryPhoto);
 
@@ -890,13 +1005,11 @@ export default function PhotoboothLaunchingPage() {
       return;
     }
 
-    const newPhoto: GalleryPhoto = {
-      id: Date.now(),
-      concept: `KONVENSIONAL (${screenConfig.activeMode.toUpperCase()})`,
-      url: primaryPhoto,
-      date: 'JUST NOW',
-    };
-    setGalleryPhotos((prev) => [newPhoto, ...prev]);
+    void saveBoothResultToDb({
+      resultImageUrl: primaryPhoto,
+      originalImageUrl: primaryPhoto,
+      conceptTitle: `KONVENSIONAL (${screenConfig.activeMode.toUpperCase()})`,
+    });
 
     if (nextNode) {
       navigateToNode(nextNode.id, true);
@@ -904,10 +1017,6 @@ export default function PhotoboothLaunchingPage() {
       resetFlowToStart();
     }
   };
-
-  const handleDownloadPhoto = useCallback((url: string, conceptName: string) => {
-    triggerPhotoDownload(url, conceptName);
-  }, []);
 
   const launchConfig = identityConfig ?? DEFAULT_EVENT_IDENTITY_CONFIG;
   const launchBgType = launchConfig.backgroundType;
@@ -1072,6 +1181,47 @@ export default function PhotoboothLaunchingPage() {
     setResultRegenCount((prev) => prev + 1);
     setResultPhotoUrl(processed);
     setResultCapturedShots([processed]);
+
+    void saveBoothResultToDb({
+      resultImageUrl: processed,
+      originalImageUrl: originalCapturePhotoUrl,
+      conceptId: activeConcept.id,
+      conceptTitle: activeConcept.title,
+      sessionId: activeResultSessionId,
+    });
+  };
+
+  const handleRegenerateFromGallery = async (
+    photo: GalleryPhotoItem
+  ): Promise<GalleryPhotoItem | null> => {
+    const sourceImage = photo.originalImage || photo.aiImage;
+    const fallbackFilters = [
+      'contrast(115%) saturate(135%) brightness(104%)',
+      'grayscale(100%) contrast(120%)',
+      'sepia(75%) contrast(115%) brightness(96%)',
+      'hue-rotate(280deg) saturate(150%) contrast(115%)',
+    ];
+    const nextFilterIdx = (photo.regenVariants?.length || 1) % fallbackFilters.length;
+    const chosenFilter = fallbackFilters[nextFilterIdx];
+
+    const reRendered = await compositeOutputImage({
+      eventCode: kode || '',
+      sourceUrl: sourceImage,
+      outputConfig,
+      format: 'JPG',
+      includeOverlay: Boolean(photo.originalImage),
+      filterCss: chosenFilter,
+      quality: 0.9,
+    });
+
+    return saveBoothResultToDb({
+      resultImageUrl: reRendered,
+      originalImageUrl: photo.originalImage,
+      conceptId: photo.conceptId ?? null,
+      conceptTitle: photo.title,
+      sessionId: photo.sessionId,
+      includeOverlay: false,
+    });
   };
 
   const conceptRoundingClass =
@@ -1419,6 +1569,15 @@ export default function PhotoboothLaunchingPage() {
                         <span>Settings Event</span>
                       </Link>
                       <Link
+                        href={`/event/${encodeURIComponent(kode)}/settings?menu=guest`}
+                        role="menuitem"
+                        onClick={() => setIsSettingsMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
+                      >
+                        <CloudDownload className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                        <span>Guest Download Page</span>
+                      </Link>
+                      <Link
                         href={`/event/${encodeURIComponent(kode)}/settings/concepts`}
                         role="menuitem"
                         onClick={() => setIsSettingsMenuOpen(false)}
@@ -1480,86 +1639,31 @@ export default function PhotoboothLaunchingPage() {
             </span>
           </div>
         ) : isGalleryOverlayOpen || activeNode?.type === 'GALLERY_SCREEN' ? (
-          /* GALLERY SCREEN */
-          <section className="w-full max-w-6xl flex flex-col items-center justify-center text-center space-y-6 transition-all duration-500">
-            <div className="flex flex-col md:flex-row justify-between items-center w-full px-4">
-              <div className="text-left">
-                <h2 className="text-2xl md:text-3xl font-bold font-tech tracking-wider neon-text-purple uppercase">
-                  CEKREKS.ID GALLERY
-                </h2>
-                <p className="text-xs font-tech text-gray-400 uppercase tracking-widest mt-1">
-                  YOUR AI TRANSFORMATIONS &amp; SAVED BOOTH PHOTOS
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (activeNode?.type === 'GALLERY_SCREEN') {
-                    advanceFromCurrentNode();
-                  } else {
-                    setIsGalleryOverlayOpen(false);
-                    const conceptNode = flowNodes.find(
-                      (n) => n.type === 'CONCEPT_SELECTION'
-                    );
-                    if (conceptNode) {
-                      navigateToNode(conceptNode.id, true);
-                    } else {
-                      advanceFromCurrentNode();
-                    }
-                  }
-                }}
-                className="mt-4 md:mt-0 neon-btn-purple px-5 py-2.5 text-xs font-tech font-bold tracking-widest uppercase rounded-md inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>NEW PHOTO</span>
-              </button>
-            </div>
-
-            <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 p-4 max-h-[60vh] overflow-y-auto">
-              {galleryPhotos.length === 0 ? (
-                <div className="col-span-full py-12 text-center text-gray-500 font-tech">
-                  NO PHOTOS TAKEN YET.
-                </div>
-              ) : (
-                galleryPhotos.map((photo) => (
-                  <div
-                    key={photo.id}
-                    className="relative group bg-black/50 border border-white/10 rounded-xl overflow-hidden shadow-lg hover:border-purple-500 transition duration-300"
-                  >
-                    <div className="relative aspect-[3/4] w-full overflow-hidden">
-                      <NextImage
-                        src={photo.url}
-                        alt={photo.concept}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                        unoptimized
-                        className="object-cover group-hover:scale-105 transition duration-500"
-                      />
-                    </div>
-                    <div className="p-3 text-left bg-black/80">
-                      <div className="font-tech font-bold text-xs text-white truncate">
-                        {photo.concept}
-                      </div>
-                      <div className="font-tech text-[9px] text-gray-400 mt-0.5">
-                        {photo.date}
-                      </div>
-                    </div>
-                    <div className="absolute inset-0 bg-purple-900/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadPhoto(photo.url, photo.concept)}
-                        className="p-2.5 bg-black/80 hover:bg-black text-white rounded-full transition cursor-pointer"
-                        title="Download"
-                        aria-label={`Download ${photo.concept}`}
-                      >
-                        <Download className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
+          /* GALLERY SCREEN (Interactive Preview + DB Persisted) */
+          <GalleryScreenView
+            eventCode={kode || ''}
+            eventTitle={eventTitle}
+            photos={galleryPhotos}
+            isLoading={isLoadingGallery}
+            outputConfig={outputConfig}
+            guestConfig={guestConfig}
+            onNewPhoto={() => {
+              if (activeNode?.type === 'GALLERY_SCREEN') {
+                advanceFromCurrentNode();
+              } else {
+                setIsGalleryOverlayOpen(false);
+                const conceptNode = flowNodes.find(
+                  (n) => n.type === 'CONCEPT_SELECTION'
+                );
+                if (conceptNode) {
+                  navigateToNode(conceptNode.id, true);
+                } else {
+                  advanceFromCurrentNode();
+                }
+              }
+            }}
+            onRegeneratePhoto={handleRegenerateFromGallery}
+          />
         ) : !activeNode ? (
           /* FALLBACK JIKA BELUM ADA NODE AKTIF DI INTERACTIVE FLOW */
           <section className="max-w-md w-full bg-[#0d0b14]/90 border border-purple-500/30 rounded-2xl p-8 text-center space-y-4">
@@ -2029,6 +2133,7 @@ export default function PhotoboothLaunchingPage() {
             eventCode={kode || ''}
             eventTitle={eventTitle}
             photoUrl={resultPhotoUrl || activeConcept.image}
+            qrShareUrl={savedResultCloudUrl}
             originalPhotoUrl={originalCapturePhotoUrl}
             capturedShots={resultCapturedShots}
             conceptTitle={activeConcept.title}
