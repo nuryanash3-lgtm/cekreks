@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Download,
   Eye,
@@ -8,8 +8,9 @@ import {
   Plus,
   Printer,
   QrCode,
-  RefreshCw,
-  Sparkles,
+  RotateCcw,
+  Share2,
+  Trash2,
   Video,
   X,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ interface GalleryScreenViewProps {
   guestConfig?: GuestDownloadConfig;
   onNewPhoto: () => void;
   onRegeneratePhoto?: (photo: GalleryPhotoItem) => Promise<GalleryPhotoItem | null>;
+  onDeletePhoto?: (photo: GalleryPhotoItem) => Promise<boolean>;
   onPreviewOpenChange?: (isOpen: boolean) => void;
 }
 
@@ -53,17 +55,24 @@ export default function GalleryScreenView({
   guestConfig = DEFAULT_GUEST_DOWNLOAD_CONFIG,
   onNewPhoto,
   onRegeneratePhoto,
+  onDeletePhoto,
   onPreviewOpenChange,
 }: GalleryScreenViewProps) {
   const [activePhotoId, setActivePhotoId] = useState<string | null>(null);
   const [isShowingOriginal, setIsShowingOriginal] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
+  const [isVideoGenerated, setIsVideoGenerated] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [regenCountMap, setRegenCountMap] = useState<Record<string, number>>({});
   const [variantIdxMap, setVariantIdxMap] = useState<Record<string, number>>({});
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const deleteConfirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const videoGenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback(
     (message: string, type: 'info' | 'success' | 'print' = 'info') => {
@@ -78,25 +87,45 @@ export default function GalleryScreenView({
 
   const activePhoto = photos.find((p) => p.id === activePhotoId) ?? null;
 
+  const clearPreviewTimers = useCallback(() => {
+    if (deleteConfirmTimerRef.current) {
+      clearTimeout(deleteConfirmTimerRef.current);
+      deleteConfirmTimerRef.current = null;
+    }
+    if (videoGenTimerRef.current) {
+      clearTimeout(videoGenTimerRef.current);
+      videoGenTimerRef.current = null;
+    }
+  }, []);
+
   const openPreviewModal = (photo: GalleryPhotoItem) => {
+    clearPreviewTimers();
     setActivePhotoId(photo.id);
     setIsShowingOriginal(false);
+    setIsVideoGenerated(false);
+    setIsGeneratingVideo(false);
+    setIsConfirmingDelete(false);
     setQrModalOpen(false);
     onPreviewOpenChange?.(true);
   };
 
   const closePreviewModal = useCallback(() => {
+    clearPreviewTimers();
     setActivePhotoId(null);
     setIsShowingOriginal(false);
+    setIsVideoGenerated(false);
+    setIsGeneratingVideo(false);
+    setIsConfirmingDelete(false);
     setQrModalOpen(false);
     onPreviewOpenChange?.(false);
-  }, [onPreviewOpenChange]);
+  }, [clearPreviewTimers, onPreviewOpenChange]);
 
   useEffect(() => {
     return () => {
+      clearPreviewTimers();
       onPreviewOpenChange?.(false);
     };
-  }, [onPreviewOpenChange]);
+  }, [clearPreviewTimers, onPreviewOpenChange]);
 
   useEffect(() => {
     if (!activePhoto) return;
@@ -250,19 +279,97 @@ export default function GalleryScreenView({
     }
   };
 
-  const handlePreviewOriginalToggle = () => {
-    if (!activePhoto) return;
-    if (!isShowingOriginal && !activePhoto.originalImage) {
+  const handleSetOriginalMode = (showOriginal: boolean) => {
+    if (!activePhoto || isShowingOriginal === showOriginal) return;
+    if (showOriginal && !activePhoto.originalImage) {
       showToast('Foto original tidak tersedia untuk sesi ini.', 'info');
       return;
     }
-    const next = !isShowingOriginal;
-    setIsShowingOriginal(next);
-    showToast(next ? 'Menampilkan Foto Original' : 'Menampilkan Hasil AI', 'info');
+    setIsShowingOriginal(showOriginal);
+    showToast(
+      showOriginal ? 'Menampilkan Foto Asli (ORIGINAL)' : 'Menampilkan Hasil AI (RESULT)',
+      'info'
+    );
+  };
+
+  const handlePreviewShare = async () => {
+    if (!activePhoto) return;
+    const rawUrl = getActiveAiImage(activePhoto);
+    const shareUrl =
+      typeof window !== 'undefined'
+        ? new URL(rawUrl, window.location.origin).href
+        : rawUrl;
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else if (typeof document !== 'undefined') {
+        const tempInput = document.createElement('input');
+        tempInput.value = shareUrl;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+      }
+      showToast(
+        `Link foto "${activePhoto.title}" berhasil disalin ke clipboard!`,
+        'success'
+      );
+    } catch {
+      showToast('Gagal menyalin link foto.', 'info');
+    }
+  };
+
+  const handlePreviewDelete = async () => {
+    if (!activePhoto || isDeleting) return;
+    if (!isConfirmingDelete) {
+      setIsConfirmingDelete(true);
+      showToast('Klik ikon sampah sekali lagi untuk menghapus foto ini', 'info');
+      if (deleteConfirmTimerRef.current) {
+        clearTimeout(deleteConfirmTimerRef.current);
+      }
+      deleteConfirmTimerRef.current = setTimeout(() => {
+        setIsConfirmingDelete(false);
+        deleteConfirmTimerRef.current = null;
+      }, 3000);
+      return;
+    }
+
+    if (deleteConfirmTimerRef.current) {
+      clearTimeout(deleteConfirmTimerRef.current);
+      deleteConfirmTimerRef.current = null;
+    }
+    setIsConfirmingDelete(false);
+    setIsDeleting(true);
+
+    try {
+      const deletedTitle = activePhoto.title;
+      const ok = onDeletePhoto ? await onDeletePhoto(activePhoto) : true;
+      if (!ok) {
+        showToast('Gagal menghapus foto dari galeri.', 'info');
+        return;
+      }
+      closePreviewModal();
+      showToast(`Foto "${deletedTitle}" telah dihapus dari galeri`, 'success');
+    } catch {
+      showToast('Gagal menghapus foto dari galeri.', 'info');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handlePreviewVideo = () => {
-    showToast('Memproses AI Motion Video Loop (MP4)...', 'info');
+    if (!activePhoto || isGeneratingVideo) return;
+    setIsGeneratingVideo(true);
+    if (videoGenTimerRef.current) {
+      clearTimeout(videoGenTimerRef.current);
+    }
+    videoGenTimerRef.current = setTimeout(() => {
+      setIsGeneratingVideo(false);
+      setIsVideoGenerated(true);
+      videoGenTimerRef.current = null;
+      showToast('AI Video berhasil dibuat dan siap diunduh!', 'success');
+    }, 1500);
   };
 
   const activeAiUrl = activePhoto ? getActiveAiImage(activePhoto) : '';
@@ -272,105 +379,18 @@ export default function GalleryScreenView({
       : activeAiUrl
     : '';
   const activeRegenCount = activePhoto ? (regenCountMap[activePhoto.id] ?? 0) : 0;
-
-  const isLandscapePreview = guestConfig.orientation === 'landscape';
-  const isRightSide =
-    guestConfig.actionPlacement === 'inside' &&
-    guestConfig.insidePosition === 'right';
-
-  const previewActionButtons = [
-    guestConfig.showRegenerateBtn
-      ? {
-          id: 'regen',
-          label: isRegenerating ? 'Regen...' : 'Regen',
-          icon: RefreshCw,
-          cls: 'bg-purple-600 hover:bg-purple-500 text-white',
-          onClick: () => void handlePreviewRegen(),
-          disabled: isRegenerating,
-        }
-      : null,
-    guestConfig.showPrintBtn
-      ? {
-          id: 'print',
-          label: isPrinting ? 'Printing...' : 'Print',
-          icon: Printer,
-          cls: 'bg-blue-600 hover:bg-blue-500 text-white',
-          onClick: () => void handlePreviewPrint(),
-          disabled: isPrinting,
-        }
-      : null,
-    guestConfig.showVideoBtn
-      ? {
-          id: 'video',
-          label: 'Video',
-          icon: Video,
-          cls: 'bg-pink-600 hover:bg-pink-500 text-white',
-          onClick: handlePreviewVideo,
-          disabled: false,
-        }
-      : null,
-    guestConfig.showOriginalBtn
-      ? {
-          id: 'original',
-          label: isShowingOriginal ? 'AI Result' : 'Original',
-          icon: isShowingOriginal ? Sparkles : Eye,
-          cls: isShowingOriginal
-            ? 'bg-amber-500 hover:bg-amber-400 text-black'
-            : 'bg-zinc-900/90 hover:bg-zinc-800 border border-white/20 text-white',
-          onClick: handlePreviewOriginalToggle,
-          disabled: false,
-        }
-      : null,
-    guestConfig.showDownloadBtn
-      ? {
-          id: 'download',
-          label: isDownloading ? 'Saving...' : 'Download',
-          icon: Download,
-          cls: 'bg-emerald-600 hover:bg-emerald-500 text-white',
-          onClick: () => {
-            if (activePhoto) {
-              void handleDownloadPhoto(activePhoto, isShowingOriginal);
-            }
-          },
-          disabled: isDownloading,
-        }
-      : null,
-  ].filter(Boolean) as {
-    id: string;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    cls: string;
-    onClick: () => void;
-    disabled: boolean;
-  }[];
-
-  const renderPreviewButtons = () =>
-    previewActionButtons.map((btn) => {
-      const IconComp = btn.icon;
-      return (
-        <button
-          key={btn.id}
-          type="button"
-          disabled={btn.disabled}
-          onClick={btn.onClick}
-          title={btn.label}
-          className={`${btn.cls} ${
-            isRightSide
-              ? 'w-9 h-9 p-2'
-              : 'flex-1 min-w-[68px] py-2 px-2'
-          } rounded-lg text-[11px] font-semibold shadow-md flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer disabled:opacity-60`}
-        >
-          <IconComp
-            className={`w-3 h-3 shrink-0 ${
-              btn.id === 'regen' && isRegenerating ? 'animate-spin' : ''
-            }`}
-          />
-          {!isRightSide && <span className="truncate">{btn.label}</span>}
-        </button>
-      );
-    });
-
-  const boxSizePct = guestConfig.resultBoxSize || 75;
+  const activeFormattedDate = activePhoto
+    ? (() => {
+        const parsed = new Date(activePhoto.createdAt);
+        return Number.isNaN(parsed.getTime())
+          ? activePhoto.timestamp
+          : parsed.toLocaleString('en-US');
+      })()
+    : '';
+  const qrShareValue =
+    typeof window !== 'undefined' && activeAiUrl && !activeAiUrl.startsWith('data:')
+      ? new URL(activeAiUrl, window.location.origin).href
+      : activeAiUrl;
 
   return (
     <section className="w-full max-w-5xl mx-auto px-2 sm:px-6 my-auto py-3">
@@ -515,161 +535,201 @@ export default function GalleryScreenView({
       </div>
 
       {/* ===================================================================== */}
-      {/* MODAL 1: INTERACTIVE PHOTOBOOTH SCREEN PREVIEW (Synced w/ Guest Config) */}
+      {/* MODAL 1: FULL-SCREEN INTERACTIVE PREVIEW (Triggered by Eye Icon)      */}
       {/* ===================================================================== */}
       {activePhoto && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-3 sm:p-6">
-          <button
-            type="button"
-            onClick={closePreviewModal}
-            aria-label="Tutup Preview"
-            className="fixed top-4 right-4 sm:top-6 sm:right-6 p-2.5 rounded-full bg-white/15 hover:bg-red-500/25 border border-white/20 hover:border-red-500/50 text-white transition-all z-[110] cursor-pointer shadow-lg"
-          >
-            <X className="w-5 h-5" />
-          </button>
-
-          <div
-            className={`flex flex-col items-center w-full ${
-              isLandscapePreview ? 'max-w-2xl' : 'max-w-md'
-            }`}
-          >
-            <h2 className="font-tech text-xl sm:text-2xl font-bold tracking-[0.25em] text-white mb-2.5">
-              PREVIEW
-            </h2>
-            <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.04] border border-white/10 mb-4">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-[11px] sm:text-xs text-gray-300 font-medium">
-                Interactive Photobooth Screen (Sesuai Pengaturan Guest Download Page)
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 backdrop-blur-md p-2 sm:p-4 transition-opacity duration-200">
+          {/* Outer Full Dark Container */}
+          <div className="relative w-full h-full rounded-2xl border border-white/10 bg-[#050507] overflow-hidden flex flex-col justify-between shadow-2xl">
+            {/* Top Row: Timestamp (Top Left) & Close Button (Top Right) */}
+            <div className="relative z-30 flex items-center justify-between px-5 sm:px-7 pt-5">
+              <span className="font-mono text-xs sm:text-[13px] tracking-wider text-gray-400">
+                {activeFormattedDate}
               </span>
+
+              <button
+                type="button"
+                onClick={closePreviewModal}
+                title="Tutup Preview"
+                aria-label="Tutup Preview"
+                className="w-10 h-10 rounded-full bg-white/[0.04] hover:bg-white/15 border border-white/15 text-gray-200 hover:text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {/* Kiosk Outer Frame */}
-            <div
-              className={`relative w-full rounded-[2rem] border-2 border-purple-700/70 shadow-[0_0_40px_rgba(147,51,234,0.3)] overflow-hidden flex flex-col items-center justify-center bg-[#09080f] p-4 sm:p-5 ${
-                isLandscapePreview
-                  ? 'max-w-[600px] h-[380px] sm:h-[430px]'
-                  : 'max-w-[360px] h-[590px] sm:h-[630px]'
-              } ${!guestConfig.customBgUrl ? guestConfig.bgClass : ''}`}
-            >
-              {/* Background Media from Guest Download Settings */}
-              {guestConfig.customBgType === 'image' && guestConfig.customBgUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={guestConfig.customBgUrl}
-                  alt="Guest Screen Background"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              ) : guestConfig.customBgType === 'video' && guestConfig.customBgUrl ? (
-                <video
-                  key={guestConfig.customBgUrl}
-                  src={guestConfig.customBgUrl}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              ) : guestConfig.bgClass === 'bg-black' ? (
-                // eslint-disable-next-line @next/next/no-img-element
+            {/* Center Full Height Photo Area */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
+                {/* Main Image Preview */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={activePreviewImg}
-                  alt="Ambient Background"
-                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-sm brightness-[0.38] transition-all duration-500"
+                  alt={activePhoto.title}
+                  className={`w-full h-full object-contain transition-all duration-500 ${
+                    isVideoGenerated ? 'scale-105' : ''
+                  }`}
                 />
-              ) : null}
 
-              {/* Background Dimmer Overlay from Guest Download Settings */}
-              <div
-                className="absolute inset-0 bg-black pointer-events-none transition-opacity duration-200"
-                style={{ opacity: (guestConfig.resultDimmer ?? 60) / 100 }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/60 pointer-events-none" />
-
-              {/* Inner Result Box scaled by Result Box Size */}
-              <div
-                style={{
-                  width: `${boxSizePct}%`,
-                  height: `${Math.min(boxSizePct, 92)}%`,
-                }}
-                className="relative z-10 flex flex-col items-center justify-center transition-all duration-300"
-              >
-                <div className="relative flex-1 w-full rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-gray-900 flex flex-col justify-between group min-h-0">
-                  {/* Main Display Image */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={activePreviewImg}
-                    alt={activePhoto.title}
-                    className="absolute inset-0 w-full h-full object-cover transition-all duration-500"
-                  />
-
-                  {/* Processing / Regen Overlay Spinner */}
-                  {isRegenerating && (
-                    <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm">
-                      <div className="w-10 h-10 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mb-3" />
-                      <span className="font-tech text-xs tracking-widest text-purple-300 animate-pulse">
-                        REGENERATING AI...
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Top Row inside Inner Card: Badge & QR Code Button */}
-                  <div className="relative z-20 flex items-start justify-between p-3.5">
-                    <div className="flex flex-col items-start gap-1">
-                      <span
-                        className={`px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 font-tech text-[10px] tracking-widest uppercase ${
-                          isShowingOriginal ? 'text-amber-300' : 'text-white'
-                        }`}
-                      >
-                        {isShowingOriginal ? 'ORIGINAL PHOTO' : 'AI RESULT'}
-                      </span>
-                      {guestConfig.showRegenerateBtn &&
-                        guestConfig.maxRegenerateCount > 0 && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-purple-600/90 text-[10px] font-bold text-white">
-                            Regen: {activeRegenCount}/{guestConfig.maxRegenerateCount}
-                          </span>
-                        )}
-                    </div>
-
-                    {guestConfig.showQrCode && (
-                      <button
-                        type="button"
-                        onClick={() => setQrModalOpen(true)}
-                        title="Scan QR untuk Unduh Foto"
-                        className="w-11 h-11 rounded-xl bg-white hover:bg-gray-100 p-1.5 shadow-lg flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
-                      >
-                        <QrCode className="w-7 h-7 text-black stroke-[2.2]" />
-                      </button>
-                    )}
+                {/* Simulated AI Video Motion Badge when Video Generated */}
+                {isVideoGenerated && (
+                  <div className="absolute top-16 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-indigo-600/85 backdrop-blur-md border border-indigo-400/50 text-[10px] font-tech tracking-widest text-white flex items-center gap-1.5 shadow-lg">
+                    <span className="w-2 h-2 rounded-full bg-red-400 animate-ping" />
+                    <span>AI MOTION VIDEO ACTIVE</span>
                   </div>
+                )}
 
-                  {/* Inside Action Buttons controlled by Guest Download Settings */}
-                  {guestConfig.actionPlacement === 'inside' &&
-                    previewActionButtons.length > 0 && (
-                      <div
-                        className={`z-20 p-3 flex items-center justify-center gap-1.5 ${
-                          guestConfig.insidePosition === 'bottom'
-                            ? 'relative bg-gradient-to-t from-black/85 via-black/45 to-transparent pt-8 flex-row flex-wrap'
-                            : guestConfig.insidePosition === 'top'
-                              ? 'absolute inset-x-0 top-0 pt-14 bg-gradient-to-b from-black/85 via-black/45 to-transparent flex-row flex-wrap'
-                              : 'absolute inset-y-0 right-0 flex-col bg-gradient-to-l from-black/85 via-black/40 to-transparent'
-                        }`}
-                      >
-                        {renderPreviewButtons()}
-                      </div>
-                    )}
-                </div>
-
-                {/* Below Box Action Buttons controlled by Guest Download Settings */}
-                {guestConfig.actionPlacement === 'below' &&
-                  previewActionButtons.length > 0 && (
-                    <div className="w-full pt-2.5 flex items-center justify-center gap-1.5 flex-wrap shrink-0">
-                      {renderPreviewButtons()}
-                    </div>
-                  )}
+                {/* Processing Overlay Spinner (Regenerate / Generate Video) */}
+                {(isRegenerating || isGeneratingVideo) && (
+                  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm">
+                    <div className="w-11 h-11 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mb-3" />
+                    <span className="font-tech text-xs tracking-widest text-purple-300 animate-pulse uppercase">
+                      {isGeneratingVideo
+                        ? 'GENERATING AI MOTION VIDEO...'
+                        : 'REGENERATING AI...'}
+                    </span>
+                  </div>
+                )}
               </div>
+            </div>
 
-              {/* Bottom Glowing Kiosk Home Indicator Bar */}
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 w-28 h-1 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-blue-500 opacity-90" />
+            {/* Bottom Gradient Overlay & Full Action Toolbar */}
+            <div className="relative z-30 w-full bg-gradient-to-t from-black via-black/85 to-transparent pt-12 pb-5 px-3 sm:px-6">
+              <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+                {/* 1. DELETE BUTTON (Red Icon Box) */}
+                <button
+                  type="button"
+                  onClick={() => void handlePreviewDelete()}
+                  disabled={isDeleting}
+                  title="Hapus Foto dari Galeri"
+                  aria-label="Hapus Foto dari Galeri"
+                  className={`h-11 w-12 rounded-xl border flex items-center justify-center transition-all active:scale-95 cursor-pointer disabled:opacity-60 ${
+                    isConfirmingDelete
+                      ? 'bg-red-600 border-red-400 text-white'
+                      : 'bg-[#1a0b0e] hover:bg-red-950/90 border-red-900/50 hover:border-red-500/70 text-red-400 hover:text-red-300'
+                  }`}
+                >
+                  {isDeleting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4" />
+                  )}
+                </button>
+
+                {/* 2. QR CODE BUTTON */}
+                {guestConfig.showQrCode && (
+                  <button
+                    type="button"
+                    onClick={() => setQrModalOpen(true)}
+                    className="h-11 px-4 sm:px-5 rounded-xl bg-[#141417] hover:bg-[#1e1e24] border border-white/15 text-white font-tech text-[11px] font-semibold tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+                  >
+                    <QrCode className="w-4 h-4 text-gray-300" />
+                    <span>QR CODE</span>
+                  </button>
+                )}
+
+                {/* 3. REGENERATE BUTTON (Warm Amber/Brown Tint) */}
+                {guestConfig.showRegenerateBtn && (
+                  <button
+                    type="button"
+                    onClick={() => void handlePreviewRegen()}
+                    disabled={isRegenerating}
+                    className="h-11 px-4 sm:px-5 rounded-xl bg-[#261409] hover:bg-[#381d0d] border border-amber-700/40 hover:border-amber-500/60 text-amber-100 font-tech text-[11px] font-semibold tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                  >
+                    <RotateCcw
+                      className={`w-4 h-4 text-amber-400 ${
+                        isRegenerating ? 'animate-spin' : ''
+                      }`}
+                    />
+                    <span>
+                      {isRegenerating
+                        ? 'REGENERATING...'
+                        : guestConfig.maxRegenerateCount > 0
+                          ? `REGENERATE (${activeRegenCount}/${guestConfig.maxRegenerateCount})`
+                          : 'REGENERATE'}
+                    </span>
+                  </button>
+                )}
+
+                {/* 4. SHARE BUTTON (Dark Teal Tint) */}
+                <button
+                  type="button"
+                  onClick={() => void handlePreviewShare()}
+                  className="h-11 px-4 sm:px-5 rounded-xl bg-[#071f26] hover:bg-[#0b2f3a] border border-cyan-700/40 hover:border-cyan-500/60 text-cyan-100 font-tech text-[11px] font-semibold tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+                >
+                  <Share2 className="w-4 h-4 text-cyan-400" />
+                  <span>SHARE</span>
+                </button>
+
+                {/* 5. PRINT BUTTON (Bright Royal Blue) */}
+                {guestConfig.showPrintBtn && (
+                  <button
+                    type="button"
+                    onClick={() => void handlePreviewPrint()}
+                    disabled={isPrinting}
+                    className="h-11 px-5 sm:px-6 rounded-xl bg-[#1877f2] hover:bg-[#2884fa] text-white font-tech text-[11px] font-bold tracking-wider shadow-[0_0_20px_rgba(24,119,242,0.4)] flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>{isPrinting ? 'PRINTING...' : 'PRINT'}</span>
+                  </button>
+                )}
+
+                {/* 6. RESULT / ORIGINAL SEGMENTED TOGGLE */}
+                {guestConfig.showOriginalBtn && (
+                  <div className="h-11 p-1 rounded-xl bg-[#111115] border border-white/15 flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => handleSetOriginalMode(false)}
+                      className={`h-full px-4 rounded-lg font-tech text-[11px] tracking-wider transition-all cursor-pointer ${
+                        !isShowingOriginal
+                          ? 'bg-purple-600 text-white font-bold'
+                          : 'text-gray-400 hover:text-white font-semibold'
+                      }`}
+                    >
+                      RESULT
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSetOriginalMode(true)}
+                      className={`h-full px-4 rounded-lg font-tech text-[11px] tracking-wider transition-all cursor-pointer ${
+                        isShowingOriginal
+                          ? 'bg-purple-600 text-white font-bold'
+                          : 'text-gray-400 hover:text-white font-semibold'
+                      }`}
+                    >
+                      ORIGINAL
+                    </button>
+                  </div>
+                )}
+
+                {/* 7. GENERATE VIDEO BUTTON (Dark Navy/Indigo) */}
+                {guestConfig.showVideoBtn && (
+                  <button
+                    type="button"
+                    onClick={handlePreviewVideo}
+                    disabled={isGeneratingVideo}
+                    className="h-11 px-4 sm:px-5 rounded-xl bg-[#0c1226] hover:bg-[#141e3d] border border-indigo-500/30 hover:border-indigo-400/60 text-indigo-200 font-tech text-[11px] font-semibold tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                  >
+                    <Video className="w-4 h-4 text-indigo-400" />
+                    <span>
+                      {isGeneratingVideo ? 'GENERATING...' : 'GENERATE VIDEO'}
+                    </span>
+                  </button>
+                )}
+
+                {/* Optional Download Button if enabled in Guest Download Settings */}
+                {guestConfig.showDownloadBtn && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadPhoto(activePhoto, isShowingOriginal)}
+                    disabled={isDownloading}
+                    className="h-11 px-4 sm:px-5 rounded-xl bg-[#07261a] hover:bg-[#0b3826] border border-emerald-700/40 hover:border-emerald-500/60 text-emerald-100 font-tech text-[11px] font-semibold tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                  >
+                    <Download className="w-4 h-4 text-emerald-400" />
+                    <span>{isDownloading ? 'SAVING...' : 'DOWNLOAD'}</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -688,7 +748,7 @@ export default function GalleryScreenView({
               {guestConfig.subText || 'Arahkan kamera HP Anda ke QR Code di bawah'}
             </p>
             <div className="bg-white p-3 rounded-xl inline-flex items-center justify-center mx-auto mb-4">
-              <QrCodeImage value={activeAiUrl} size={156} />
+              <QrCodeImage value={qrShareValue} size={156} />
             </div>
             <p className="text-xs font-semibold text-purple-300 mb-4 truncate uppercase">
               {activePhoto.title}

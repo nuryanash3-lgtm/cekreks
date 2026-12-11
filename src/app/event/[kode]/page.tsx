@@ -21,7 +21,6 @@ import {
   GitBranch,
   LayoutDashboard,
   Loader2,
-  CloudDownload,
 } from 'lucide-react';
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
@@ -1228,6 +1227,38 @@ export default function PhotoboothLaunchingPage() {
     });
   };
 
+  const handleDeleteFromGallery = async (
+    photo: GalleryPhotoItem
+  ): Promise<boolean> => {
+    const removeLocally = () => {
+      setGalleryPhotos((prev) => {
+        const filtered = prev.filter(
+          (item) => item.id !== photo.id && item.sessionId !== photo.sessionId
+        );
+        return filtered.map((item, idx) => ({ ...item, featured: idx === 0 }));
+      });
+    };
+
+    if (!kode || photo.sessionId.startsWith('temp-')) {
+      removeLocally();
+      return true;
+    }
+
+    const res = await fetch(
+      `/api/events/${encodeURIComponent(kode)}/gallery?sessionId=${encodeURIComponent(photo.sessionId)}`,
+      { method: 'DELETE' }
+    );
+    const data = (await res.json().catch(() => null)) as
+      | EventGalleryApiResponse
+      | null;
+    if (!res.ok || !data?.ok) {
+      return false;
+    }
+
+    removeLocally();
+    return true;
+  };
+
   const conceptRoundingClass =
     conceptNodeSettings.cornerRounding === 'sharp'
       ? 'rounded-none'
@@ -1574,15 +1605,6 @@ export default function PhotoboothLaunchingPage() {
                         <span>Settings Event</span>
                       </Link>
                       <Link
-                        href={`/event/${encodeURIComponent(kode)}/settings?menu=guest`}
-                        role="menuitem"
-                        onClick={() => setIsSettingsMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-tech tracking-wider text-gray-200 hover:text-white hover:bg-purple-500/20 transition"
-                      >
-                        <CloudDownload className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                        <span>Guest Download Page</span>
-                      </Link>
-                      <Link
                         href={`/event/${encodeURIComponent(kode)}/settings/concepts`}
                         role="menuitem"
                         onClick={() => setIsSettingsMenuOpen(false)}
@@ -1671,6 +1693,7 @@ export default function PhotoboothLaunchingPage() {
               }
             }}
             onRegeneratePhoto={handleRegenerateFromGallery}
+            onDeletePhoto={handleDeleteFromGallery}
             onPreviewOpenChange={setIsGalleryPreviewOpen}
           />
         ) : !activeNode ? (
