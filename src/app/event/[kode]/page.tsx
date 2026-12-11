@@ -1237,6 +1237,10 @@ export default function PhotoboothLaunchingPage() {
         );
         return filtered.map((item, idx) => ({ ...item, featured: idx === 0 }));
       });
+      if (activeResultSessionId === photo.sessionId) {
+        setActiveResultSessionId(null);
+        setSavedResultCloudUrl(null);
+      }
     };
 
     if (!kode || photo.sessionId.startsWith('temp-')) {
@@ -1252,7 +1256,7 @@ export default function PhotoboothLaunchingPage() {
       | EventGalleryApiResponse
       | null;
     if (!res.ok || !data?.ok) {
-      return false;
+      throw new Error(data?.error || 'Gagal menghapus foto dari galeri.');
     }
 
     removeLocally();

@@ -350,9 +350,15 @@ export default function GalleryScreenView({
         return;
       }
       closePreviewModal();
-      showToast(`Foto "${deletedTitle}" telah dihapus dari galeri`, 'success');
-    } catch {
-      showToast('Gagal menghapus foto dari galeri.', 'info');
+      showToast(
+        `Foto "${deletedTitle}" berhasil dihapus dari galeri & storage`,
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal menghapus foto dari galeri.',
+        'info'
+      );
     } finally {
       setIsDeleting(false);
     }

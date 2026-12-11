@@ -517,6 +517,50 @@ export async function deleteEventMediaFile(
 }
 
 /**
+ * Deletes an event media object from Cloudflare R2 by its persisted storageKey
+ * (or falls back to URL-based resolution / legacy local storage deletion).
+ */
+export async function deleteEventMediaByKeyOrUrl(params: {
+  eventCode: string;
+  storageKey?: string | null;
+  fileUrl: string;
+}): Promise<void> {
+  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
+  const expectedPrefix = `uploads/events/${normalizedCode}/`;
+  const trimmedKey = (params.storageKey ?? "").trim();
+
+  if (params.fileUrl.startsWith(`/${expectedPrefix}`)) {
+    await deleteEventMediaFile(normalizedCode, params.fileUrl);
+    return;
+  }
+
+  if (trimmedKey.startsWith(expectedPrefix)) {
+    const fileName = trimmedKey.slice(expectedPrefix.length);
+    if (
+      !fileName ||
+      fileName.includes("..") ||
+      fileName.includes("/") ||
+      fileName.includes("\\")
+    ) {
+      throw new Error("Nama file media tidak valid.");
+    }
+
+    const config = getR2Config();
+    const client = getR2Client(config);
+
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: config.bucket,
+        Key: trimmedKey,
+      })
+    );
+    return;
+  }
+
+  await deleteEventMediaFile(normalizedCode, params.fileUrl);
+}
+
+/**
  * Deletes all uploaded media objects for a given event code from Cloudflare R2
  * (prefix `uploads/events/{CODE}/`) and any legacy local upload directory.
  */

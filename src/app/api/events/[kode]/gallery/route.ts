@@ -17,7 +17,7 @@ import {
 } from "@/lib/booth-composite";
 import { authorizeEventAccess, isValidUuid } from "@/lib/event-api-auth";
 import {
-  deleteEventMediaFile,
+  deleteEventMediaByKeyOrUrl,
   saveEventMediaFile,
   StorageConfigError,
   StorageReadOnlyError,
@@ -464,11 +464,25 @@ export async function DELETE(
 ) {
   try {
     const { kode } = await context.params;
-    const auth = await authorizeEventAccess(kode, "write");
+    const auth = await authorizeEventAccess(kode, "read");
     if (!auth.ok) {
       return NextResponse.json<EventGalleryApiResponse>(
         { ok: false, error: auth.error },
         { status: auth.status }
+      );
+    }
+
+    const canDelete =
+      auth.session.role === "admin" ||
+      auth.event.ownerId === auth.session.sub ||
+      (auth.session.role === "event_guest" &&
+        auth.session.eventCode?.trim().toUpperCase() ===
+          auth.event.code.toUpperCase());
+
+    if (!canDelete) {
+      return NextResponse.json<EventGalleryApiResponse>(
+        { ok: false, error: "Forbidden" },
+        { status: 403 }
       );
     }
 
@@ -488,36 +502,117 @@ export async function DELETE(
       );
     }
 
-    const mediaList = await db
+    const [targetSession] = await db
       .select()
-      .from(boothMedia)
-      .where(
-        and(
-          eq(boothMedia.eventId, auth.event.id),
-          eq(boothMedia.sessionId, sessionId)
-        )
-      );
-
-    await db
-      .delete(boothSessions)
+      .from(boothSessions)
       .where(
         and(
           eq(boothSessions.id, sessionId),
           eq(boothSessions.eventId, auth.event.id)
         )
-      );
+      )
+      .limit(1);
 
-    for (const item of mediaList) {
-      if (!item.storageKey.startsWith("external:")) {
-        await deleteEventMediaFile(auth.event.code, item.fileUrl).catch(() => {});
+    let mediaList = targetSession
+      ? await db
+          .select()
+          .from(boothMedia)
+          .where(
+            and(
+              eq(boothMedia.eventId, auth.event.id),
+              eq(boothMedia.sessionId, targetSession.id)
+            )
+          )
+      : [];
+
+    let isOrphanMedia = false;
+    if (!targetSession && mediaList.length === 0) {
+      const orphanRows = await db
+        .select()
+        .from(boothMedia)
+        .where(
+          and(
+            eq(boothMedia.id, sessionId),
+            eq(boothMedia.eventId, auth.event.id)
+          )
+        );
+      if (orphanRows.length > 0) {
+        mediaList = orphanRows;
+        isOrphanMedia = true;
       }
     }
 
+    if (!targetSession && mediaList.length === 0) {
+      return NextResponse.json<EventGalleryApiResponse>(
+        { ok: false, error: "Foto tidak ditemukan di galeri event ini." },
+        { status: 404 }
+      );
+    }
+
+    for (const item of mediaList) {
+      if (!item.storageKey.startsWith("external:")) {
+        await deleteEventMediaByKeyOrUrl({
+          eventCode: auth.event.code,
+          storageKey: item.storageKey,
+          fileUrl: item.fileUrl,
+        });
+      }
+    }
+
+    await db.transaction(async (tx) => {
+      if (targetSession) {
+        await tx
+          .delete(boothSessions)
+          .where(
+            and(
+              eq(boothSessions.id, targetSession.id),
+              eq(boothSessions.eventId, auth.event.id)
+            )
+          );
+      } else if (isOrphanMedia) {
+        await tx
+          .delete(boothMedia)
+          .where(
+            and(
+              eq(boothMedia.id, sessionId),
+              eq(boothMedia.eventId, auth.event.id)
+            )
+          );
+      }
+
+      await tx.insert(activityLogs).values({
+        userId: isValidUuid(auth.session.sub) ? auth.session.sub : null,
+        eventId: auth.event.id,
+        actorName: auth.session.name,
+        action: "DELETE_BOOTH_PHOTO",
+        tokensDelta: 0,
+        status: "success",
+        metadata: {
+          code: auth.event.code,
+          sessionId,
+          sessionCode: targetSession?.sessionCode ?? null,
+          deletedMediaCount: mediaList.length,
+        },
+      });
+    });
+
     return NextResponse.json<EventGalleryApiResponse>({ ok: true });
   } catch (error) {
+    if (error instanceof StorageConfigError) {
+      return NextResponse.json<EventGalleryApiResponse>(
+        { ok: false, error: error.message },
+        { status: 503 }
+      );
+    }
     console.error("DELETE /api/events/[kode]/gallery error:", error);
     return NextResponse.json<EventGalleryApiResponse>(
-      { ok: false, error: "Gagal menghapus foto dari galeri." },
+      {
+        ok: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Gagal menghapus foto dari galeri.",
+      },
       { status: 500 }
     );
   }
