@@ -601,6 +601,7 @@ export default function InteractiveFlowPage() {
         guestDownloadConfig.showVideoBtn ? 'Video' : null,
         guestDownloadConfig.showOriginalBtn ? 'Original' : null,
         guestDownloadConfig.showDownloadBtn ? 'Download' : null,
+        guestDownloadConfig.showShareBtn ? 'Share' : null,
       ]
         .filter(Boolean)
         .join(', ');

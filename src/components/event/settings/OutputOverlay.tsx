@@ -710,19 +710,18 @@ export default function OutputOverlay({
                       handleSelectAlbumItem(item);
                     }
                   }}
-                  style={{ aspectRatio: `${outputWidth} / ${outputHeight}` }}
-                  className={`group relative w-full rounded-lg overflow-hidden border transition-all cursor-pointer bg-[#130d22] ${
+                  className={`group relative w-full aspect-[3/4] rounded-lg overflow-hidden border transition-all cursor-pointer bg-[#130d22] ${
                     isSelected
                       ? "border-purple-400 ring-2 ring-purple-500/50"
                       : "border-white/10 hover:border-purple-500/60"
                   }`}
-                  title={`${item.name} — Klik untuk pasang sesuai rasio ${aspectRatio}`}
+                  title={`${item.name} — Klik untuk pilih template`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={item.url}
                     alt={item.name}
-                    className="w-full h-full object-fill"
+                    className="w-full h-full object-contain"
                   />
 
                   {isSelected && (

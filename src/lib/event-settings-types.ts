@@ -543,6 +543,7 @@ export interface GuestDownloadConfig {
   showVideoBtn: boolean;
   showOriginalBtn: boolean;
   showDownloadBtn: boolean;
+  showShareBtn: boolean;
   showQrCode: boolean;
   autoSaveToPc: boolean;
   autoSaveFormat: AutoSaveFormat;
@@ -577,6 +578,7 @@ export const DEFAULT_GUEST_DOWNLOAD_CONFIG: GuestDownloadConfig = {
   showVideoBtn: true,
   showOriginalBtn: true,
   showDownloadBtn: false,
+  showShareBtn: true,
   showQrCode: true,
   autoSaveToPc: true,
   autoSaveFormat: "JPG",
@@ -1214,6 +1216,7 @@ export function normalizeGuestDownloadConfig(
     showVideoBtn: normalizeBool(obj.showVideoBtn, def.showVideoBtn),
     showOriginalBtn: normalizeBool(obj.showOriginalBtn, def.showOriginalBtn),
     showDownloadBtn: normalizeBool(obj.showDownloadBtn, def.showDownloadBtn),
+    showShareBtn: normalizeBool(obj.showShareBtn, def.showShareBtn),
     showQrCode: normalizeBool(obj.showQrCode, def.showQrCode),
     autoSaveToPc: normalizeBool(obj.autoSaveToPc, def.autoSaveToPc),
     autoSaveFormat: normalizeChoice(

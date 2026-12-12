@@ -7,11 +7,8 @@ import {
   Images,
   Infinity as InfinityIcon,
   Loader2,
-  Monitor,
   Play,
   RotateCcw,
-  Sliders,
-  Smartphone,
   Square,
   Trash2,
   Video,
@@ -19,7 +16,6 @@ import {
 import {
   type CaptureMode,
   DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
-  type KonvensionalAspectRatio,
   type KonvensionalRotation,
   type ScreenKonvensionalConfig,
 } from "@/lib/event-settings-types";
@@ -182,76 +178,6 @@ export default function ScreenEditor({
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset</span>
           </button>
-        </div>
-      </div>
-
-      {/* Layout & Display Framing */}
-      <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-purple-400" />
-          <h3 className="text-xs font-bold tracking-wider text-white uppercase">
-            SCREEN LAYOUT &amp; ORIENTATION
-          </h3>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
-              ASPECT RATIO
-            </label>
-            <select
-              value={config.aspectRatio}
-              onChange={(e) =>
-                updateField("aspectRatio", e.target.value as KonvensionalAspectRatio)
-              }
-              className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-gray-200 focus:outline-none focus:border-[#8b35ff]"
-            >
-              <option value="9:16" className="bg-[#130d22]">
-                9:16 (Vertical Booth)
-              </option>
-              <option value="3:4" className="bg-[#130d22]">
-                3:4 (Standard Photo)
-              </option>
-              <option value="1:1" className="bg-[#130d22]">
-                1:1 (Square)
-              </option>
-              <option value="16:9" className="bg-[#130d22]">
-                16:9 (Widescreen)
-              </option>
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
-              ORIENTATION
-            </label>
-            <div className="grid grid-cols-2 gap-2 bg-[#09090b] border border-white/10 rounded-xl p-1">
-              <button
-                type="button"
-                onClick={() => updateField("orientation", "portrait")}
-                className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  config.orientation === "portrait"
-                    ? "bg-[#8b35ff] text-white shadow"
-                    : "text-gray-400 hover:text-white"
-                }`}
-              >
-                <Smartphone className="w-3.5 h-3.5" />
-                Portrait
-              </button>
-              <button
-                type="button"
-                onClick={() => updateField("orientation", "landscape")}
-                className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  config.orientation === "landscape"
-                    ? "bg-[#8b35ff] text-white shadow"
-                    : "text-gray-400 hover:text-white"
-                }`}
-              >
-                <Monitor className="w-3.5 h-3.5" />
-                Landscape
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 

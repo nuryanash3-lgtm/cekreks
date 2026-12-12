@@ -144,16 +144,16 @@ export function OverlayEditorToolbar({
         </button>
       </div>
 
-      {/* Right Header Area: Export Overlay PNG Button + Brand Badge + Optional Modal Close */}
+      {/* Right Header Area: Save Button + Brand Badge + Optional Modal Close */}
       <div className="flex items-center space-x-3">
         <button
           type="button"
           onClick={onExportOverlayPNG}
           className="bg-[#d926ef] hover:bg-[#c026d3] active:scale-95 text-white font-bold text-[11px] tracking-wide px-4 py-2 rounded-lg shadow-lg shadow-fuchsia-950/50 flex items-center space-x-2 transition cursor-pointer"
-          title="Download Template sebagai PNG Resolusi Tinggi"
+          title="Simpan Overlay ke Aplikasi"
         >
-          <Download className="w-4 h-4 stroke-[2.5]" />
-          <span className="whitespace-nowrap">EXPORT OVERLAY PNG</span>
+          <Save className="w-4 h-4 stroke-[2.5]" />
+          <span className="whitespace-nowrap">Save</span>
         </button>
 
         <div className="hidden md:flex items-center space-x-2 bg-zinc-900/80 px-3 py-1.5 rounded-full border border-[#323236]">

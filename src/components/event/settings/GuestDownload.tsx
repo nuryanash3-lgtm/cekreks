@@ -628,6 +628,19 @@ export default function GuestDownload({
             </span>
           </label>
 
+          {/* Share Button */}
+          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
+            <input
+              type="checkbox"
+              checked={config.showShareBtn}
+              onChange={(e) => update({ showShareBtn: e.target.checked })}
+              className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+            />
+            <span className="text-xs font-bold tracking-wider text-white uppercase">
+              SHARE BUTTON
+            </span>
+          </label>
+
           {/* QR Code */}
           <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
             <input

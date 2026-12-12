@@ -1189,8 +1189,7 @@ export function useOverlayEditor() {
     }
   }, [showToast]);
 
-  const exportOverlayPNG = useCallback(async () => {
-    showToast('Merender template ke PNG...');
+  const renderOverlayPNG = useCallback(async () => {
     try {
       const domCanvas = canvasRef.current;
       const displayW = domCanvas?.offsetWidth || 400;
@@ -1205,8 +1204,8 @@ export function useOverlayEditor() {
       offscreen.height = targetH;
       const ctx = offscreen.getContext('2d');
       if (!ctx) {
-        showToast('Gagal mengexport PNG, silakan coba lagi.');
-        return;
+        showToast('Gagal merender PNG, silakan coba lagi.');
+        return null;
       }
 
       ctx.fillStyle = stateRef.current.bgColor;
@@ -1303,22 +1302,26 @@ export function useOverlayEditor() {
       }
 
       const dataUrl = offscreen.toDataURL('image/png');
-      const baseName =
+      const fileName =
         (stateRef.current.templateName || 'cekreks-overlay')
           .trim()
           .toLowerCase()
           .replace(/\s+/g, '-') + '.png';
+      const dimensions = `${targetW}x${targetH} px`;
 
-      const link = document.createElement('a');
-      link.download = baseName;
-      link.href = dataUrl;
-      link.click();
-
-      showToast(`Berhasil mengunduh ${baseName} (${targetW}×${targetH}px)!`);
+      return { dataUrl, fileName, dimensions };
     } catch {
-      showToast('Gagal mengexport PNG, silakan coba lagi.');
+      showToast('Gagal menyimpan overlay PNG, silakan coba lagi.');
+      return null;
     }
   }, [showToast]);
+
+  const exportOverlayPNG = useCallback(async () => {
+    showToast('Menyimpan template overlay...');
+    const rendered = await renderOverlayPNG();
+    if (!rendered) return;
+    showToast(`Template ${rendered.fileName} (${rendered.dimensions}) disimpan!`);
+  }, [renderOverlayPNG, showToast]);
 
   const importJSON = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1600,6 +1603,7 @@ export function useOverlayEditor() {
     newTemplate,
     saveAsNew,
     exportTemplate,
+    renderOverlayPNG,
     exportOverlayPNG,
     importJSON,
     printTestCopy,

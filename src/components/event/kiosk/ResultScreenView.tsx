@@ -11,6 +11,7 @@ import {
   QrCode,
   RefreshCw,
   RotateCcw,
+  Share2,
   Video,
   X,
 } from 'lucide-react';
@@ -267,6 +268,34 @@ export default function ResultScreenView({
     showNotice('Memproses AI Motion Video Loop (MP4)...');
   };
 
+  const handleShareClick = async () => {
+    const shareTarget = qrShareUrl || activeAiUrl;
+    if (!shareTarget) {
+      showNotice('Link foto belum tersedia untuk dibagikan.');
+      return;
+    }
+    const shareUrl =
+      typeof window !== 'undefined'
+        ? new URL(shareTarget, window.location.origin).href
+        : shareTarget;
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({
+          title: eventTitle || 'Cekreks Photo',
+          url: shareUrl,
+        });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      showNotice('Link foto berhasil disalin untuk dibagikan!');
+    } catch {
+      showNotice('Link foto siap dibagikan.');
+    }
+  };
+
   const boxScaleRatio = (guestConfig.resultBoxSize || 75) / 100;
   const isRightSide =
     guestConfig.actionPlacement === 'inside' &&
@@ -329,6 +358,16 @@ export default function ResultScreenView({
           cls: 'bg-emerald-600 hover:bg-emerald-500 text-white',
           onClick: () => void handleDownloadComposite(),
           disabled: isDownloading,
+        }
+      : null,
+    guestConfig.showShareBtn
+      ? {
+          id: 'share',
+          label: 'SHARE',
+          icon: Share2,
+          cls: 'bg-cyan-600 hover:bg-cyan-500 text-white',
+          onClick: () => void handleShareClick(),
+          disabled: false,
         }
       : null,
   ].filter(Boolean) as {
