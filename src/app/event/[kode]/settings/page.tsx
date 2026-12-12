@@ -629,7 +629,6 @@ export default function EventSettingsPage() {
             selectedBackground={identityConfig.backgroundValue}
             backgroundType={identityConfig.backgroundType}
             backgroundValue={identityConfig.backgroundValue}
-            overlayUrl={overlayUrl}
             eventName={eventName}
             eventDesc={eventDesc}
             identityConfig={identityConfig}

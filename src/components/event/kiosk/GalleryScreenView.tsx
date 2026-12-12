@@ -658,14 +658,16 @@ export default function GalleryScreenView({
                 )}
 
                 {/* 4. SHARE BUTTON (Dark Teal Tint) */}
-                <button
-                  type="button"
-                  onClick={() => void handlePreviewShare()}
-                  className="h-11 px-4 sm:px-5 rounded-xl bg-[#071f26] hover:bg-[#0b2f3a] border border-cyan-700/40 hover:border-cyan-500/60 text-cyan-100 font-tech text-[11px] font-semibold tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
-                >
-                  <Share2 className="w-4 h-4 text-cyan-400" />
-                  <span>SHARE</span>
-                </button>
+                {guestConfig.showShareBtn && (
+                  <button
+                    type="button"
+                    onClick={() => void handlePreviewShare()}
+                    className="h-11 px-4 sm:px-5 rounded-xl bg-[#071f26] hover:bg-[#0b2f3a] border border-cyan-700/40 hover:border-cyan-500/60 text-cyan-100 font-tech text-[11px] font-semibold tracking-wider flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Share2 className="w-4 h-4 text-cyan-400" />
+                    <span>SHARE</span>
+                  </button>
+                )}
 
                 {/* 5. PRINT BUTTON (Bright Royal Blue) */}
                 {guestConfig.showPrintBtn && (

@@ -11,6 +11,7 @@ import {
   Printer,
   RefreshCw,
   Settings,
+  Share2,
   Smartphone,
   Sparkles,
   Square,
@@ -44,7 +45,6 @@ interface LivePreviewOverlayProps {
   selectedBackground?: string;
   backgroundType?: IdentityBackgroundType;
   backgroundValue?: string;
-  overlayUrl?: string;
   eventName?: string;
   eventDesc?: string;
   outputRatio?: string;
@@ -83,7 +83,6 @@ export default function LivePreviewOverlay({
   selectedBackground = "tpl-hex",
   backgroundType = "preset",
   backgroundValue,
-  overlayUrl = "",
   eventName = "",
   eventDesc = "",
   outputRatio = "2:3",
@@ -391,15 +390,6 @@ export default function LivePreviewOverlay({
                 className="absolute inset-0 w-full h-full object-cover rounded-xl z-0 pointer-events-none"
               />
             )}
-            {overlayUrl && (
-              <NextImage
-                src={overlayUrl}
-                alt="Custom Overlay Frame"
-                fill
-                unoptimized
-                className="object-fill pointer-events-none z-20 rounded-xl"
-              />
-            )}
 
             {/* Dynamic Background Dimmer */}
             <div
@@ -573,16 +563,6 @@ export default function LivePreviewOverlay({
                 </div>
               )}
 
-              {overlayUrl && (
-                <NextImage
-                  src={overlayUrl}
-                  alt="Frame Overlay"
-                  fill
-                  unoptimized
-                  className="object-fill pointer-events-none z-10"
-                />
-              )}
-
               {sayCheeseActive ? (
                 <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-20">
                   <span className="text-white font-bold text-xs tracking-widest uppercase animate-pulse">
@@ -740,6 +720,16 @@ export default function LivePreviewOverlay({
                   },
                 }
               : null,
+            guestConfig.showShareBtn
+              ? {
+                  key: "share",
+                  label: "Share",
+                  icon: Share2,
+                  cls: "bg-cyan-600 hover:bg-cyan-500 text-white",
+                  onClick: () =>
+                    showPreviewToast("Link foto siap dibagikan!"),
+                }
+              : null,
           ].filter(Boolean) as {
             key: string;
             label: string;
@@ -832,16 +822,6 @@ export default function LivePreviewOverlay({
                         className="w-full h-full object-cover transition-all duration-300"
                       />
 
-                      {overlayUrl && (
-                        <NextImage
-                          src={overlayUrl}
-                          alt="Overlay Frame"
-                          fill
-                          unoptimized
-                          className="object-fill pointer-events-none z-10"
-                        />
-                      )}
-
                       {/* Mode Badge */}
                       <div className="absolute top-1.5 left-1.5 z-20 bg-black/70 backdrop-blur-md border border-white/15 px-1.5 py-0.5 rounded-full text-[6px] font-bold tracking-wider uppercase text-purple-300">
                         {isShowingOriginal ? "ORIGINAL" : "AI RESULT"}
@@ -913,31 +893,12 @@ export default function LivePreviewOverlay({
                 <div className="relative z-10 h-1 w-14 mx-auto mb-1.5 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-blue-500 opacity-80 shrink-0" />
               </div>
 
-              {/* Simulasi & Feedback */}
-              <div className="w-full flex flex-col items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (guestConfig.autoSaveToPc) {
-                      showPreviewToast(
-                        `Auto-Save Aktif: Tersimpan otomatis (.${guestConfig.autoSaveFormat})`
-                      );
-                    } else {
-                      showPreviewToast("Result screen tampil (Auto-Save OFF)");
-                    }
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-[#0b061a] hover:bg-purple-950/50 border border-white/10 text-[10px] font-semibold text-purple-200 flex items-center gap-1.5 transition cursor-pointer"
-                >
-                  <Play className="w-2.5 h-2.5 text-purple-400" />
-                  <span>Simulasi Sesi Selesai</span>
-                </button>
-
-                {previewToast && (
-                  <div className="w-full text-center px-2.5 py-1.5 rounded-lg bg-[#0b061a]/95 border border-purple-500/40 text-[10px] text-purple-200">
-                    {previewToast}
-                  </div>
-                )}
-              </div>
+              {/* Feedback Toast */}
+              {previewToast && (
+                <div className="w-full text-center px-2.5 py-1.5 rounded-lg bg-[#0b061a]/95 border border-purple-500/40 text-[10px] text-purple-200">
+                  {previewToast}
+                </div>
+              )}
             </div>
           );
         })()}
