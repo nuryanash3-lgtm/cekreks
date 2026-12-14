@@ -344,6 +344,7 @@ export interface OutputOverlayTemplateItem {
   dimensions: string;
   url: string;
   source: "upload" | "editor";
+  favorite?: boolean;
   createdAt?: string;
 }
 
@@ -402,6 +403,7 @@ function normalizeCustomOverlays(raw: unknown): OutputOverlayTemplateItem[] {
       typeof item.dimensions === "string" ? item.dimensions.trim().slice(0, 60) : "";
     const source: "upload" | "editor" =
       item.source === "editor" ? "editor" : "upload";
+    const favorite = Boolean(item.favorite);
     const createdAt =
       typeof item.createdAt === "string" ? item.createdAt : undefined;
 
@@ -411,6 +413,7 @@ function normalizeCustomOverlays(raw: unknown): OutputOverlayTemplateItem[] {
       dimensions,
       url,
       source,
+      favorite,
       ...(createdAt ? { createdAt } : {}),
     });
   }

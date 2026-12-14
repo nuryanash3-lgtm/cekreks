@@ -4,6 +4,7 @@ export type FlowNodeType =
   | "LIVE_MONITOR"
   | "LAUNCH_SCREEN"
   | "CONCEPT_SELECTION"
+  | "TEMPLATE_SELECTION"
   | "AI_CONVERSATIONAL"
   | "CAMERA_CAPTURE"
   | "SCREEN_KONVENSIONAL"
@@ -57,6 +58,7 @@ export interface InteractiveFlowApiResponse {
 export const SUPPORTED_RUNTIME_NODE_TYPES = new Set<string>([
   "LAUNCH_SCREEN",
   "CONCEPT_SELECTION",
+  "TEMPLATE_SELECTION",
   "CAMERA_CAPTURE",
   "SCREEN_KONVENSIONAL",
   "AI_PROCESSING",
@@ -485,6 +487,14 @@ export function getNodeSettingsLinkInfo(nodeType: string): NodeSettingsLinkInfo 
         description:
           "Atur tampilan Concept Selection (layout grid/carousel, ukuran kartu, rasio, background, animasi) langsung di sidebar ini. Daftar konsep AI dikelola di tab Concepts.",
         hrefSuffix: "/concepts",
+        isSupportedAtRuntime: true,
+      };
+    case "TEMPLATE_SELECTION":
+      return {
+        label: "Edit di Output & Overlay (PNG)",
+        description:
+          "Menampilkan daftar pilihan Template Screen (template overlay yang dibintangi/favorit) saat kiosk mulai. Pengaturan daftar template & bintang ada di menu Output & Overlay (PNG) bagian Screen Overlay Template.",
+        hrefSuffix: "?menu=output",
         isSupportedAtRuntime: true,
       };
     case "CAMERA_CAPTURE":

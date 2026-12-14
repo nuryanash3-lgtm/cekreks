@@ -30,6 +30,8 @@ import {
   ScreenShare,
   Loader2,
   AlertCircle,
+  LayoutGrid,
+  Star,
 } from 'lucide-react';
 import { useRegisterSettingsSave } from '@/components/event/EventSettingsContext';
 import ConceptSelectionSidebar from '@/components/event/interactive-flow/ConceptSelectionSidebar';
@@ -81,6 +83,7 @@ const NODE_CATALOG: CatalogNodeItem[] = [
   { type: 'LIVE_MONITOR', label: 'LIVE MONITOR', subtitle: 'DISPLAY', color: '#22d3ee', icon: Monitor },
   { type: 'LAUNCH_SCREEN', label: 'LAUNCH SCREEN', subtitle: 'CORE STEP', color: '#3b82f6', icon: Smartphone },
   { type: 'CONCEPT_SELECTION', label: 'CONCEPT SELECTION', subtitle: 'CONCEPT SELECT', color: '#ec4899', icon: ImageIcon },
+  { type: 'TEMPLATE_SELECTION', label: 'TEMPLATE SELECTION', subtitle: 'TEMPLATE SCREEN', color: '#8b5cf6', icon: LayoutGrid },
   { type: 'AI_CONVERSATIONAL', label: 'AI CONVERSATIONAL', subtitle: 'VOICE AI', color: '#a855f7', icon: Mic },
   { type: 'CAMERA_CAPTURE', label: 'CAMERA / CAPTURE', subtitle: 'CORE STEP', color: '#f43f5e', icon: Camera },
   { type: 'SCREEN_KONVENSIONAL', label: 'SCREEN KONVENSIONAL', subtitle: 'CAPTURE SCREEN', color: '#f59e0b', icon: ScreenShare },
@@ -645,6 +648,73 @@ export default function InteractiveFlowPage() {
       );
     }
 
+    if (node.type === 'TEMPLATE_SELECTION') {
+      const starredTemplates = outputConfig.customOverlays.filter((item) =>
+        Boolean(item.favorite)
+      );
+      return (
+        <div className="space-y-2.5">
+          <div className="rounded-xl bg-[#18181f] border border-white/10 px-3.5 py-2">
+            <SummaryRow label="Tampilan" value="TEMPLATE SCREEN (Overlay)" />
+            <SummaryRow
+              label="Template Favorit ★"
+              value={`${starredTemplates.length} dari ${outputConfig.customOverlays.length} template`}
+            />
+            <SummaryRow
+              label="Output Ratio"
+              value={`${outputConfig.aspectRatio} (${outputConfig.outputWidth}x${outputConfig.outputHeight} px)`}
+            />
+            <SummaryRow
+              label="Overlay Default"
+              value={
+                outputConfig.overlayName ||
+                (outputConfig.overlayUrl ? 'Custom Overlay' : 'Belum dipilih')
+              }
+            />
+          </div>
+
+          {starredTemplates.length > 0 ? (
+            <div className="rounded-xl bg-[#18181f] border border-white/10 p-3 space-y-2">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider uppercase text-yellow-400">
+                <Star className="w-3 h-3 fill-yellow-400" />
+                <span>Daftar Template Screen di Kiosk</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {starredTemplates.slice(0, 6).map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="rounded-lg bg-[#101016] border border-white/10 overflow-hidden"
+                    title={tpl.name}
+                  >
+                    <div className="aspect-[3/4] w-full bg-[#09090d] flex items-center justify-center p-1">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={tpl.url}
+                        alt={tpl.name}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <p className="px-1.5 py-1 text-[9px] font-semibold text-zinc-200 truncate text-center border-t border-white/5">
+                      {tpl.name}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              {starredTemplates.length > 6 && (
+                <p className="text-[10px] text-zinc-400 text-center">
+                  +{starredTemplates.length - 6} template lainnya
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-[11px] text-amber-200/90 leading-relaxed">
+              Belum ada template yang dibintangi (★). Buka menu <strong>Output &amp; Overlay (PNG)</strong> lalu klik ikon bintang pada template yang ingin ditampilkan di Kiosk.
+            </div>
+          )}
+        </div>
+      );
+    }
+
     if (node.type === 'CAMERA_CAPTURE') {
       return (
         <div className="rounded-xl bg-[#18181f] border border-white/10 px-3.5 py-2">
@@ -915,13 +985,15 @@ export default function InteractiveFlowPage() {
                       <span className="px-2 py-0.5 rounded bg-purple-600 text-[5px] font-bold tracking-wider text-white shadow-[0_0_8px_#9333ea]">
                         {selectedNode?.type === 'CAMERA_CAPTURE'
                           ? 'CAPTURE'
-                          : selectedNode?.type === 'SCREEN_KONVENSIONAL'
-                            ? screenConfig.activeMode.toUpperCase()
-                            : selectedNode?.type === 'RESULT_SCREEN'
-                              ? 'RESULT'
-                              : selectedNode?.type === 'AI_PROCESSING'
-                                ? 'LOADING'
-                                : identityConfig.launchLabel || 'LAUNCH'}
+                          : selectedNode?.type === 'TEMPLATE_SELECTION'
+                            ? 'TEMPLATE'
+                            : selectedNode?.type === 'SCREEN_KONVENSIONAL'
+                              ? screenConfig.activeMode.toUpperCase()
+                              : selectedNode?.type === 'RESULT_SCREEN'
+                                ? 'RESULT'
+                                : selectedNode?.type === 'AI_PROCESSING'
+                                  ? 'LOADING'
+                                  : identityConfig.launchLabel || 'LAUNCH'}
                       </span>
                     </div>
                   </div>
