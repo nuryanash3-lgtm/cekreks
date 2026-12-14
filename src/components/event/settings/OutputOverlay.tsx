@@ -11,6 +11,8 @@ import {
   Check,
   Loader2,
   AlertCircle,
+  Star,
+  ChevronDown,
 } from "lucide-react";
 import ModalOverlayEditor from "./ModalOverlayEditor";
 import {
@@ -29,6 +31,7 @@ interface OverlayAlbumItem {
   dimensions: string;
   dataUrl: string;
   source: "upload" | "editor";
+  favorite?: boolean;
 }
 
 interface OutputOverlayProps {
@@ -41,6 +44,10 @@ interface OutputOverlayProps {
   ratioSaveStatus?: { type: "success" | "error"; message: string } | null;
   onOverlayApplied?: (url: string, name: string, dimensions: string) => void;
   onCustomOverlaysChange?: (items: OutputOverlayTemplateItem[]) => void;
+  onPersistCustomOverlays?: (
+    items: OutputOverlayTemplateItem[],
+    renamedActive?: { url: string; name: string; dimensions: string }
+  ) => Promise<boolean> | void;
   onRatioChange?: (ratio: string, width: number, height: number) => void;
 }
 
@@ -100,6 +107,7 @@ function getOverlayAlbumSnapshot(): OverlayAlbumItem[] {
         dimensions: item.dimensions || "",
         dataUrl: item.dataUrl as string,
         source: item.source === "editor" ? "editor" : "upload",
+        favorite: Boolean((item as { favorite?: unknown }).favorite),
       }));
     return cachedParsedOverlayAlbum;
   } catch {
@@ -135,8 +143,12 @@ function createOverlayAlbumItem(
     dimensions,
     url,
     source,
+    favorite: false,
   };
 }
+
+const SAMPLE_PREVIEW_PHOTO =
+  "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=600&q=80";
 
 export default function OutputOverlay({
   eventCode = "",
@@ -148,6 +160,7 @@ export default function OutputOverlay({
   ratioSaveStatus = null,
   onOverlayApplied,
   onCustomOverlaysChange,
+  onPersistCustomOverlays,
   onRatioChange,
 }: OutputOverlayProps) {
   const activePreset: OutputAspectRatioPreset =
@@ -178,6 +191,13 @@ export default function OutputOverlay({
   const [isUploadingOverlay, setIsUploadingOverlay] = useState(false);
   const [overlayUploadError, setOverlayUploadError] = useState<string | null>(null);
   const [deletingOverlayId, setDeletingOverlayId] = useState<string | null>(null);
+  const [templateFilter, setTemplateFilter] = useState<"all" | "fav">("all");
+  const [isTemplateListOpen, setIsTemplateListOpen] = useState(true);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [editingNameValue, setEditingNameValue] = useState("");
+  const [focusedOverlayId, setFocusedOverlayId] = useState<string | null>(null);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const localAlbumSnapshots = useSyncExternalStore(
@@ -200,11 +220,142 @@ export default function OutputOverlay({
           dimensions: localItem.dimensions,
           url: localItem.dataUrl,
           source: localItem.source,
+          favorite: Boolean(localItem.favorite),
         });
       }
     }
     return merged;
   })();
+
+  const activeMatchedItem = overlayUrl
+    ? savedOverlays.find((item) => item.url === overlayUrl) ?? null
+    : null;
+  const focusedMatchedItem = focusedOverlayId
+    ? savedOverlays.find((item) => item.id === focusedOverlayId) ?? null
+    : null;
+  const previewItem = activeMatchedItem ?? focusedMatchedItem ?? savedOverlays[0] ?? null;
+  const favoriteOverlaysCount = savedOverlays.filter((item) => Boolean(item.favorite)).length;
+  const filteredOverlays =
+    templateFilter === "fav"
+      ? savedOverlays.filter((item) => Boolean(item.favorite))
+      : savedOverlays;
+
+  useEffect(() => {
+    if (!templateNotice) return;
+    const timer = setTimeout(() => setTemplateNotice(null), 2600);
+    return () => clearTimeout(timer);
+  }, [templateNotice]);
+
+  const persistUpdatedOverlayList = async (
+    targetItem: OutputOverlayTemplateItem,
+    updater: (item: OutputOverlayTemplateItem) => OutputOverlayTemplateItem,
+    renamedActive?: { url: string; name: string; dimensions: string }
+  ) => {
+    const dbItems = Array.isArray(customOverlays) ? customOverlays : [];
+    const existsInDb = dbItems.some(
+      (entry) => entry.id === targetItem.id || entry.url === targetItem.url
+    );
+
+    if (existsInDb) {
+      const nextDb = dbItems.map((entry) =>
+        entry.id === targetItem.id || entry.url === targetItem.url
+          ? updater(entry)
+          : entry
+      );
+      if (onPersistCustomOverlays) {
+        await onPersistCustomOverlays(nextDb, renamedActive);
+      } else if (onCustomOverlaysChange) {
+        onCustomOverlaysChange(nextDb);
+      }
+      return;
+    }
+
+    const existsInLocal = localAlbumSnapshots.some(
+      (entry) => entry.id === targetItem.id || entry.dataUrl === targetItem.url
+    );
+    if (existsInLocal) {
+      const nextLocal = localAlbumSnapshots.map((entry) => {
+        if (entry.id !== targetItem.id && entry.dataUrl !== targetItem.url) {
+          return entry;
+        }
+        const updated = updater({
+          id: entry.id,
+          name: entry.name,
+          dimensions: entry.dimensions,
+          url: entry.dataUrl,
+          source: entry.source,
+          favorite: Boolean(entry.favorite),
+        });
+        return {
+          ...entry,
+          name: updated.name,
+          favorite: Boolean(updated.favorite),
+        };
+      });
+      writeOverlayAlbumStorage(nextLocal);
+      if (renamedActive && onOverlayApplied) {
+        onOverlayApplied(
+          renamedActive.url,
+          renamedActive.name,
+          renamedActive.dimensions
+        );
+      }
+    }
+  };
+
+  const handleToggleFavorite = async (item: OutputOverlayTemplateItem) => {
+    setOverlayUploadError(null);
+    const nextFav = !item.favorite;
+    await persistUpdatedOverlayList(item, (entry) => ({
+      ...entry,
+      favorite: nextFav,
+    }));
+    setTemplateNotice(
+      nextFav
+        ? `"${item.name}" ditandai Favorit ★ (tampil di Kiosk)`
+        : `"${item.name}" dihapus dari Favorit`
+    );
+  };
+
+  const handleToggleEditName = async () => {
+    if (!previewItem) return;
+    if (!isEditingName) {
+      setIsEditingName(true);
+      setEditingNameValue(previewItem.name);
+      setTimeout(() => {
+        nameInputRef.current?.focus();
+        nameInputRef.current?.select();
+      }, 0);
+      return;
+    }
+
+    const trimmed = editingNameValue.trim().slice(0, 120);
+    const finalName = trimmed || previewItem.name;
+    setIsEditingName(false);
+
+    if (finalName === previewItem.name) {
+      return;
+    }
+
+    const renamedActive =
+      previewItem.url === overlayUrl
+        ? {
+            url: previewItem.url,
+            name: finalName,
+            dimensions: previewItem.dimensions || overlayInfo.dimensions,
+          }
+        : undefined;
+
+    await persistUpdatedOverlayList(
+      previewItem,
+      (entry) => ({
+        ...entry,
+        name: finalName,
+      }),
+      renamedActive
+    );
+    setTemplateNotice(`Nama template diperbarui menjadi "${finalName}"`);
+  };
 
   const uploadAndApplyOverlayBlob = async (
     blob: Blob,
@@ -286,6 +437,10 @@ export default function OutputOverlay({
 
   const handleSelectAlbumItem = async (item: OutputOverlayTemplateItem) => {
     setOverlayUploadError(null);
+    setFocusedOverlayId(item.id);
+    if (isEditingName) {
+      setIsEditingName(false);
+    }
     const dims = item.dimensions || `${outputWidth}x${outputHeight} px`;
     if (onOverlayApplied) {
       onOverlayApplied(item.url, item.name, dims);
@@ -659,13 +814,21 @@ export default function OutputOverlay({
         </p>
       </div>
 
-      {/* COLUMN BARU DI BAWAH: SCREEN OVERLAY TEMPLATE */}
-      <div className="rounded-xl bg-[#0b061a] border border-purple-500/30 p-3.5 shadow-[0_0_20px_rgba(139,53,255,0.12)] space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold tracking-wider uppercase text-purple-300">
-            SCREEN OVERLAY TEMPLATE
-          </span>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/5 text-gray-300 border border-white/10">
+      {/* PANEL BARU: SCREEN OVERLAY TEMPLATE (V2) */}
+      <div className="rounded-xl bg-[#160d29] border border-[#321e59] p-4 sm:p-5 shadow-[0_0_24px_rgba(139,53,255,0.14)] space-y-4">
+        {/* Top Row Label & Resolution Pill */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-purple-300">
+              SCREEN OVERLAY TEMPLATE
+            </span>
+            {templateNotice && (
+              <span className="px-2.5 py-0.5 rounded-full bg-purple-600/25 border border-purple-400/40 text-[10px] font-medium text-purple-200">
+                {templateNotice}
+              </span>
+            )}
+          </div>
+          <span className="px-2.5 py-1 rounded bg-[#231938] border border-[#3e2c63] text-[11px] font-medium text-gray-300">
             {aspectRatio} • {outputWidth}x{outputHeight} px
           </span>
         </div>
@@ -684,77 +847,317 @@ export default function OutputOverlay({
           </div>
         )}
 
-        {savedOverlays.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-white/10 bg-[#130d22]/60 py-8 px-4 text-center">
-            <p className="text-xs font-medium text-gray-300">
-              Belum ada overlay template yang diunggah.
-            </p>
-            <p className="text-[11px] text-gray-500 mt-1">
-              Unggah file PNG transparan atau buat frame baru lewat Overlay Editor di bawah.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {savedOverlays.map((item) => {
-              const isSelected = overlayUrl === item.url;
-
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => handleSelectAlbumItem(item)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleSelectAlbumItem(item);
+        {/* Grid Area: Kiri (Preview Kartu) & Kanan (Control Panel Name & List Template) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Kolom Kiri: Kartu Preview Template */}
+          <div className="lg:col-span-4 flex justify-center lg:justify-start">
+            <div className="relative w-full max-w-[260px] aspect-[3/4] rounded-xl overflow-hidden border-2 border-purple-500/70 shadow-[0_0_25px_rgba(147,51,234,0.2)] bg-[#110a20] flex flex-col justify-between transition-all duration-300">
+              {/* Top Bar: Tombol Bintang Favorit & Badge */}
+              <div className="p-3 z-20 flex justify-between items-start relative">
+                <button
+                  type="button"
+                  disabled={!previewItem}
+                  onClick={() => {
+                    if (previewItem) {
+                      void handleToggleFavorite(previewItem);
                     }
                   }}
-                  className={`group relative w-full aspect-[3/4] rounded-lg overflow-hidden border transition-all cursor-pointer bg-[#130d22] ${
-                    isSelected
-                      ? "border-purple-400 ring-2 ring-purple-500/50"
-                      : "border-white/10 hover:border-purple-500/60"
-                  }`}
-                  title={`${item.name} — Klik untuk pilih template`}
+                  title={
+                    previewItem?.favorite
+                      ? "Hapus dari Favorit Kiosk"
+                      : "Tandai Favorit (tampil di Template Selection Kiosk)"
+                  }
+                  className="w-8 h-8 rounded-md bg-black/75 backdrop-blur-sm border border-white/15 flex items-center justify-center hover:scale-105 active:scale-95 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
+                  <Star
+                    className={`w-4 h-4 transition-colors ${
+                      previewItem?.favorite
+                        ? "text-yellow-400 fill-yellow-400"
+                        : "text-gray-400 hover:text-yellow-300"
+                    }`}
+                  />
+                </button>
+
+                {previewItem && (
+                  <div className="flex items-center gap-1.5">
+                    {overlayUrl === previewItem.url && (
+                      <span className="px-2 py-0.5 rounded bg-emerald-600/90 text-[10px] font-bold text-white shadow">
+                        AKTIF
+                      </span>
+                    )}
+                    <span className="px-2 py-0.5 rounded bg-purple-600/90 text-[10px] font-bold text-white shadow uppercase">
+                      {previewItem.source === "editor" ? "EDITOR" : "UPLOAD"}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Area Preview Tengah */}
+              {previewItem ? (
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  {/* Sample photo backdrop agar frame PNG transparan terlihat jelas */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={item.url}
-                    alt={item.name}
-                    className="w-full h-full object-contain"
+                    src={SAMPLE_PREVIEW_PHOTO}
+                    alt="Sample Booth Photo"
+                    className="absolute inset-0 w-full h-full object-cover opacity-75"
                   />
-
-                  {isSelected && (
-                    <div className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center shadow">
-                      <Check className="w-3 h-3 stroke-[3]" />
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={deletingOverlayId === item.id}
-                    onClick={(e) => void handleDeleteAlbumItem(e, item)}
-                    className="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-6 h-6 rounded bg-black/80 hover:bg-rose-600 text-zinc-200 hover:text-white flex items-center justify-center transition-opacity cursor-pointer disabled:opacity-60"
-                    title="Hapus overlay"
-                  >
-                    {deletingOverlayId === item.id ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-
-                  <div className="absolute inset-x-0 bottom-0 px-2 py-1 bg-gradient-to-t from-black/90 via-black/60 to-transparent">
-                    <p className="text-[10px] font-medium text-white truncate">{item.name}</p>
-                    <p className="text-[9px] text-purple-200/80 truncate">
-                      {item.source === "editor" ? "Editor" : "Upload"}
-                    </p>
-                  </div>
+                  {/* Layer Overlay PNG */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={previewItem.url}
+                    alt={previewItem.name}
+                    className="relative z-10 w-full h-full object-contain"
+                  />
                 </div>
-              );
-            })}
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center pointer-events-none">
+                  <p className="text-xs font-semibold text-gray-300">
+                    Belum ada overlay
+                  </p>
+                  <p className="text-[10px] text-gray-500 mt-1">
+                    Upload PNG atau buat lewat Overlay Editor di bawah
+                  </p>
+                </div>
+              )}
+
+              {/* Footer Gradient & Nama Template */}
+              <div className="relative z-20 bg-gradient-to-t from-black/95 via-black/65 to-transparent pt-8 pb-3 px-3.5">
+                <p className="text-xs font-semibold tracking-wide text-white truncate">
+                  {previewItem
+                    ? `${previewItem.name} - ${
+                        previewItem.source === "editor" ? "EDITOR" : "UPLOAD"
+                      }`
+                    : "BELUM ADA TEMPLATE"}
+                </p>
+                {previewItem?.dimensions && (
+                  <p className="text-[10px] text-purple-200/80 truncate mt-0.5">
+                    {previewItem.dimensions}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
-        )}
+
+          {/* Kolom Kanan: Control Panel Name & Daftar Template */}
+          <div className="lg:col-span-8 bg-[#1e192b] border border-white/10 rounded-lg p-3 sm:p-4 shadow-inner">
+            {/* Bar Input Name, Dropdown Toggle & Tombol EDIT NAMA */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 pb-3 border-b border-white/10">
+              <label
+                htmlFor="overlayTemplateNameInput"
+                className="text-xs sm:text-sm font-medium text-gray-200 whitespace-nowrap pl-1"
+              >
+                Name
+              </label>
+
+              <div className="relative flex-1 flex items-center min-w-[160px]">
+                <input
+                  ref={nameInputRef}
+                  type="text"
+                  id="overlayTemplateNameInput"
+                  value={isEditingName ? editingNameValue : previewItem?.name ?? ""}
+                  readOnly={!isEditingName}
+                  placeholder={previewItem ? "Nama template..." : "Belum ada template"}
+                  onChange={(e) => setEditingNameValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && isEditingName) {
+                      e.preventDefault();
+                      void handleToggleEditName();
+                    } else if (e.key === "Escape" && isEditingName) {
+                      setIsEditingName(false);
+                    }
+                  }}
+                  className={`w-full rounded px-3 py-1.5 text-xs sm:text-sm font-medium focus:outline-none transition ${
+                    isEditingName
+                      ? "bg-[#120d1d] border border-purple-500 text-white"
+                      : "bg-[#151120] border border-white/15 text-gray-200"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsTemplateListOpen((prev) => !prev)}
+                  title="Buka/Tutup Daftar Template"
+                  className="ml-1.5 p-2 rounded bg-[#272038] hover:bg-[#322947] border border-white/15 text-gray-300 transition cursor-pointer shrink-0"
+                >
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-200 ${
+                      isTemplateListOpen ? "rotate-0" : "-rotate-90"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={!previewItem}
+                onClick={() => void handleToggleEditName()}
+                className={`w-full sm:w-auto px-5 py-1.5 rounded-full border text-xs font-semibold tracking-wider transition cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
+                  isEditingName
+                    ? "bg-purple-700 hover:bg-purple-600 border-purple-500 text-white"
+                    : "bg-[#231d33] hover:bg-[#2f2745] border-white/25 hover:border-purple-400 text-gray-200"
+                }`}
+              >
+                {isEditingName ? "SIMPAN NAMA" : "EDIT NAMA"}
+              </button>
+            </div>
+
+            {isTemplateListOpen && (
+              <>
+                {/* Filter Kecil & Info Jumlah */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 pb-1 px-1 text-[11px] text-gray-400">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTemplateFilter("all")}
+                      className={`px-2.5 py-0.5 rounded font-medium cursor-pointer transition ${
+                        templateFilter === "all"
+                          ? "bg-purple-900/60 text-purple-200 border border-purple-600/60"
+                          : "hover:bg-white/10 text-gray-400 border border-transparent"
+                      }`}
+                    >
+                      Semua ({savedOverlays.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTemplateFilter("fav")}
+                      className={`px-2.5 py-0.5 rounded font-medium cursor-pointer transition ${
+                        templateFilter === "fav"
+                          ? "bg-purple-900/60 text-purple-200 border border-purple-600/60"
+                          : "hover:bg-white/10 text-gray-400 border border-transparent"
+                      }`}
+                    >
+                      Favorit ★ ({favoriteOverlaysCount})
+                    </button>
+                  </div>
+                  <span className="hidden sm:inline text-gray-500">
+                    Klik bintang untuk Kiosk • Klik item untuk memilih
+                  </span>
+                </div>
+
+                {/* Daftar Template Scrollable */}
+                <div className="mt-2 max-h-[295px] overflow-y-auto pr-1.5 space-y-1.5">
+                  {savedOverlays.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-white/10 bg-[#130d22]/60 py-8 px-4 text-center">
+                      <p className="text-xs font-medium text-gray-300">
+                        Belum ada overlay template yang diunggah.
+                      </p>
+                      <p className="text-[11px] text-gray-500 mt-1">
+                        Unggah file PNG transparan atau buat frame baru lewat Overlay Editor di bawah.
+                      </p>
+                    </div>
+                  ) : filteredOverlays.length === 0 ? (
+                    <div className="py-8 px-4 text-center text-xs text-gray-400">
+                      Belum ada template favorit. Klik ikon bintang (★) agar tampil di node Template Selection Kiosk.
+                    </div>
+                  ) : (
+                    filteredOverlays.map((item) => {
+                      const isSelected =
+                        overlayUrl === item.url ||
+                        (!overlayUrl && previewItem?.id === item.id);
+                      const isApplied = overlayUrl === item.url;
+
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() => void handleSelectAlbumItem(item)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              void handleSelectAlbumItem(item);
+                            }
+                          }}
+                          className={`group flex items-center gap-3 px-2.5 py-1.5 rounded-lg cursor-pointer transition-all select-none border ${
+                            isSelected
+                              ? "bg-[#220a42] border-[#4c1d95] shadow-md"
+                              : "bg-transparent hover:bg-white/5 border-transparent"
+                          }`}
+                          title={`${item.name} — Klik untuk memilih template`}
+                        >
+                          {/* Tombol Bintang Favorit */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleToggleFavorite(item);
+                            }}
+                            title={
+                              item.favorite
+                                ? "Hapus dari Favorit Kiosk"
+                                : "Tandai Favorit (tampil di Kiosk)"
+                            }
+                            className="p-1 rounded hover:bg-white/10 focus:outline-none cursor-pointer shrink-0"
+                          >
+                            <Star
+                              className={`w-4 h-4 transition-transform hover:scale-125 ${
+                                item.favorite
+                                  ? "text-yellow-400 fill-yellow-400"
+                                  : "text-gray-500 hover:text-yellow-300"
+                              }`}
+                            />
+                          </button>
+
+                          {/* Thumbnail Miniatur Template */}
+                          <div className="w-7 h-10 rounded-[3px] overflow-hidden bg-[#0e091a] border border-white/20 shrink-0 flex items-center justify-center shadow-sm relative">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={item.url}
+                              alt={item.name}
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+
+                          {/* Nama Template & Tag */}
+                          <div className="flex-1 min-w-0 text-xs sm:text-sm tracking-wide truncate">
+                            <span className="font-medium text-gray-100">
+                              {item.name}
+                            </span>
+                            <span className="text-gray-500 mx-1">-</span>
+                            <span
+                              className={
+                                isSelected
+                                  ? "text-purple-300 font-semibold"
+                                  : "text-gray-400 font-normal"
+                              }
+                            >
+                              {item.source === "editor" ? "EDITOR" : "UPLOAD"}
+                            </span>
+                          </div>
+
+                          {/* Status Aktif & Tombol Hapus */}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isApplied && (
+                              <span
+                                title="Template aktif dipakai output"
+                                className="w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center shadow"
+                              >
+                                <Check className="w-3 h-3 stroke-[3]" />
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              disabled={deletingOverlayId === item.id}
+                              onClick={(e) => void handleDeleteAlbumItem(e, item)}
+                              className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded bg-black/80 hover:bg-rose-600 text-zinc-200 hover:text-white flex items-center justify-center transition-opacity cursor-pointer disabled:opacity-60"
+                              title="Hapus overlay"
+                            >
+                              {deletingOverlayId === item.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
       {overlayUrl && (

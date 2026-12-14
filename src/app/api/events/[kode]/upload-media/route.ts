@@ -277,6 +277,7 @@ async function persistUploadedMediaItem(params: {
       dimensions: overlayDimensions.trim().slice(0, 60),
       url: saved.url,
       source: overlaySource === "editor" ? "editor" : "upload",
+      favorite: false,
       createdAt: new Date().toISOString(),
     };
 

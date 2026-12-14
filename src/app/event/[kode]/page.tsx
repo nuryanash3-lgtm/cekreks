@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import NextImage from 'next/image';
 import { Orbitron, Inter } from 'next/font/google';
@@ -21,6 +21,8 @@ import {
   GitBranch,
   LayoutDashboard,
   Loader2,
+  Check,
+  Layers,
 } from 'lucide-react';
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
@@ -33,6 +35,7 @@ import {
   type EventSettingsApiResponse,
   type GuestDownloadConfig,
   type LogoPositionType,
+  type OutputOverlayTemplateItem,
   type ScreenKonvensionalConfig,
 } from '@/lib/event-settings-types';
 import {
@@ -165,9 +168,12 @@ export default function PhotoboothLaunchingPage() {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isSettingsMenuOpen, setIsSettingsMenuOpen] = useState<boolean>(false);
 
-  // --- STATE CONCEPTS ---
+  // --- STATE CONCEPTS & TEMPLATE SELECTION ---
   const [concepts, setConcepts] = useState<ConceptItem[]>(DEFAULT_CONCEPTS);
   const [activeConceptIndex, setActiveConceptIndex] = useState<number>(0);
+  const [activeTemplateIndex, setActiveTemplateIndex] = useState<number>(0);
+  const [selectedTemplateOverlay, setSelectedTemplateOverlay] =
+    useState<OutputOverlayTemplateItem | null>(null);
 
   // --- STATE KAMERA & CAPTURE ---
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -203,6 +209,29 @@ export default function PhotoboothLaunchingPage() {
   const safeConcepts = concepts.length > 0 ? concepts : DEFAULT_CONCEPTS;
   const activeConcept =
     safeConcepts[activeConceptIndex % safeConcepts.length] ?? safeConcepts[0];
+
+  const starredTemplates = outputConfig.customOverlays.filter((item) =>
+    Boolean(item.favorite)
+  );
+  const activeTemplate =
+    starredTemplates.length > 0
+      ? starredTemplates[activeTemplateIndex % starredTemplates.length] ??
+        starredTemplates[0]
+      : null;
+
+  const effectiveOutputConfig: EventOutputConfig = useMemo(
+    () =>
+      selectedTemplateOverlay
+        ? {
+            ...outputConfig,
+            overlayUrl: selectedTemplateOverlay.url,
+            overlayName: selectedTemplateOverlay.name,
+            overlayDimensions:
+              selectedTemplateOverlay.dimensions || outputConfig.overlayDimensions,
+          }
+        : outputConfig,
+    [outputConfig, selectedTemplateOverlay]
+  );
 
   const activeNode =
     flowNodes.find((n) => n.id === activeNodeId) ?? null;
@@ -544,6 +573,8 @@ export default function PhotoboothLaunchingPage() {
     setResultRegenCount(0);
     setActiveResultSessionId(null);
     setSavedResultCloudUrl(null);
+    setSelectedTemplateOverlay(null);
+    setActiveTemplateIndex(0);
     setAiProgress(0);
     let start = resolveStartNode(flowNodes, flowEdges);
     if (
@@ -791,7 +822,7 @@ export default function PhotoboothLaunchingPage() {
         uploadableResult = await compositeOutputImage({
           eventCode: kode,
           sourceUrl: resultImageUrl,
-          outputConfig,
+          outputConfig: effectiveOutputConfig,
           format: 'JPG',
           includeOverlay,
           quality: 0.9,
@@ -871,7 +902,7 @@ export default function PhotoboothLaunchingPage() {
         return null;
       }
     },
-    [kode, outputConfig]
+    [kode, effectiveOutputConfig]
   );
 
   // --- AI PROCESSING NODE EFFECT (Loading Bar + Persentase Default) ---
@@ -1686,11 +1717,18 @@ export default function PhotoboothLaunchingPage() {
                 advanceFromCurrentNode();
               } else {
                 setIsGalleryOverlayOpen(false);
-                const conceptNode = flowNodes.find(
-                  (n) => n.type === 'CONCEPT_SELECTION'
+                const launchNode = flowNodes.find(
+                  (n) => n.type === 'LAUNCH_SCREEN'
                 );
-                if (conceptNode) {
-                  navigateToNode(conceptNode.id, true);
+                const nextAfterLaunch = launchNode
+                  ? resolveNextExecutableNode(launchNode.id, flowNodes, flowEdges)
+                  : null;
+                const targetNode =
+                  nextAfterLaunch ??
+                  flowNodes.find((n) => n.type === 'TEMPLATE_SELECTION') ??
+                  flowNodes.find((n) => n.type === 'CONCEPT_SELECTION');
+                if (targetNode) {
+                  navigateToNode(targetNode.id, true);
                 } else {
                   advanceFromCurrentNode();
                 }
@@ -1999,6 +2037,115 @@ export default function PhotoboothLaunchingPage() {
               <ArrowRight className="w-4 h-4" />
             </button>
           </section>
+        ) : activeNode.type === 'TEMPLATE_SELECTION' ? (
+          /* 2B. TEMPLATE SELECTION SCREEN (Daftar Overlay yang Dibintangi di Output & Overlay) */
+          <section className="w-full max-w-6xl flex flex-col items-center justify-center text-center space-y-6">
+            <div>
+              <h2 className="text-2xl md:text-4xl font-extrabold font-tech tracking-wider neon-text-purple uppercase">
+                CHOOSE TEMPLATE
+              </h2>
+              <p className="text-xs font-tech text-purple-300/70 tracking-widest uppercase mt-1">
+                SELECT YOUR TEMPLATE SCREEN
+              </p>
+            </div>
+
+            {starredTemplates.length > 0 ? (
+              <>
+                <div className="w-full max-w-5xl max-h-[58vh] overflow-y-auto px-2 py-2">
+                  <div className="flex flex-wrap items-center justify-center gap-4 md:gap-5">
+                    {starredTemplates.map((tpl, idx) => {
+                      const isSelected =
+                        activeTemplate?.id === tpl.id && activeTemplate?.url === tpl.url;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => setActiveTemplateIndex(idx)}
+                          style={{
+                            aspectRatio: `${outputConfig.outputWidth || 1205} / ${
+                              outputConfig.outputHeight || 1795
+                            }`,
+                          }}
+                          className={`relative w-[155px] sm:w-[190px] md:w-[215px] rounded-2xl overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-between border bg-[#0f0a1e] transition-all duration-200 text-left ${
+                            isSelected
+                              ? 'neon-border-purple scale-[1.03]'
+                              : 'border-white/15 hover:border-purple-400/70'
+                          }`}
+                        >
+                          {/* Sample photo backdrop agar frame PNG transparan terlihat jelas */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=600&q=80"
+                            alt="Sample Preview"
+                            className="absolute inset-0 w-full h-full object-cover opacity-75 pointer-events-none"
+                          />
+                          {/* Overlay PNG Template */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={tpl.url}
+                            alt={tpl.name}
+                            className="absolute inset-0 w-full h-full object-contain z-10 pointer-events-none"
+                          />
+
+                          <div className="relative z-20 p-2.5 flex justify-end">
+                            {isSelected && (
+                              <span className="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center shadow-[0_0_12px_rgba(168,85,247,0.8)]">
+                                <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="relative z-20 bg-gradient-to-t from-black/95 via-black/60 to-transparent pt-8 pb-3 px-3">
+                            <h3 className="font-tech font-bold text-xs sm:text-sm text-white tracking-wider truncate uppercase">
+                              {tpl.name}
+                            </h3>
+                            {tpl.dimensions && (
+                              <p className="text-[10px] font-tech text-purple-300/85 tracking-wider truncate mt-0.5">
+                                {tpl.dimensions}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTemplateOverlay(activeTemplate);
+                    advanceFromCurrentNode();
+                  }}
+                  className="py-3 px-8 neon-btn-purple text-white font-tech font-bold text-sm tracking-widest uppercase rounded-md transition transform hover:scale-105 inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <span>CONFIRM TEMPLATE</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </>
+            ) : (
+              <div className="max-w-md w-full bg-[#0d0b14]/90 border border-purple-500/30 rounded-2xl p-8 text-center space-y-4">
+                <Layers className="w-10 h-10 text-purple-400 mx-auto" />
+                <h3 className="font-tech text-base font-bold tracking-wider uppercase text-white">
+                  BELUM ADA TEMPLATE SCREEN
+                </h3>
+                <p className="text-xs text-gray-400 leading-relaxed">
+                  Belum ada template overlay yang dibintangi (★) pada menu Settings → Output &amp; Overlay (PNG).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTemplateOverlay(null);
+                    advanceFromCurrentNode();
+                  }}
+                  className="py-3 px-7 neon-btn-purple text-white font-tech font-bold text-xs tracking-widest uppercase rounded-md inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <span>LANJUTKAN</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </section>
         ) : activeNode.type === 'CAMERA_CAPTURE' ? (
           /* 3. CAMERA / CAPTURE SCREEN (STRIKE A POSE) */
           <section className="w-full max-w-4xl flex flex-col items-center justify-center text-center space-y-4 transition-all duration-500">
@@ -2173,7 +2320,7 @@ export default function PhotoboothLaunchingPage() {
             originalPhotoUrl={originalCapturePhotoUrl}
             capturedShots={resultCapturedShots}
             conceptTitle={activeConcept.title}
-            outputConfig={outputConfig}
+            outputConfig={effectiveOutputConfig}
             guestConfig={guestConfig}
             autoResetSeconds={
               launchConfig.autoReset ? launchConfig.autoResetSeconds : null

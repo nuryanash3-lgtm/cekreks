@@ -563,6 +563,57 @@ export default function EventSettingsPage() {
                 isSavingRatio={isSavingRatio}
                 ratioSaveStatus={ratioSaveStatus}
                 onCustomOverlaysChange={setCustomOverlays}
+                onPersistCustomOverlays={async (nextItems, renamedActive) => {
+                  setCustomOverlays(nextItems);
+                  if (renamedActive) {
+                    setOverlayInfo({
+                      name: renamedActive.name,
+                      dimensions: renamedActive.dimensions,
+                    });
+                  }
+                  if (!kode) return true;
+                  const ratioPreset = getOutputRatioPreset(outputRatio);
+                  try {
+                    const res = await fetch(
+                      `/api/events/${encodeURIComponent(kode)}/settings`,
+                      {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          outputConfig: {
+                            aspectRatio:
+                              ratioPreset?.ratio ??
+                              DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio,
+                            outputWidth:
+                              ratioPreset?.width ??
+                              DEFAULT_EVENT_OUTPUT_CONFIG.outputWidth,
+                            outputHeight:
+                              ratioPreset?.height ??
+                              DEFAULT_EVENT_OUTPUT_CONFIG.outputHeight,
+                            customOverlays: nextItems,
+                            ...(renamedActive
+                              ? {
+                                  overlayUrl: renamedActive.url,
+                                  overlayName: renamedActive.name,
+                                  overlayDimensions: renamedActive.dimensions,
+                                }
+                              : {}),
+                          },
+                        }),
+                      }
+                    );
+                    const data = (await res.json().catch(() => null)) as
+                      | EventSettingsApiResponse
+                      | null;
+                    if (res.ok && data?.ok && data.settings?.outputConfig) {
+                      setCustomOverlays(data.settings.outputConfig.customOverlays ?? nextItems);
+                      return true;
+                    }
+                    return false;
+                  } catch {
+                    return false;
+                  }
+                }}
                 onOverlayApplied={(url, name, dims) => {
                   setOverlayUrl(url);
                   setOverlayInfo({ name, dimensions: dims });
