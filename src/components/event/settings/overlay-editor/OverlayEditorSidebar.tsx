@@ -194,23 +194,52 @@ export function OverlayEditorLeftSidebar({
             )}
           </div>
 
-          {/* Background Color Picker */}
-          <div className="flex items-center justify-between px-2.5 py-2 rounded hover:bg-[#2d2d32] transition">
-            <div className="flex items-center space-x-3">
-              <PaintBucket className="w-4 h-4 text-zinc-400" />
-              <span className="text-zinc-300">Background Color</span>
+          {/* Background Color & Transparent Toggle */}
+          <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded hover:bg-[#2d2d32] transition">
+            <div className="flex items-center space-x-2.5 min-w-0">
+              <PaintBucket className="w-4 h-4 text-zinc-400 shrink-0" />
+              <span className="text-zinc-300 truncate">Background</span>
             </div>
-            <label
-              className="w-5 h-5 rounded border border-zinc-500 cursor-pointer overflow-hidden shadow-inner"
-              style={{ backgroundColor: bgColor }}
-            >
-              <input
-                type="color"
-                value={bgColor}
-                className="opacity-0 w-full h-full cursor-pointer"
-                onChange={(e) => onSetCanvasBgColor(e.target.value)}
-              />
-            </label>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onSetCanvasBgColor(
+                    bgColor === 'transparent' ? '#1b4d3e' : 'transparent'
+                  )
+                }
+                title="Jadikan background frame transparan"
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition cursor-pointer ${
+                  bgColor === 'transparent'
+                    ? 'bg-sky-500/20 border-sky-400 text-sky-300'
+                    : 'bg-zinc-800 border-zinc-600 text-zinc-300 hover:border-zinc-400'
+                }`}
+              >
+                Transparan
+              </button>
+              <label
+                title="Pilih warna solid background"
+                className="w-5 h-5 rounded border border-zinc-500 cursor-pointer overflow-hidden shadow-inner"
+                style={
+                  bgColor === 'transparent'
+                    ? {
+                        backgroundImage:
+                          'linear-gradient(45deg, #52525b 25%, transparent 25%), linear-gradient(-45deg, #52525b 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #52525b 75%), linear-gradient(-45deg, transparent 75%, #52525b 75%)',
+                        backgroundSize: '8px 8px',
+                        backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0',
+                        backgroundColor: '#27272a',
+                      }
+                    : { backgroundColor: bgColor }
+                }
+              >
+                <input
+                  type="color"
+                  value={bgColor === 'transparent' ? '#1b4d3e' : bgColor}
+                  className="opacity-0 w-full h-full cursor-pointer"
+                  onChange={(e) => onSetCanvasBgColor(e.target.value)}
+                />
+              </label>
+            </div>
           </div>
 
           <button

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Camera,
@@ -19,18 +19,33 @@ import {
 } from 'lucide-react';
 import type {
   CaptureMode,
+  OverlayPhotoSlot,
   ScreenKonvensionalConfig,
 } from '@/lib/event-settings-types';
+import {
+  formatSlotAspectLabel,
+  getSlotAspectRatio,
+} from '@/lib/overlay-slot-detector';
 
 interface ScreenKonvensionalRunnerProps {
   config: ScreenKonvensionalConfig;
+  photoSlots?: OverlayPhotoSlot[];
+  hasTemplateOverlay?: boolean;
+  slotScanError?: string | null;
+  outputWidth?: number;
+  outputHeight?: number;
+  templateName?: string;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   onBack?: () => void;
   onComplete: (shots: string[], primaryPhoto: string) => void;
 }
 
-const TOTAL_SLOTS = 3;
+const DEFAULT_FALLBACK_SLOTS: OverlayPhotoSlot[] = [
+  { slotIndex: 1, x: 0, y: 0, width: 100, height: 100 },
+  { slotIndex: 2, x: 0, y: 0, width: 100, height: 100 },
+  { slotIndex: 3, x: 0, y: 0, width: 100, height: 100 },
+];
 const RING_RADIUS = 96;
 const RING_CIRCUMFERENCE = RING_RADIUS * 2 * Math.PI;
 const DURATION_PRESETS = [2, 3, 5, 10, 15] as const;
@@ -68,13 +83,50 @@ function getConfigSlotDuration(
   return Math.max(1, Number.isFinite(raw) ? Math.round(raw) : 5);
 }
 
+function parseConfigAspectRatio(
+  aspectRatioStr: string,
+  orientation: 'portrait' | 'landscape'
+): number {
+  const parts = aspectRatioStr.split(':').map(Number);
+  if (parts.length === 2 && parts[0] > 0 && parts[1] > 0) {
+    const raw = parts[0] / parts[1];
+    if (orientation === 'portrait' && raw > 1) return 1 / raw;
+    if (orientation === 'landscape' && raw < 1) return 1 / raw;
+    return raw;
+  }
+  return orientation === 'portrait' ? 3 / 4 : 4 / 3;
+}
+
 export default function ScreenKonvensionalRunner({
   config,
+  photoSlots,
+  hasTemplateOverlay = false,
+  slotScanError = null,
+  outputWidth = 1205,
+  outputHeight = 1795,
+  templateName,
   isFullscreen = false,
   onToggleFullscreen,
   onBack,
   onComplete,
 }: ScreenKonvensionalRunnerProps) {
+  const hasTemplateSlots = Boolean(photoSlots && photoSlots.length > 0);
+  const isMissingTemplateSlots = hasTemplateOverlay && !hasTemplateSlots;
+  const effectiveSlots = useMemo(
+    () =>
+      hasTemplateSlots
+        ? (photoSlots as OverlayPhotoSlot[])
+        : isMissingTemplateSlots
+          ? []
+          : DEFAULT_FALLBACK_SLOTS,
+    [hasTemplateSlots, isMissingTemplateSlots, photoSlots]
+  );
+  const totalSlots = effectiveSlots.length;
+  const fallbackAspectRatio = parseConfigAspectRatio(
+    config.aspectRatio,
+    config.orientation
+  );
+
   const enabledModes = MODE_LABELS.filter((m) => config.modesEnabled[m.id]);
   const initialMode = config.modesEnabled[config.activeMode]
     ? config.activeMode
@@ -87,7 +139,9 @@ export default function ScreenKonvensionalRunner({
 
   const [activeSlot, setActiveSlot] = useState<number>(1);
   const [slotPhotos, setSlotPhotos] = useState<Record<number, string>>({});
-  const [isRunning, setIsRunning] = useState<boolean>(Boolean(config.autoTrigger));
+  const [isRunning, setIsRunning] = useState<boolean>(
+    Boolean(config.autoTrigger) && !isMissingTemplateSlots
+  );
   const [isCancelled, setIsCancelled] = useState<boolean>(false);
   const [statusLabel, setStatusLabel] = useState<string>(
     config.autoTrigger ? '' : 'TAP TO START'
@@ -276,6 +330,18 @@ export default function ScreenKonvensionalRunner({
     };
   }, [config.showLive, clearActionTimers, stopCamera]);
 
+  const getSlotTargetAspect = useCallback(
+    (slotNum: number): number => {
+      if (!hasTemplateSlots) {
+        return fallbackAspectRatio;
+      }
+      const meta = effectiveSlots[slotNum - 1];
+      if (!meta) return fallbackAspectRatio;
+      return getSlotAspectRatio(meta, outputWidth, outputHeight);
+    },
+    [effectiveSlots, fallbackAspectRatio, hasTemplateSlots, outputHeight, outputWidth]
+  );
+
   const captureSingleFrame = useCallback(
     (slotNum: number): string => {
       const video = videoRef.current;
@@ -287,35 +353,62 @@ export default function ScreenKonvensionalRunner({
         setTimeout(() => setIsFlashing(false), 360);
       }
 
-      const width = video?.videoWidth || 720;
-      const height = video?.videoHeight || 1080;
-      canvas.width = width;
-      canvas.height = height;
+      const targetAspect = getSlotTargetAspect(slotNum);
+      const outW =
+        targetAspect >= 1 ? 1200 : Math.max(480, Math.round(1200 * targetAspect));
+      const outH =
+        targetAspect >= 1 ? Math.max(480, Math.round(1200 / targetAspect)) : 1200;
+
+      canvas.width = outW;
+      canvas.height = outH;
 
       const ctx = canvas.getContext('2d');
       if (!ctx) return '';
 
       if (video && config.showLive && isCameraReady && video.readyState >= 2) {
+        const vidW = Math.max(1, video.videoWidth || 1280);
+        const vidH = Math.max(1, video.videoHeight || 720);
+        const vidAspect = vidW / vidH;
+
+        let sx = 0;
+        let sy = 0;
+        let sw = vidW;
+        let sh = vidH;
+
+        if (vidAspect > targetAspect) {
+          sw = vidH * targetAspect;
+          sx = (vidW - sw) / 2;
+        } else {
+          sh = vidW / targetAspect;
+          sy = (vidH - sh) / 2;
+        }
+
         ctx.save();
         if (config.mirrorLive) {
-          ctx.translate(width, 0);
+          ctx.translate(outW, 0);
           ctx.scale(-1, 1);
         }
-        ctx.drawImage(video, 0, 0, width, height);
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
         ctx.restore();
       } else {
         ctx.fillStyle = '#121212';
-        ctx.fillRect(0, 0, width, height);
+        ctx.fillRect(0, 0, outW, outH);
         ctx.fillStyle = '#e5e7eb';
         ctx.font = 'bold 32px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`SLOT ${slotNum} CAPTURE`, width / 2, height / 2);
+        ctx.fillText(`SLOT ${slotNum} CAPTURE`, outW / 2, outH / 2);
       }
 
       return canvas.toDataURL('image/png');
     },
-    [config.flashWhite, config.mirrorLive, config.showLive, isCameraReady]
+    [
+      config.flashWhite,
+      config.mirrorLive,
+      config.showLive,
+      getSlotTargetAspect,
+      isCameraReady,
+    ]
   );
 
   const getSlotDuration = useCallback(
@@ -357,14 +450,14 @@ export default function ScreenKonvensionalRunner({
 
   const finishWithShots = useCallback(
     (photosMap: Record<number, string>) => {
-      const ordered = [1, 2, 3]
+      const ordered = Array.from({ length: totalSlots }, (_, idx) => idx + 1)
         .map((n) => photosMap[n])
         .filter((u): u is string => Boolean(u));
       if (ordered.length > 0) {
         onComplete(ordered, ordered[0]);
       }
     },
-    [onComplete]
+    [onComplete, totalSlots]
   );
 
   const handleSlotComplete = useCallback(
@@ -379,16 +472,16 @@ export default function ScreenKonvensionalRunner({
         setSlotPhotos(nextPhotos);
       }
 
-      showToast(`Slot ${completedSlot} Selesai!`);
+      showToast(`Slot ${completedSlot} dari ${totalSlots} Selesai!`);
 
-      if (autoNext && completedSlot < TOTAL_SLOTS) {
+      if (autoNext && completedSlot < totalSlots) {
         setStatusLabel('NEXT...');
         nextSlotTimerRef.current = setTimeout(() => {
           selectSlot(completedSlot + 1, { autoStart: true });
         }, 900);
       } else {
         setStatusLabel('DONE');
-        if (autoNext && completedSlot >= TOTAL_SLOTS) {
+        if (autoNext && completedSlot >= totalSlots) {
           const previewMs = Math.max(
             1200,
             (config.photoSettings.preview || 2) * 1000
@@ -407,12 +500,13 @@ export default function ScreenKonvensionalRunner({
       playBeep,
       selectSlot,
       showToast,
+      totalSlots,
     ]
   );
 
   // 60fps smooth countdown animation loop
   useEffect(() => {
-    if (!isRunning || isCancelled) {
+    if (!isRunning || isCancelled || isMissingTemplateSlots) {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -454,7 +548,7 @@ export default function ScreenKonvensionalRunner({
         rafRef.current = null;
       }
     };
-  }, [isRunning, isCancelled, activeSlot, handleSlotComplete, playBeep]);
+  }, [isRunning, isCancelled, isMissingTemplateSlots, activeSlot, handleSlotComplete, playBeep]);
 
   const handleTimerCircleClick = useCallback(() => {
     if (autoCompleteTimerRef.current) {
@@ -568,23 +662,25 @@ export default function ScreenKonvensionalRunner({
     }
   };
 
-  // Keyboard shortcuts (Space = Pause/Resume, 1-3 = Select Slot)
+  // Keyboard shortcuts (Space = Pause/Resume, 1..N = Select Slot)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isSettingsOpen) return;
       if (e.code === 'Space') {
         e.preventDefault();
         handleTimerCircleClick();
-      } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+      } else if (/^[1-9]$/.test(e.key)) {
         const num = Number(e.key);
-        selectSlot(num, { autoStart: true });
-        showToast(`Beralih ke Slot ${num}`);
+        if (num >= 1 && num <= totalSlots) {
+          selectSlot(num, { autoStart: true });
+          showToast(`Beralih ke Slot ${num}`);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleTimerCircleClick, isSettingsOpen, selectSlot, showToast]);
+  }, [handleTimerCircleClick, isSettingsOpen, selectSlot, showToast, totalSlots]);
 
   const progress = totalDuration > 0 ? Math.max(0, remainingTime / totalDuration) : 0;
   const strokeDashoffset = -(RING_CIRCUMFERENCE * (1 - progress));
@@ -593,10 +689,13 @@ export default function ScreenKonvensionalRunner({
     ? '#ef4444'
     : config.countdownColor || '#ffffff';
 
-  const capturedList = [1, 2, 3]
+  const slotNumbers = Array.from({ length: totalSlots }, (_, idx) => idx + 1);
+  const capturedList = slotNumbers
     .map((n) => slotPhotos[n])
     .filter((u): u is string => Boolean(u));
-  const allThreeDone = capturedList.length === TOTAL_SLOTS;
+  const allSlotsDone = capturedList.length === totalSlots;
+  const activeSlotAspect = getSlotTargetAspect(activeSlot);
+  const activeSlotAspectLabel = formatSlotAspectLabel(activeSlotAspect);
 
   const rotationClass =
     config.rotation === '90'
@@ -610,13 +709,18 @@ export default function ScreenKonvensionalRunner({
   const isCancelStateRestart =
     isCancelled || remainingTime <= 0 || (!isRunning && statusLabel === 'DONE');
 
-  const slotCardsSection = config.thumbnails ? (
-    <div className="w-full max-w-4xl mx-auto z-20">
-      <div className="grid grid-cols-3 gap-3 sm:gap-6">
-        {[1, 2, 3].map((slotNum) => {
+  // Compact shoot strip at the bottom/top so it does not obstruct the live camera viewfinder
+  const slotCardsSection =
+    config.thumbnails && totalSlots > 0 ? (
+    <div className="w-full flex justify-center z-20 px-2">
+      <div className="inline-flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl bg-black/70 backdrop-blur-md border border-white/15 shadow-2xl max-w-full overflow-x-auto">
+        {slotNumbers.map((slotNum) => {
           const isActive = activeSlot === slotNum && !isCancelled;
           const capturedUrl = slotPhotos[slotNum];
           const isCompleted = Boolean(capturedUrl);
+          const slotAspect = getSlotTargetAspect(slotNum);
+          const thumbHeight = 46;
+          const thumbWidth = Math.max(36, Math.min(84, Math.round(thumbHeight * slotAspect)));
 
           return (
             <button
@@ -627,14 +731,16 @@ export default function ScreenKonvensionalRunner({
                 showToast(`Beralih ke Slot ${slotNum}`);
               }}
               style={{
-                outline: '4px solid #1e1e1e',
+                width: `${thumbWidth}px`,
+                height: `${thumbHeight}px`,
               }}
-              className={`aspect-[16/10] w-full rounded-sm flex flex-col items-center justify-center relative cursor-pointer group overflow-hidden border transition-all duration-200 ${
+              title={`Slot ${slotNum} (${formatSlotAspectLabel(slotAspect)})`}
+              className={`shrink-0 rounded-md flex flex-col items-center justify-center relative cursor-pointer group overflow-hidden border transition-all duration-200 ${
                 isActive
-                  ? 'border-white bg-[#5e5e5e] shadow-[0_0_25px_rgba(255,255,255,0.14)] -translate-y-0.5'
+                  ? 'border-white ring-2 ring-purple-400/80 bg-[#52525b] scale-105 shadow-[0_0_16px_rgba(168,85,247,0.45)]'
                   : isCompleted
-                    ? 'border-emerald-500 bg-[#2e3b32]'
-                    : 'border-[#333333] bg-[#4a4a4a] hover:bg-[#575757] hover:-translate-y-0.5'
+                    ? 'border-emerald-400 bg-[#2e3b32]'
+                    : 'border-white/20 bg-neutral-800/90 hover:bg-neutral-700'
               }`}
             >
               {capturedUrl && (
@@ -647,9 +753,9 @@ export default function ScreenKonvensionalRunner({
               )}
 
               <span
-                className={`text-3xl sm:text-5xl font-normal z-10 transition-transform group-hover:scale-110 ${
+                className={`text-xs sm:text-sm font-bold z-10 transition-transform group-hover:scale-110 ${
                   capturedUrl
-                    ? 'text-white/90 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]'
+                    ? 'text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]'
                     : 'text-white'
                 }`}
               >
@@ -657,8 +763,8 @@ export default function ScreenKonvensionalRunner({
               </span>
 
               {isCompleted && (
-                <span className="absolute top-2 right-2 z-10 text-[10px] bg-black/70 text-emerald-400 px-2 py-0.5 rounded font-medium">
-                  SELESAI
+                <span className="absolute top-0.5 right-0.5 z-10 w-3.5 h-3.5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow">
+                  <Check className="w-2.5 h-2.5 stroke-[3]" />
                 </span>
               )}
             </button>
@@ -682,11 +788,25 @@ export default function ScreenKonvensionalRunner({
               config.mirrorLive ? '-scale-x-100' : ''
             } ${rotationClass} ${isCameraReady && !cameraError ? 'opacity-100' : 'opacity-0'} transition-opacity duration-300`}
           />
-          {isCameraReady && !cameraError && (
-            <div className="absolute inset-0 bg-black/35" />
-          )}
         </div>
       )}
+
+      {/* Dynamic Viewfinder Spotlight Mask (tanpa border, tinggi penuh layar, sisi luar gelap transparan) */}
+      {!isMissingTemplateSlots && (
+        <div className="absolute inset-0 z-10 pointer-events-none overflow-hidden flex items-center justify-center">
+          <div
+            style={{
+              aspectRatio: `${activeSlotAspect}`,
+              height: `min(100dvh, calc(100vw / ${activeSlotAspect}))`,
+              maxHeight: '100dvh',
+              maxWidth: '100vw',
+              boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.72)',
+            }}
+            className="transition-all duration-300"
+          />
+        </div>
+      )}
+
       <canvas ref={canvasRef} className="hidden" />
 
       {/* Flash Screen White */}
@@ -736,7 +856,10 @@ export default function ScreenKonvensionalRunner({
           <span>{selectedMode.toUpperCase()}</span>
           <span className="text-neutral-600">•</span>
           <span>
-            {config.aspectRatio} ({config.orientation.toUpperCase()})
+            {templateName ? `${templateName} • ` : ''}
+            {isMissingTemplateSlots
+              ? '0 SLOT (TIDAK VALID)'
+              : `SHOOT ${activeSlot}/${totalSlots} (${activeSlotAspectLabel})`}
           </span>
         </div>
 
@@ -779,107 +902,139 @@ export default function ScreenKonvensionalRunner({
       {/* Top Thumbnails (jika config.thumbPos === 'top') */}
       {config.thumbPos === 'top' && <div className="pt-4">{slotCardsSection}</div>}
 
-      {/* ================= AREA TENGAH (COUNTDOWN CIRCLE) ================= */}
+      {/* ================= AREA TENGAH (COUNTDOWN CIRCLE / VALIDASI 0 SLOT) ================= */}
       <main className="flex-1 flex flex-col items-center justify-center my-4 relative z-20 gap-5">
-        {cameraError && config.showLive && (
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-950/80 border border-amber-500/40 text-amber-200 text-xs">
-            <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
-            <span>Kamera tidak terdeteksi (mode demo aktif)</span>
-            <button
-              type="button"
-              onClick={() => void startCamera()}
-              className="underline font-semibold ml-1 cursor-pointer hover:text-white"
-            >
-              Coba lagi
-            </button>
-          </div>
-        )}
-
-        {/* Container Lingkaran Timer */}
-        <div
-          onClick={handleTimerCircleClick}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              handleTimerCircleClick();
-            }
-          }}
-          title="Klik untuk Jeda / Lanjutkan"
-          className="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 cursor-pointer group"
-        >
-          <svg className="w-full h-full" viewBox="0 0 220 220">
-            <circle
-              cx="110"
-              cy="110"
-              r={RING_RADIUS}
-              fill="transparent"
-              stroke="#1c1c1c"
-              strokeWidth="3.5"
-            />
-            <circle
-              cx="110"
-              cy="110"
-              r={RING_RADIUS}
-              fill="transparent"
-              stroke={ringStrokeColor}
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
-              strokeDashoffset={strokeDashoffset}
-              style={{
-                transform: 'rotate(-90deg)',
-                transformOrigin: '50% 50%',
-                transition: 'stroke-dashoffset 0.08s linear',
-              }}
-            />
-          </svg>
-
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span
-              style={{ color: config.countdownColor || '#ffffff' }}
-              className="text-6xl sm:text-7xl font-normal tracking-tight transition-transform duration-200 group-hover:scale-105"
-            >
-              {displaySecond}
-            </span>
-            {statusLabel && (
-              <span className="text-[11px] uppercase tracking-widest text-neutral-300 mt-1">
-                {statusLabel}
-              </span>
+        {isMissingTemplateSlots ? (
+          <div className="max-w-md w-full bg-[#140e21]/95 border border-rose-500/50 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-2xl">
+            <div className="w-12 h-12 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 flex items-center justify-center mx-auto">
+              <TriangleAlert className="w-6 h-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-base sm:text-lg font-bold tracking-wider uppercase text-white">
+                0 Slot Foto Terdeteksi
+              </h3>
+              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                {slotScanError ||
+                  'Pastikan Template memiliki area transparan agar slot shoot dan penempatan foto ke frame dapat berjalan.'}
+              </p>
+            </div>
+            {onBack && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearActionTimers();
+                  onBack();
+                }}
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-white hover:bg-neutral-200 text-black text-xs font-bold tracking-wider uppercase cursor-pointer transition"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Pilih Template Lain</span>
+              </button>
             )}
           </div>
-        </div>
+        ) : (
+          <>
+            {cameraError && config.showLive && (
+              <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-950/80 border border-amber-500/40 text-amber-200 text-xs">
+                <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
+                <span>Kamera tidak terdeteksi (mode demo aktif)</span>
+                <button
+                  type="button"
+                  onClick={() => void startCamera()}
+                  className="underline font-semibold ml-1 cursor-pointer hover:text-white"
+                >
+                  Coba lagi
+                </button>
+              </div>
+            )}
 
-        {/* Tombol Lanjut / Ulangi jika ada foto yang sudah diambil */}
-        {capturedList.length > 0 && (!isRunning || allThreeDone) && (
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleResetAllSlots}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] text-xs font-semibold tracking-wider uppercase text-neutral-200 cursor-pointer transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>ULANGI</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                clearActionTimers();
-                finishWithShots(slotPhotos);
+            {/* Container Lingkaran Timer */}
+            <div
+              onClick={handleTimerCircleClick}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleTimerCircleClick();
+                }
               }}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-white hover:bg-neutral-200 text-black text-xs font-bold tracking-wider uppercase cursor-pointer transition shadow-lg"
+              title="Klik untuk Jeda / Lanjutkan"
+              className="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 cursor-pointer group"
             >
-              <Check className="w-4 h-4" />
-              <span>LANJUT KE HASIL ({capturedList.length}/{TOTAL_SLOTS})</span>
-            </button>
-          </div>
+              <svg className="w-full h-full" viewBox="0 0 220 220">
+                <circle
+                  cx="110"
+                  cy="110"
+                  r={RING_RADIUS}
+                  fill="transparent"
+                  stroke="#1c1c1c"
+                  strokeWidth="3.5"
+                />
+                <circle
+                  cx="110"
+                  cy="110"
+                  r={RING_RADIUS}
+                  fill="transparent"
+                  stroke={ringStrokeColor}
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
+                  strokeDashoffset={strokeDashoffset}
+                  style={{
+                    transform: 'rotate(-90deg)',
+                    transformOrigin: '50% 50%',
+                    transition: 'stroke-dashoffset 0.08s linear',
+                  }}
+                />
+              </svg>
+
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span
+                  style={{ color: config.countdownColor || '#ffffff' }}
+                  className="text-6xl sm:text-7xl font-normal tracking-tight transition-transform duration-200 group-hover:scale-105"
+                >
+                  {displaySecond}
+                </span>
+                {statusLabel && (
+                  <span className="text-[11px] uppercase tracking-widest text-neutral-300 mt-1">
+                    {statusLabel}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Tombol Lanjut / Ulangi jika ada foto yang sudah diambil */}
+            {capturedList.length > 0 && (!isRunning || allSlotsDone) && (
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleResetAllSlots}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] text-xs font-semibold tracking-wider uppercase text-neutral-200 cursor-pointer transition"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>ULANGI</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearActionTimers();
+                    finishWithShots(slotPhotos);
+                  }}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-white hover:bg-neutral-200 text-black text-xs font-bold tracking-wider uppercase cursor-pointer transition shadow-lg"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>LANJUT KE HASIL ({capturedList.length}/{totalSlots})</span>
+                </button>
+              </div>
+            )}
+          </>
         )}
       </main>
 
-      {/* ================= AREA BAWAH (3 KOTAK PREVIEW / SLOT) ================= */}
+      {/* ================= AREA BAWAH (KOTAK SHOOT MINI / COMPACT) ================= */}
       {config.thumbPos === 'bottom' && (
-        <footer className="pb-2 sm:pb-4 z-20">{slotCardsSection}</footer>
+        <footer className="pb-1 sm:pb-2 z-20">{slotCardsSection}</footer>
       )}
 
       {/* ================= MODAL PENGATURAN (SETTINGS) ================= */}
@@ -1007,7 +1162,9 @@ export default function ScreenKonvensionalRunner({
                     Otomatis Lanjut ke Slot Berikutnya
                   </p>
                   <p className="text-xs text-neutral-400">
-                    Berpindah otomatis dari 1 → 2 → 3
+                    {totalSlots > 1
+                      ? `Berpindah otomatis dari 1 → ${totalSlots}`
+                      : '1 kotak shoot (langsung selesai)'}
                   </p>
                 </div>
                 <button

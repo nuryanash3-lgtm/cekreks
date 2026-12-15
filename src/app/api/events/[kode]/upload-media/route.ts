@@ -114,22 +114,9 @@ async function authorizeEventMediaWrite(
 async function authorizeEventMediaRead(
   kodeParam: string
 ): Promise<
-  | { ok: true; session: SessionPayload; event: Event }
+  | { ok: true; session: SessionPayload | null; event: Event }
   | { ok: false; status: number; error: string }
 > {
-  const session = await getSession();
-  if (!session) {
-    return { ok: false, status: 401, error: "Unauthorized" };
-  }
-
-  if (session.role !== "event_guest" && !isValidUuid(session.sub)) {
-    return {
-      ok: false,
-      status: 401,
-      error: "Sesi pengguna tidak valid. Silakan login ulang.",
-    };
-  }
-
   const normalizedCode = decodeURIComponent(kodeParam).trim().toUpperCase();
   if (!EVENT_CODE_REGEX.test(normalizedCode)) {
     return { ok: false, status: 400, error: "Kode event tidak valid." };
@@ -143,6 +130,23 @@ async function authorizeEventMediaRead(
 
   if (!event) {
     return { ok: false, status: 404, error: "Event tidak ditemukan." };
+  }
+
+  const session = await getSession();
+  if (!session) {
+    // Allow public event kiosk browsers to proxy public event R2 overlays/photos
+    if (event.isPublic) {
+      return { ok: true, session: null, event };
+    }
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  if (session.role !== "event_guest" && !isValidUuid(session.sub)) {
+    return {
+      ok: false,
+      status: 401,
+      error: "Sesi pengguna tidak valid. Silakan login ulang.",
+    };
   }
 
   if (session.role === "event_guest") {

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import type React from 'react';
+import type { OverlayPhotoSlot } from '@/lib/event-settings-types';
 import type {
   CanvasElement,
   ElementType,
@@ -1189,8 +1190,9 @@ export function useOverlayEditor() {
     }
   }, [showToast]);
 
-  const renderOverlayPNG = useCallback(async () => {
+  const renderOverlayPNG = useCallback(async (options?: { punchPhotoHoles?: boolean }) => {
     try {
+      const punchPhotoHoles = options?.punchPhotoHoles ?? true;
       const domCanvas = canvasRef.current;
       const displayW = domCanvas?.offsetWidth || 400;
       const displayH = domCanvas?.offsetHeight || 600;
@@ -1208,8 +1210,12 @@ export function useOverlayEditor() {
         return null;
       }
 
-      ctx.fillStyle = stateRef.current.bgColor;
-      ctx.fillRect(0, 0, offscreen.width, offscreen.height);
+      if (stateRef.current.bgColor && stateRef.current.bgColor !== 'transparent') {
+        ctx.fillStyle = stateRef.current.bgColor;
+        ctx.fillRect(0, 0, offscreen.width, offscreen.height);
+      } else {
+        ctx.clearRect(0, 0, offscreen.width, offscreen.height);
+      }
 
       const loadImage = (src: string) =>
         new Promise<HTMLImageElement | null>((resolve) => {
@@ -1220,9 +1226,9 @@ export function useOverlayEditor() {
           img.src = src;
         });
 
-      for (const el of stateRef.current.elements) {
-        if (!el.visible) continue;
+      const extractedPhotoSlots: OverlayPhotoSlot[] = [];
 
+      const drawSingleElement = async (el: CanvasElement) => {
         const x = el.x * scaleX;
         const y = el.y * scaleY;
         const w = el.width * scaleX;
@@ -1241,22 +1247,30 @@ export function useOverlayEditor() {
         }
 
         if (el.type === 'photo') {
-          const slotIdx = el.slotIndex ?? 1;
-          if (stateRef.current.isTestPhotosActive) {
+          const slotIdx = el.slotIndex ?? extractedPhotoSlots.length + 1;
+          extractedPhotoSlots.push({
+            slotIndex: slotIdx,
+            x: Math.max(0, Math.min(100, Number(((x / targetW) * 100).toFixed(3)))),
+            y: Math.max(0, Math.min(100, Number(((y / targetH) * 100).toFixed(3)))),
+            width: Math.max(0.5, Math.min(100, Number(((w / targetW) * 100).toFixed(3)))),
+            height: Math.max(0.5, Math.min(100, Number(((h / targetH) * 100).toFixed(3)))),
+            ...(el.rotation ? { rotation: el.rotation } : {}),
+          });
+
+          if (!punchPhotoHoles && stateRef.current.isTestPhotosActive) {
             const photoUrl = SAMPLE_BOOTH_PHOTOS[(slotIdx - 1) % SAMPLE_BOOTH_PHOTOS.length];
             const img = await loadImage(photoUrl);
             if (img) {
               ctx.drawImage(img, -w / 2, -h / 2, w, h);
             }
           } else {
-            ctx.fillStyle =
-              slotIdx === 1 ? 'rgba(254, 205, 211, 0.7)' : 'rgba(231, 229, 228, 0.7)';
+            // Cut a transparent window through background/frame layers so booth photos show through
+            ctx.save();
+            ctx.shadowColor = 'transparent';
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = '#000000';
             ctx.fillRect(-w / 2, -h / 2, w, h);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = `bold ${Math.round(32 * scaleX)}px Inter, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(String(slotIdx), 0, 0);
+            ctx.restore();
           }
         } else if (el.type === 'image' && el.src) {
           const img = await loadImage(el.src);
@@ -1299,6 +1313,30 @@ export function useOverlayEditor() {
         }
 
         ctx.restore();
+      };
+
+      const visibleElements = stateRef.current.elements.filter((el) => el.visible);
+      if (punchPhotoHoles) {
+        // Draw frame images & shapes first, punch transparent photo windows, then draw text & QR on top
+        for (const el of visibleElements) {
+          if (el.type === 'image' || el.type === 'shape') {
+            await drawSingleElement(el);
+          }
+        }
+        for (const el of visibleElements) {
+          if (el.type === 'photo') {
+            await drawSingleElement(el);
+          }
+        }
+        for (const el of visibleElements) {
+          if (el.type === 'text' || el.type === 'qrcode') {
+            await drawSingleElement(el);
+          }
+        }
+      } else {
+        for (const el of visibleElements) {
+          await drawSingleElement(el);
+        }
       }
 
       const dataUrl = offscreen.toDataURL('image/png');
@@ -1308,8 +1346,11 @@ export function useOverlayEditor() {
           .toLowerCase()
           .replace(/\s+/g, '-') + '.png';
       const dimensions = `${targetW}x${targetH} px`;
+      const photoSlots = extractedPhotoSlots
+        .sort((a, b) => a.slotIndex - b.slotIndex)
+        .map((slot, idx) => ({ ...slot, slotIndex: idx + 1 }));
 
-      return { dataUrl, fileName, dimensions };
+      return { dataUrl, fileName, dimensions, photoSlots };
     } catch {
       showToast('Gagal menyimpan overlay PNG, silakan coba lagi.');
       return null;
