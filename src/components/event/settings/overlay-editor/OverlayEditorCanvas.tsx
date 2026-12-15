@@ -266,9 +266,18 @@ export function OverlayEditorCanvas({
 
       return (
         <div
-          className={`w-full h-full ${bgTint} flex flex-col items-center justify-center text-white/90 font-bold text-2xl pointer-events-none`}
+          style={{
+            backgroundImage:
+              'linear-gradient(45deg, rgba(255,255,255,0.12) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.12) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.12) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.12) 75%)',
+            backgroundSize: '16px 16px',
+            backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0',
+          }}
+          className={`w-full h-full ${bgTint} border border-dashed border-white/60 flex flex-col items-center justify-center text-white/95 font-bold pointer-events-none`}
         >
-          <span>{slotIdx}</span>
+          <span className="text-2xl leading-none drop-shadow">{slotIdx}</span>
+          <span className="text-[9px] uppercase tracking-widest mt-1 px-1.5 py-0.5 rounded bg-black/45 text-white/90">
+            Transparan
+          </span>
         </div>
       );
     }
@@ -381,7 +390,15 @@ export function OverlayEditorCanvas({
           style={{
             width: `${displayCanvasWidth}px`,
             height: `${displayCanvasHeight}px`,
-            backgroundColor: bgColor,
+            ...(bgColor === 'transparent'
+              ? {
+                  backgroundImage:
+                    'linear-gradient(45deg, #3f3f46 25%, transparent 25%), linear-gradient(-45deg, #3f3f46 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #3f3f46 75%), linear-gradient(-45deg, transparent 75%, #3f3f46 75%)',
+                  backgroundSize: '20px 20px',
+                  backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0',
+                  backgroundColor: '#27272a',
+                }
+              : { backgroundColor: bgColor }),
           }}
           className="relative shadow-2xl overflow-hidden"
         >

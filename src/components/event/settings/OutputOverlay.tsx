@@ -13,6 +13,7 @@ import {
   AlertCircle,
   Star,
   ChevronDown,
+  ScanSearch,
 } from "lucide-react";
 import ModalOverlayEditor from "./ModalOverlayEditor";
 import {
@@ -22,7 +23,9 @@ import {
   OUTPUT_ASPECT_RATIOS,
   type OutputAspectRatioPreset,
   type OutputOverlayTemplateItem,
+  type OverlayPhotoSlot,
 } from "@/lib/event-settings-types";
+import { detectOverlayPhotoSlots } from "@/lib/overlay-slot-detector";
 import { dataUrlToBlob, uploadEventImageToR2 } from "@/lib/client-media-upload";
 
 interface OverlayAlbumItem {
@@ -32,6 +35,7 @@ interface OverlayAlbumItem {
   dataUrl: string;
   source: "upload" | "editor";
   favorite?: boolean;
+  photoSlots?: OverlayPhotoSlot[];
 }
 
 interface OutputOverlayProps {
@@ -108,6 +112,7 @@ function getOverlayAlbumSnapshot(): OverlayAlbumItem[] {
         dataUrl: item.dataUrl as string,
         source: item.source === "editor" ? "editor" : "upload",
         favorite: Boolean((item as { favorite?: unknown }).favorite),
+        ...(Array.isArray(item.photoSlots) ? { photoSlots: item.photoSlots } : {}),
       }));
     return cachedParsedOverlayAlbum;
   } catch {
@@ -135,7 +140,8 @@ function createOverlayAlbumItem(
   url: string,
   name: string,
   dimensions: string,
-  source: "upload" | "editor"
+  source: "upload" | "editor",
+  photoSlots?: OverlayPhotoSlot[]
 ): OutputOverlayTemplateItem {
   return {
     id: `${source}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -144,6 +150,7 @@ function createOverlayAlbumItem(
     url,
     source,
     favorite: false,
+    ...(photoSlots && photoSlots.length > 0 ? { photoSlots } : {}),
   };
 }
 
@@ -197,8 +204,10 @@ export default function OutputOverlay({
   const [editingNameValue, setEditingNameValue] = useState("");
   const [focusedOverlayId, setFocusedOverlayId] = useState<string | null>(null);
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  const [isScanningSlots, setIsScanningSlots] = useState(false);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const autoScannedUrlsRef = useRef<Set<string>>(new Set());
 
   const localAlbumSnapshots = useSyncExternalStore(
     subscribeOverlayAlbum,
@@ -221,6 +230,7 @@ export default function OutputOverlay({
           url: localItem.dataUrl,
           source: localItem.source,
           favorite: Boolean(localItem.favorite),
+          ...(localItem.photoSlots ? { photoSlots: localItem.photoSlots } : {}),
         });
       }
     }
@@ -245,6 +255,51 @@ export default function OutputOverlay({
     const timer = setTimeout(() => setTemplateNotice(null), 2600);
     return () => clearTimeout(timer);
   }, [templateNotice]);
+
+  // Auto-scan legacy templates in Settings once and persist photoSlots (including 0-slot results) to DB
+  useEffect(() => {
+    const dbItems = Array.isArray(customOverlays) ? customOverlays : [];
+    const pending = dbItems.filter(
+      (item) =>
+        Boolean(item.url) &&
+        item.photoSlots === undefined &&
+        !autoScannedUrlsRef.current.has(item.url)
+    );
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      const scannedMap = new Map<string, OverlayPhotoSlot[]>();
+      for (const item of pending) {
+        if (cancelled) return;
+        autoScannedUrlsRef.current.add(item.url);
+        try {
+          const detected = await detectOverlayPhotoSlots({
+            imageUrl: item.url,
+            eventCode,
+          });
+          scannedMap.set(item.url, detected.slots);
+        } catch {
+          // Leave unscanned on network/load error so user can retry via Scan button
+        }
+      }
+      if (cancelled || scannedMap.size === 0) return;
+      const updated = dbItems.map((item) =>
+        scannedMap.has(item.url)
+          ? { ...item, photoSlots: scannedMap.get(item.url) }
+          : item
+      );
+      if (onPersistCustomOverlays) {
+        await onPersistCustomOverlays(updated);
+      } else if (onCustomOverlaysChange) {
+        onCustomOverlaysChange(updated);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [customOverlays, eventCode, onCustomOverlaysChange, onPersistCustomOverlays]);
 
   const persistUpdatedOverlayList = async (
     targetItem: OutputOverlayTemplateItem,
@@ -290,6 +345,7 @@ export default function OutputOverlay({
           ...entry,
           name: updated.name,
           favorite: Boolean(updated.favorite),
+          ...(updated.photoSlots ? { photoSlots: updated.photoSlots } : {}),
         };
       });
       writeOverlayAlbumStorage(nextLocal);
@@ -310,6 +366,11 @@ export default function OutputOverlay({
       ...entry,
       favorite: nextFav,
     }));
+    if (nextFav && Array.isArray(item.photoSlots) && item.photoSlots.length === 0) {
+      setOverlayUploadError(
+        `Template "${item.name}" memiliki 0 area transparan. Pastikan template memiliki area transparan agar bisa dipakai di Screen Konvensional.`
+      );
+    }
     setTemplateNotice(
       nextFav
         ? `"${item.name}" ditandai Favorit ★ (tampil di Kiosk)`
@@ -357,15 +418,61 @@ export default function OutputOverlay({
     setTemplateNotice(`Nama template diperbarui menjadi "${finalName}"`);
   };
 
+  const handleScanOverlaySlots = async (item: OutputOverlayTemplateItem) => {
+    if (isScanningSlots) return;
+    setOverlayUploadError(null);
+    setIsScanningSlots(true);
+    try {
+      const detected = await detectOverlayPhotoSlots({
+        imageUrl: item.url,
+        eventCode,
+      });
+      await persistUpdatedOverlayList(item, (entry) => ({
+        ...entry,
+        photoSlots: detected.slots,
+      }));
+      if (detected.slots.length === 0) {
+        setOverlayUploadError(
+          `Template "${item.name}" tidak memiliki area transparan (0 kotak). Pastikan Template memiliki area transparan.`
+        );
+        return;
+      }
+      setTemplateNotice(
+        `Terdeteksi ${detected.slots.length} kotak foto pada "${item.name}"`
+      );
+    } catch {
+      setOverlayUploadError(
+        "Gagal memuat atau memindai file PNG template. Periksa koneksi / CORS."
+      );
+    } finally {
+      setIsScanningSlots(false);
+    }
+  };
+
   const uploadAndApplyOverlayBlob = async (
     blob: Blob,
     name: string,
     dimensions: string,
     source: "upload" | "editor",
-    fallbackDataUrl?: string
+    fallbackDataUrl?: string,
+    explicitPhotoSlots?: OverlayPhotoSlot[]
   ) => {
     setOverlayUploadError(null);
     const dims = dimensions || `${outputWidth}x${outputHeight} px`;
+
+    let resolvedSlots: OverlayPhotoSlot[] | undefined =
+      Array.isArray(explicitPhotoSlots) ? explicitPhotoSlots : undefined;
+    if (resolvedSlots === undefined && fallbackDataUrl) {
+      try {
+        const detected = await detectOverlayPhotoSlots({
+          imageUrl: fallbackDataUrl,
+          eventCode,
+        });
+        resolvedSlots = detected.slots;
+      } catch {
+        // Leave undefined on read error
+      }
+    }
 
     if (eventCode) {
       setIsUploadingOverlay(true);
@@ -385,17 +492,36 @@ export default function OutputOverlay({
           throw new Error("URL overlay dari Cloudflare R2 tidak tersedia.");
         }
 
-        if (Array.isArray(res.customOverlays) && onCustomOverlaysChange) {
-          onCustomOverlaysChange(res.customOverlays);
+        const baseList = Array.isArray(res.customOverlays)
+          ? res.customOverlays
+          : [
+              res.overlayItem ??
+                createOverlayAlbumItem(uploadedUrl, name, dims, source, resolvedSlots),
+              ...(Array.isArray(customOverlays) ? customOverlays : []).filter(
+                (item) => item.url !== uploadedUrl
+              ),
+            ];
+
+        const nextListWithSlots = resolvedSlots
+          ? baseList.map((item) =>
+              item.url === uploadedUrl ? { ...item, photoSlots: resolvedSlots } : item
+            )
+          : baseList;
+
+        if (resolvedSlots && onPersistCustomOverlays) {
+          await onPersistCustomOverlays(nextListWithSlots);
         } else if (onCustomOverlaysChange) {
-          const nextItem =
-            res.overlayItem ??
-            createOverlayAlbumItem(uploadedUrl, name, dims, source);
-          const base = Array.isArray(customOverlays) ? customOverlays : [];
-          onCustomOverlaysChange([
-            nextItem,
-            ...base.filter((item) => item.url !== uploadedUrl),
-          ]);
+          onCustomOverlaysChange(nextListWithSlots);
+        }
+
+        if (resolvedSlots !== undefined) {
+          if (resolvedSlots.length === 0) {
+            setOverlayUploadError(
+              `Template "${name || "overlay_template.png"}" memiliki 0 area foto transparan. Pastikan Template memiliki area transparan.`
+            );
+          } else {
+            setTemplateNotice(`Terdeteksi ${resolvedSlots.length} kotak foto pada template`);
+          }
         }
 
         if (onOverlayApplied) {
@@ -415,7 +541,13 @@ export default function OutputOverlay({
     }
 
     if (fallbackDataUrl) {
-      const newItem = createOverlayAlbumItem(fallbackDataUrl, name, dims, source);
+      const newItem = createOverlayAlbumItem(
+        fallbackDataUrl,
+        name,
+        dims,
+        source,
+        resolvedSlots
+      );
       const customs = localAlbumSnapshots.filter(
         (item) => item.dataUrl !== fallbackDataUrl
       );
@@ -426,6 +558,7 @@ export default function OutputOverlay({
           dimensions: newItem.dimensions,
           dataUrl: newItem.url,
           source: newItem.source,
+          ...(resolvedSlots ? { photoSlots: resolvedSlots } : {}),
         },
         ...customs,
       ]);
@@ -909,6 +1042,19 @@ export default function OutputOverlay({
                     alt={previewItem.name}
                     className="relative z-10 w-full h-full object-contain"
                   />
+                  {/* Indikator Nomor Kotak Foto Terdeteksi */}
+                  {previewItem.photoSlots?.map((slot) => (
+                    <div
+                      key={slot.slotIndex}
+                      style={{
+                        left: `${slot.x + slot.width / 2}%`,
+                        top: `${slot.y + slot.height / 2}%`,
+                      }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 z-20 w-6 h-6 rounded-full bg-purple-600/90 border border-white/80 text-white text-[10px] font-bold flex items-center justify-center shadow-lg"
+                    >
+                      {slot.slotIndex}
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center pointer-events-none">
@@ -922,18 +1068,37 @@ export default function OutputOverlay({
               )}
 
               {/* Footer Gradient & Nama Template */}
-              <div className="relative z-20 bg-gradient-to-t from-black/95 via-black/65 to-transparent pt-8 pb-3 px-3.5">
-                <p className="text-xs font-semibold tracking-wide text-white truncate">
-                  {previewItem
-                    ? `${previewItem.name} - ${
-                        previewItem.source === "editor" ? "EDITOR" : "UPLOAD"
-                      }`
-                    : "BELUM ADA TEMPLATE"}
-                </p>
-                {previewItem?.dimensions && (
-                  <p className="text-[10px] text-purple-200/80 truncate mt-0.5">
-                    {previewItem.dimensions}
+              <div className="relative z-20 bg-gradient-to-t from-black/95 via-black/65 to-transparent pt-8 pb-3 px-3.5 flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold tracking-wide text-white truncate">
+                    {previewItem
+                      ? `${previewItem.name} - ${
+                          previewItem.source === "editor" ? "EDITOR" : "UPLOAD"
+                        }`
+                      : "BELUM ADA TEMPLATE"}
                   </p>
+                  <p className="text-[10px] text-purple-200/80 truncate mt-0.5">
+                    {previewItem?.dimensions || ""}
+                    {Array.isArray(previewItem?.photoSlots)
+                      ? `${previewItem?.dimensions ? " • " : ""}${previewItem.photoSlots.length} Kotak Foto`
+                      : ""}
+                  </p>
+                </div>
+                {previewItem && (
+                  <button
+                    type="button"
+                    disabled={isScanningSlots}
+                    onClick={() => void handleScanOverlaySlots(previewItem)}
+                    title="Deteksi / Scan ulang jumlah kotak transparan"
+                    className="px-2 py-1 rounded-md bg-black/80 hover:bg-purple-700/80 border border-white/20 text-[10px] font-semibold text-purple-200 flex items-center gap-1 shrink-0 cursor-pointer transition disabled:opacity-50"
+                  >
+                    {isScanningSlots ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <ScanSearch className="w-3 h-3" />
+                    )}
+                    <span>Scan</span>
+                  </button>
                 )}
               </div>
             </div>
@@ -1125,8 +1290,22 @@ export default function OutputOverlay({
                             </span>
                           </div>
 
-                          {/* Status Aktif & Tombol Hapus */}
+                          {/* Status Aktif & Jumlah Kotak & Tombol Hapus */}
                           <div className="flex items-center gap-1.5 shrink-0">
+                            {Array.isArray(item.photoSlots) ? (
+                              item.photoSlots.length > 0 ? (
+                                <span className="px-1.5 py-0.5 rounded bg-purple-950/80 border border-purple-500/40 text-[10px] font-semibold text-purple-200">
+                                  {item.photoSlots.length} Kotak
+                                </span>
+                              ) : (
+                                <span
+                                  title="Area transparan tidak terdeteksi"
+                                  className="px-1.5 py-0.5 rounded bg-rose-950/80 border border-rose-500/40 text-[10px] font-semibold text-rose-200"
+                                >
+                                  0 Kotak
+                                </span>
+                              )
+                            ) : null}
                             {isApplied && (
                               <span
                                 title="Template aktif dipakai output"
@@ -1210,9 +1389,21 @@ export default function OutputOverlay({
       <ModalOverlayEditor
         isOpen={isAdvancedEditorOpen}
         onClose={() => setIsAdvancedEditorOpen(false)}
-        onApply={(dataUrl: string, name: string, dimensions: string) => {
+        onApply={(
+          dataUrl: string,
+          name: string,
+          dimensions: string,
+          photoSlots?: OverlayPhotoSlot[]
+        ) => {
           const blob = dataUrlToBlob(dataUrl);
-          void uploadAndApplyOverlayBlob(blob, name, dimensions, "editor", dataUrl);
+          void uploadAndApplyOverlayBlob(
+            blob,
+            name,
+            dimensions,
+            "editor",
+            dataUrl,
+            photoSlots
+          );
         }}
         initialWidth={outputWidth}
         initialHeight={outputHeight}

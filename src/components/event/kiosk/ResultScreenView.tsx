@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -59,7 +59,10 @@ export default function ResultScreenView({
   onRetake,
   onFinishSession,
 }: ResultScreenViewProps) {
-  const shots = capturedShots.length > 0 ? capturedShots : [photoUrl];
+  const shots = useMemo(
+    () => (capturedShots.length > 0 ? capturedShots : [photoUrl]),
+    [capturedShots, photoUrl]
+  );
   const [selectedShotIdx, setSelectedShotIdx] = useState(0);
   const [isShowingOriginal, setIsShowingOriginal] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -121,6 +124,7 @@ export default function ResultScreenView({
         const finalDataUrl = await compositeOutputImage({
           eventCode,
           sourceUrl: displayedPhotoUrl,
+          shots: !isShowingOriginal ? shots : undefined,
           outputConfig,
           format: targetFormat,
           includeOverlay: !isShowingOriginal,
@@ -168,6 +172,7 @@ export default function ResultScreenView({
       isDownloading,
       isShowingOriginal,
       outputConfig,
+      shots,
       showNotice,
     ]
   );
@@ -233,6 +238,7 @@ export default function ResultScreenView({
       const printableUrl = await compositeOutputImage({
         eventCode,
         sourceUrl: sourceToPrint,
+        shots: !shouldPrintOrig ? shots : undefined,
         outputConfig,
         format: 'PNG',
         includeOverlay: !shouldPrintOrig,
@@ -406,9 +412,16 @@ export default function ResultScreenView({
   // Maximize photo display area according to Guest Download Page Result Box Size & Aspect Ratio
   const aspectW = outputConfig.outputWidth || 1205;
   const aspectH = outputConfig.outputHeight || 1795;
+  const activeSlots =
+    !isShowingOriginal &&
+    Array.isArray(outputConfig.photoSlots) &&
+    outputConfig.photoSlots.length > 0
+      ? outputConfig.photoSlots
+      : null;
+
   const hasBelowActionBar =
     guestConfig.actionPlacement === 'below' && actionButtons.length > 0;
-  const hasMultiShots = shots.length > 1;
+  const hasMultiShots = shots.length > 1 && !activeSlots;
   const baseMaxVh = 78 - (hasBelowActionBar ? 6 : 0) - (hasMultiShots ? 7 : 0);
   const targetVh = Number((baseMaxVh * boxScaleRatio).toFixed(2));
   const targetVw = Math.round(94 * boxScaleRatio);
@@ -448,7 +461,31 @@ export default function ResultScreenView({
             }`}
           />
 
-          {displayedPhotoUrl ? (
+          {activeSlots ? (
+            activeSlots.map((slot, idx) => {
+              const slotSrc =
+                shots[idx] ?? shots[shots.length - 1] ?? displayedPhotoUrl;
+              if (!slotSrc) return null;
+              return (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={slot.slotIndex}
+                  src={slotSrc}
+                  alt={`Slot ${slot.slotIndex}`}
+                  style={{
+                    left: `${slot.x}%`,
+                    top: `${slot.y}%`,
+                    width: `${slot.width}%`,
+                    height: `${slot.height}%`,
+                    transform: slot.rotation
+                      ? `rotate(${slot.rotation}deg)`
+                      : undefined,
+                  }}
+                  className="absolute object-cover z-0"
+                />
+              );
+            })
+          ) : displayedPhotoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={displayedPhotoUrl}

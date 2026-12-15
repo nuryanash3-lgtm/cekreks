@@ -338,6 +338,15 @@ export const OUTPUT_ASPECT_RATIOS = [
 export type OutputAspectRatioPreset = (typeof OUTPUT_ASPECT_RATIOS)[number];
 export type OutputAspectRatioValue = OutputAspectRatioPreset["ratio"];
 
+export interface OverlayPhotoSlot {
+  slotIndex: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation?: number;
+}
+
 export interface OutputOverlayTemplateItem {
   id: string;
   name: string;
@@ -346,6 +355,7 @@ export interface OutputOverlayTemplateItem {
   source: "upload" | "editor";
   favorite?: boolean;
   createdAt?: string;
+  photoSlots?: OverlayPhotoSlot[];
 }
 
 export interface EventOutputConfig {
@@ -357,6 +367,7 @@ export interface EventOutputConfig {
   overlayName: string;
   overlayDimensions: string;
   customOverlays: OutputOverlayTemplateItem[];
+  photoSlots?: OverlayPhotoSlot[];
 }
 
 export const DEFAULT_EVENT_OUTPUT_CONFIG: EventOutputConfig = {
@@ -374,6 +385,51 @@ export function getOutputRatioPreset(
   ratio: string
 ): OutputAspectRatioPreset | undefined {
   return OUTPUT_ASPECT_RATIOS.find((item) => item.ratio === ratio);
+}
+
+export function normalizeOverlayPhotoSlots(
+  raw: unknown
+): OverlayPhotoSlot[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const slots: OverlayPhotoSlot[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    const x = Number(item.x);
+    const y = Number(item.y);
+    const width = Number(item.width);
+    const height = Number(item.height);
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !Number.isFinite(width) ||
+      !Number.isFinite(height) ||
+      width <= 0 ||
+      height <= 0
+    ) {
+      continue;
+    }
+    const rawIdx = Number(item.slotIndex);
+    const slotIndex =
+      Number.isFinite(rawIdx) && rawIdx >= 1
+        ? Math.round(rawIdx)
+        : slots.length + 1;
+    const rotation = Number(item.rotation);
+    slots.push({
+      slotIndex,
+      x: Math.max(0, Math.min(100, Number(x.toFixed(3)))),
+      y: Math.max(0, Math.min(100, Number(y.toFixed(3)))),
+      width: Math.max(0.5, Math.min(100, Number(width.toFixed(3)))),
+      height: Math.max(0.5, Math.min(100, Number(height.toFixed(3)))),
+      ...(Number.isFinite(rotation) && rotation !== 0
+        ? { rotation: Number(rotation.toFixed(2)) }
+        : {}),
+    });
+  }
+  if (slots.length === 0) return [];
+  return slots
+    .sort((a, b) => a.slotIndex - b.slotIndex)
+    .map((slot, idx) => ({ ...slot, slotIndex: idx + 1 }));
 }
 
 function normalizeCustomOverlays(raw: unknown): OutputOverlayTemplateItem[] {
@@ -406,6 +462,7 @@ function normalizeCustomOverlays(raw: unknown): OutputOverlayTemplateItem[] {
     const favorite = Boolean(item.favorite);
     const createdAt =
       typeof item.createdAt === "string" ? item.createdAt : undefined;
+    const photoSlots = normalizeOverlayPhotoSlots(item.photoSlots);
 
     items.push({
       id,
@@ -415,6 +472,7 @@ function normalizeCustomOverlays(raw: unknown): OutputOverlayTemplateItem[] {
       source,
       favorite,
       ...(createdAt ? { createdAt } : {}),
+      ...(photoSlots ? { photoSlots } : {}),
     });
   }
 
@@ -456,6 +514,7 @@ export function normalizeOutputConfig(raw: unknown): EventOutputConfig {
       ? obj.overlayDimensions.trim().slice(0, 60)
       : "";
   const customOverlays = normalizeCustomOverlays(obj.customOverlays);
+  const photoSlots = normalizeOverlayPhotoSlots(obj.photoSlots);
 
   return {
     aspectRatio: preset.ratio,
@@ -466,6 +525,7 @@ export function normalizeOutputConfig(raw: unknown): EventOutputConfig {
     overlayName,
     overlayDimensions,
     customOverlays,
+    ...(photoSlots ? { photoSlots } : {}),
   };
 }
 

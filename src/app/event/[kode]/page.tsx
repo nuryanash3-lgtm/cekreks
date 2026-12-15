@@ -36,8 +36,13 @@ import {
   type GuestDownloadConfig,
   type LogoPositionType,
   type OutputOverlayTemplateItem,
+  type OverlayPhotoSlot,
   type ScreenKonvensionalConfig,
 } from '@/lib/event-settings-types';
+import {
+  detectOverlayPhotoSlots,
+  parseOverlayDimensions,
+} from '@/lib/overlay-slot-detector';
 import {
   type ConceptSelectionNodeSettings,
   DEFAULT_FLOW_EDGES,
@@ -174,6 +179,16 @@ export default function PhotoboothLaunchingPage() {
   const [activeTemplateIndex, setActiveTemplateIndex] = useState<number>(0);
   const [selectedTemplateOverlay, setSelectedTemplateOverlay] =
     useState<OutputOverlayTemplateItem | null>(null);
+  const [detectedTemplateSlotsMap, setDetectedTemplateSlotsMap] = useState<
+    Record<string, OverlayPhotoSlot[]>
+  >({});
+  const [templateScanErrors, setTemplateScanErrors] = useState<
+    Record<string, string>
+  >({});
+  const [templateSelectionWarning, setTemplateSelectionWarning] = useState<
+    string | null
+  >(null);
+  const [isConfirmingTemplate, setIsConfirmingTemplate] = useState<boolean>(false);
 
   // --- STATE KAMERA & CAPTURE ---
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -219,19 +234,109 @@ export default function PhotoboothLaunchingPage() {
         starredTemplates[0]
       : null;
 
-  const effectiveOutputConfig: EventOutputConfig = useMemo(
-    () =>
-      selectedTemplateOverlay
-        ? {
-            ...outputConfig,
-            overlayUrl: selectedTemplateOverlay.url,
-            overlayName: selectedTemplateOverlay.name,
-            overlayDimensions:
-              selectedTemplateOverlay.dimensions || outputConfig.overlayDimensions,
-          }
-        : outputConfig,
-    [outputConfig, selectedTemplateOverlay]
+  const getResolvedTemplateSlots = useCallback(
+    (tpl: OutputOverlayTemplateItem | null | undefined): OverlayPhotoSlot[] | undefined => {
+      if (!tpl) return undefined;
+      if (Array.isArray(tpl.photoSlots)) return tpl.photoSlots;
+      return detectedTemplateSlotsMap[tpl.url];
+    },
+    [detectedTemplateSlotsMap]
   );
+
+  // Auto-detect transparent photo slots for templates that have not been scanned yet
+  useEffect(() => {
+    if (!kode) return;
+    const candidates: OutputOverlayTemplateItem[] = [
+      ...starredTemplates,
+      ...outputConfig.customOverlays.filter((item) => item.url === outputConfig.overlayUrl),
+    ];
+    const pending = candidates.filter(
+      (item, idx, arr) =>
+        Boolean(item.url) &&
+        item.photoSlots === undefined &&
+        detectedTemplateSlotsMap[item.url] === undefined &&
+        !templateScanErrors[item.url] &&
+        arr.findIndex((x) => x.url === item.url) === idx
+    );
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      for (const item of pending) {
+        if (cancelled) return;
+        try {
+          const res = await detectOverlayPhotoSlots({
+            imageUrl: item.url,
+            eventCode: kode,
+          });
+          if (!cancelled) {
+            setDetectedTemplateSlotsMap((prev) =>
+              prev[item.url] !== undefined ? prev : { ...prev, [item.url]: res.slots }
+            );
+          }
+        } catch (err) {
+          if (!cancelled) {
+            setTemplateScanErrors((prev) => ({
+              ...prev,
+              [item.url]:
+                err instanceof Error
+                  ? err.message
+                  : 'Gagal memuat file PNG template.',
+            }));
+          }
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    detectedTemplateSlotsMap,
+    kode,
+    outputConfig.customOverlays,
+    outputConfig.overlayUrl,
+    starredTemplates,
+    templateScanErrors,
+  ]);
+
+  const effectiveOutputConfig: EventOutputConfig = useMemo(() => {
+    if (selectedTemplateOverlay) {
+      const resolvedSlots = getResolvedTemplateSlots(selectedTemplateOverlay);
+      const parsedDims = parseOverlayDimensions(
+        selectedTemplateOverlay.dimensions,
+        outputConfig.outputWidth,
+        outputConfig.outputHeight
+      );
+      return {
+        ...outputConfig,
+        outputWidth: parsedDims.width,
+        outputHeight: parsedDims.height,
+        overlayUrl: selectedTemplateOverlay.url,
+        overlayName: selectedTemplateOverlay.name,
+        overlayDimensions:
+          selectedTemplateOverlay.dimensions || outputConfig.overlayDimensions,
+        ...(resolvedSlots ? { photoSlots: resolvedSlots } : {}),
+      };
+    }
+
+    const matchedActive = outputConfig.overlayUrl
+      ? outputConfig.customOverlays.find((item) => item.url === outputConfig.overlayUrl)
+      : undefined;
+    const resolvedActiveSlots =
+      getResolvedTemplateSlots(matchedActive) ?? outputConfig.photoSlots;
+    const parsedActiveDims = parseOverlayDimensions(
+      matchedActive?.dimensions || outputConfig.overlayDimensions,
+      outputConfig.outputWidth,
+      outputConfig.outputHeight
+    );
+    return {
+      ...outputConfig,
+      outputWidth: parsedActiveDims.width,
+      outputHeight: parsedActiveDims.height,
+      ...(resolvedActiveSlots ? { photoSlots: resolvedActiveSlots } : {}),
+    };
+  }, [getResolvedTemplateSlots, outputConfig, selectedTemplateOverlay]);
 
   const activeNode =
     flowNodes.find((n) => n.id === activeNodeId) ?? null;
@@ -799,6 +904,7 @@ export default function PhotoboothLaunchingPage() {
   const saveBoothResultToDb = useCallback(
     async (params: {
       resultImageUrl: string;
+      shots?: string[];
       originalImageUrl?: string | null;
       conceptId?: string | null;
       conceptTitle: string;
@@ -809,6 +915,7 @@ export default function PhotoboothLaunchingPage() {
       if (!kode) return null;
       const {
         resultImageUrl,
+        shots,
         originalImageUrl = null,
         conceptId = null,
         conceptTitle,
@@ -822,6 +929,7 @@ export default function PhotoboothLaunchingPage() {
         uploadableResult = await compositeOutputImage({
           eventCode: kode,
           sourceUrl: resultImageUrl,
+          shots,
           outputConfig: effectiveOutputConfig,
           format: 'JPG',
           includeOverlay,
@@ -1041,6 +1149,7 @@ export default function PhotoboothLaunchingPage() {
 
     void saveBoothResultToDb({
       resultImageUrl: primaryPhoto,
+      shots,
       originalImageUrl: primaryPhoto,
       conceptTitle: `KONVENSIONAL (${screenConfig.activeMode.toUpperCase()})`,
     });
@@ -2058,11 +2167,16 @@ export default function PhotoboothLaunchingPage() {
                     {starredTemplates.map((tpl, idx) => {
                       const isSelected =
                         activeTemplate?.id === tpl.id && activeTemplate?.url === tpl.url;
+                      const tplSlots = getResolvedTemplateSlots(tpl);
+                      const scanErr = templateScanErrors[tpl.url];
                       return (
                         <button
                           key={tpl.id}
                           type="button"
-                          onClick={() => setActiveTemplateIndex(idx)}
+                          onClick={() => {
+                            setActiveTemplateIndex(idx);
+                            setTemplateSelectionWarning(null);
+                          }}
                           style={{
                             aspectRatio: `${outputConfig.outputWidth || 1205} / ${
                               outputConfig.outputHeight || 1795
@@ -2089,7 +2203,26 @@ export default function PhotoboothLaunchingPage() {
                             className="absolute inset-0 w-full h-full object-contain z-10 pointer-events-none"
                           />
 
-                          <div className="relative z-20 p-2.5 flex justify-end">
+                          <div className="relative z-20 p-2.5 flex justify-between items-start gap-2">
+                            {Array.isArray(tplSlots) ? (
+                              tplSlots.length > 0 ? (
+                                <span className="px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-md border border-white/15 text-[10px] font-semibold text-purple-200 flex items-center gap-1">
+                                  <Camera className="w-3 h-3 text-purple-300" />
+                                  <span>{tplSlots.length} Kotak</span>
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-md bg-rose-950/90 backdrop-blur-md border border-rose-400/50 text-[10px] font-semibold text-rose-200 flex items-center gap-1">
+                                  <TriangleAlert className="w-3 h-3 text-rose-300" />
+                                  <span>0 Kotak</span>
+                                </span>
+                              )
+                            ) : scanErr ? (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-950/90 backdrop-blur-md border border-amber-400/50 text-[10px] font-semibold text-amber-200">
+                                Gagal Scan
+                              </span>
+                            ) : (
+                              <span />
+                            )}
                             {isSelected && (
                               <span className="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center shadow-[0_0_12px_rgba(168,85,247,0.8)]">
                                 <Check className="w-3.5 h-3.5 stroke-[3]" />
@@ -2113,14 +2246,79 @@ export default function PhotoboothLaunchingPage() {
                   </div>
                 </div>
 
+                {templateSelectionWarning && (
+                  <div className="max-w-lg w-full rounded-xl border border-rose-500/50 bg-rose-950/70 px-4 py-2.5 text-xs text-rose-200 flex items-center justify-center gap-2">
+                    <TriangleAlert className="w-4 h-4 text-rose-400 shrink-0" />
+                    <span>{templateSelectionWarning}</span>
+                  </div>
+                )}
+
                 <button
                   type="button"
+                  disabled={isConfirmingTemplate}
                   onClick={() => {
-                    setSelectedTemplateOverlay(activeTemplate);
-                    advanceFromCurrentNode();
+                    void (async () => {
+                      setTemplateSelectionWarning(null);
+                      if (!activeTemplate) {
+                        setSelectedTemplateOverlay(null);
+                        advanceFromCurrentNode();
+                        return;
+                      }
+                      let resolved = getResolvedTemplateSlots(activeTemplate);
+                      if (resolved === undefined) {
+                        setIsConfirmingTemplate(true);
+                        try {
+                          const scan = await detectOverlayPhotoSlots({
+                            imageUrl: activeTemplate.url,
+                            eventCode: kode || '',
+                          });
+                          resolved = scan.slots;
+                          setDetectedTemplateSlotsMap((prev) => ({
+                            ...prev,
+                            [activeTemplate.url]: scan.slots,
+                          }));
+                          setTemplateScanErrors((prev) => {
+                            const next = { ...prev };
+                            delete next[activeTemplate.url];
+                            return next;
+                          });
+                        } catch (err) {
+                          const msg =
+                            err instanceof Error
+                              ? err.message
+                              : 'Gagal memuat gambar PNG template.';
+                          setTemplateScanErrors((prev) => ({
+                            ...prev,
+                            [activeTemplate.url]: msg,
+                          }));
+                          setTemplateSelectionWarning(
+                            `Gagal membaca template "${activeTemplate.name}". Periksa koneksi / CORS R2 atau coba pilih template lain.`
+                          );
+                          return;
+                        } finally {
+                          setIsConfirmingTemplate(false);
+                        }
+                      }
+
+                      if (!resolved || resolved.length === 0) {
+                        setTemplateSelectionWarning(
+                          `Template "${activeTemplate.name}" memiliki 0 slot foto. Pastikan Template memiliki area transparan atau pilih template lain.`
+                        );
+                        return;
+                      }
+
+                      setSelectedTemplateOverlay({
+                        ...activeTemplate,
+                        photoSlots: resolved,
+                      });
+                      advanceFromCurrentNode();
+                    })();
                   }}
-                  className="py-3 px-8 neon-btn-purple text-white font-tech font-bold text-sm tracking-widest uppercase rounded-md transition transform hover:scale-105 inline-flex items-center gap-2 cursor-pointer"
+                  className="py-3 px-8 neon-btn-purple text-white font-tech font-bold text-sm tracking-widest uppercase rounded-md transition transform hover:scale-105 inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
                 >
+                  {isConfirmingTemplate ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : null}
                   <span>CONFIRM TEMPLATE</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
@@ -2279,13 +2477,32 @@ export default function PhotoboothLaunchingPage() {
           </section>
         ) : activeNode.type === 'SCREEN_KONVENSIONAL' ? (
           /* 4. SCREEN KONVENSIONAL NODE (Dari Menu Screen Konvensional) */
-          <ScreenKonvensionalRunner
-            config={screenConfig}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={() => void toggleFullScreen()}
-            onBack={handleGoBack}
-            onComplete={handleKonvensionalComplete}
-          />
+          (() => {
+            const parsedDims = parseOverlayDimensions(
+              effectiveOutputConfig.overlayDimensions,
+              effectiveOutputConfig.outputWidth,
+              effectiveOutputConfig.outputHeight
+            );
+            const activeOverlayUrl = effectiveOutputConfig.overlayUrl || '';
+            const activeScanError = activeOverlayUrl
+              ? templateScanErrors[activeOverlayUrl] ?? null
+              : null;
+            return (
+              <ScreenKonvensionalRunner
+                config={screenConfig}
+                photoSlots={effectiveOutputConfig.photoSlots}
+                hasTemplateOverlay={Boolean(activeOverlayUrl)}
+                slotScanError={activeScanError}
+                outputWidth={parsedDims.width}
+                outputHeight={parsedDims.height}
+                templateName={effectiveOutputConfig.overlayName || undefined}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={() => void toggleFullScreen()}
+                onBack={handleGoBack}
+                onComplete={handleKonvensionalComplete}
+              />
+            );
+          })()
         ) : activeNode.type === 'AI_PROCESSING' ? (
           /* 5. AI PROCESSING NODE (Loading Bar + Persentase Default) */
           <section className="w-full max-w-lg flex flex-col items-center justify-center text-center space-y-6 bg-[#0d0b14]/90 border border-purple-500/30 rounded-3xl p-8 md:p-10 shadow-[0_0_50px_rgba(168,85,247,0.2)]">

@@ -1,4 +1,4 @@
-import type { EventOutputConfig } from "@/lib/event-settings-types";
+import type { EventOutputConfig, OverlayPhotoSlot } from "@/lib/event-settings-types";
 
 export interface GalleryPhotoItem {
   id: string;
@@ -61,13 +61,60 @@ export async function loadCorsSafeImage(
   }
 }
 
+function drawImageCoverInRect(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  rotationDeg = 0,
+  filterCss?: string
+): void {
+  const imgAspect = img.width / Math.max(1, img.height);
+  const rectAspect = dw / Math.max(1, dh);
+
+  let drawW = dw;
+  let drawH = dh;
+  let offsetX = -dw / 2;
+  let offsetY = -dh / 2;
+
+  if (imgAspect > rectAspect) {
+    drawH = dh;
+    drawW = dh * imgAspect;
+    offsetX = -drawW / 2;
+    offsetY = -dh / 2;
+  } else {
+    drawW = dw;
+    drawH = dw / imgAspect;
+    offsetX = -dw / 2;
+    offsetY = -drawH / 2;
+  }
+
+  ctx.save();
+  ctx.translate(dx + dw / 2, dy + dh / 2);
+  if (rotationDeg) {
+    ctx.rotate((rotationDeg * Math.PI) / 180);
+  }
+  ctx.beginPath();
+  ctx.rect(-dw / 2, -dh / 2, dw, dh);
+  ctx.clip();
+  if (filterCss && filterCss !== "none") {
+    ctx.filter = filterCss;
+  }
+  ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+  ctx.restore();
+}
+
 /**
- * Renders a photo onto the event's configured output aspect ratio canvas,
- * optionally applying a CSS filter and compositing the output PNG overlay.
+ * Renders one or more captured photos onto the event's configured output canvas,
+ * mapping each shot into its template slot when `photoSlots` are present,
+ * and compositing the output PNG overlay on top.
  */
 export async function compositeOutputImage(params: {
   eventCode: string;
   sourceUrl: string;
+  shots?: string[];
   outputConfig: EventOutputConfig;
   format?: "JPG" | "PNG" | "WEBP";
   includeOverlay?: boolean;
@@ -77,6 +124,7 @@ export async function compositeOutputImage(params: {
   const {
     eventCode,
     sourceUrl,
+    shots,
     outputConfig,
     format = "JPG",
     includeOverlay = true,
@@ -98,30 +146,47 @@ export async function compositeOutputImage(params: {
   ctx.fillStyle = "#09090d";
   ctx.fillRect(0, 0, targetW, targetH);
 
-  const baseImg = await loadCorsSafeImage(eventCode, sourceUrl);
-  const imgAspect = baseImg.width / Math.max(1, baseImg.height);
-  const canvasAspect = targetW / targetH;
-  let drawW = targetW;
-  let drawH = targetH;
-  let offsetX = 0;
-  let offsetY = 0;
+  const slots: OverlayPhotoSlot[] =
+    includeOverlay && Array.isArray(outputConfig.photoSlots)
+      ? outputConfig.photoSlots
+      : [];
 
-  if (imgAspect > canvasAspect) {
-    drawH = targetH;
-    drawW = targetH * imgAspect;
-    offsetX = (targetW - drawW) / 2;
+  if (slots.length > 0) {
+    const effectiveShots =
+      shots && shots.length > 0 ? shots : sourceUrl ? [sourceUrl] : [];
+    const loadedCache = new Map<string, HTMLImageElement>();
+
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      const shotUrl =
+        effectiveShots[i] ?? effectiveShots[effectiveShots.length - 1] ?? sourceUrl;
+      if (!shotUrl) continue;
+
+      let slotImg = loadedCache.get(shotUrl);
+      if (!slotImg) {
+        slotImg = await loadCorsSafeImage(eventCode, shotUrl);
+        loadedCache.set(shotUrl, slotImg);
+      }
+
+      const dx = (slot.x / 100) * targetW;
+      const dy = (slot.y / 100) * targetH;
+      const dw = (slot.width / 100) * targetW;
+      const dh = (slot.height / 100) * targetH;
+      drawImageCoverInRect(
+        ctx,
+        slotImg,
+        dx,
+        dy,
+        dw,
+        dh,
+        slot.rotation ?? 0,
+        filterCss
+      );
+    }
   } else {
-    drawW = targetW;
-    drawH = targetW / imgAspect;
-    offsetY = (targetH - drawH) / 2;
+    const baseImg = await loadCorsSafeImage(eventCode, sourceUrl);
+    drawImageCoverInRect(ctx, baseImg, 0, 0, targetW, targetH, 0, filterCss);
   }
-
-  ctx.save();
-  if (filterCss && filterCss !== "none") {
-    ctx.filter = filterCss;
-  }
-  ctx.drawImage(baseImg, offsetX, offsetY, drawW, drawH);
-  ctx.restore();
 
   if (includeOverlay && outputConfig.overlayUrl) {
     try {

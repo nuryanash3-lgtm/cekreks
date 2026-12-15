@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import type { OverlayPhotoSlot } from '@/lib/event-settings-types';
 import { useOverlayEditor } from '../../../types/useOverlayEditor';
 import { OverlayEditorToolbar } from './overlay-editor/OverlayEditorToolbar';
 import {
@@ -13,7 +14,12 @@ import './overlay-editor/overlay-editor.css';
 export interface ModalOverlayEditorProps {
   isOpen?: boolean;
   onClose?: () => void;
-  onApply?: (dataUrl: string, name: string, dimensions: string) => void;
+  onApply?: (
+    dataUrl: string,
+    name: string,
+    dimensions: string,
+    photoSlots?: OverlayPhotoSlot[]
+  ) => void;
   initialWidth?: number;
   initialHeight?: number;
 }
@@ -43,9 +49,14 @@ export function ModalOverlayEditor({
   if (!isOpen) return null;
 
   const handleApplyAndClose = async () => {
-    const rendered = await editor.renderOverlayPNG();
+    const rendered = await editor.renderOverlayPNG({ punchPhotoHoles: true });
     if (rendered && onApply) {
-      onApply(rendered.dataUrl, rendered.fileName, rendered.dimensions);
+      onApply(
+        rendered.dataUrl,
+        rendered.fileName,
+        rendered.dimensions,
+        rendered.photoSlots
+      );
     }
 
     if (onClose) {
