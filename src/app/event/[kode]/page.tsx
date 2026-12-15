@@ -1185,6 +1185,8 @@ export default function PhotoboothLaunchingPage() {
 
   const isOnConceptSelection =
     !isGalleryOverlayOpen && activeNode?.type === 'CONCEPT_SELECTION';
+  const isOnScreenKonvensional =
+    !isGalleryOverlayOpen && activeNode?.type === 'SCREEN_KONVENSIONAL';
   const isOnResultScreen =
     !isGalleryOverlayOpen && activeNode?.type === 'RESULT_SCREEN';
 
@@ -1551,8 +1553,8 @@ export default function PhotoboothLaunchingPage() {
         }
       `}</style>
 
-      {/* TOP HEADER NAVBAR (Disembunyikan saat Preview Foto Galeri terbuka agar tidak menghalangi tombol X) */}
-      {!isGalleryPreviewOpen ? (
+      {/* TOP HEADER NAVBAR (Disembunyikan saat Preview Foto Galeri terbuka atau Screen Konvensional full-viewport aktif) */}
+      {isOnScreenKonvensional ? null : !isGalleryPreviewOpen ? (
         <header className="relative w-full px-6 py-4 flex justify-between items-center z-50">
         {showBackButton ? (
           <button
@@ -2279,6 +2281,9 @@ export default function PhotoboothLaunchingPage() {
           /* 4. SCREEN KONVENSIONAL NODE (Dari Menu Screen Konvensional) */
           <ScreenKonvensionalRunner
             config={screenConfig}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => void toggleFullScreen()}
+            onBack={handleGoBack}
             onComplete={handleKonvensionalComplete}
           />
         ) : activeNode.type === 'AI_PROCESSING' ? (
@@ -2341,9 +2346,11 @@ export default function PhotoboothLaunchingPage() {
       </main>
 
       {/* FOOTER */}
-      <footer className="relative z-10 w-full py-4 text-center text-gray-400 text-[10px] font-tech tracking-widest uppercase">
-        © CEKREKS.ID • ALL RIGHTS RESERVED
-      </footer>
+      {!isOnScreenKonvensional && (
+        <footer className="relative z-10 w-full py-4 text-center text-gray-400 text-[10px] font-tech tracking-widest uppercase">
+          © CEKREKS.ID • ALL RIGHTS RESERVED
+        </footer>
+      )}
     </div>
   );
 }

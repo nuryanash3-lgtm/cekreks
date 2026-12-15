@@ -2,11 +2,16 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Camera,
   Check,
   Images,
   Infinity as InfinityIcon,
+  Maximize,
+  Minimize,
   RotateCcw,
+  Settings,
+  Sliders,
   TriangleAlert,
   Upload,
   Video,
@@ -19,8 +24,16 @@ import type {
 
 interface ScreenKonvensionalRunnerProps {
   config: ScreenKonvensionalConfig;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+  onBack?: () => void;
   onComplete: (shots: string[], primaryPhoto: string) => void;
 }
+
+const TOTAL_SLOTS = 3;
+const RING_RADIUS = 96;
+const RING_CIRCUMFERENCE = RING_RADIUS * 2 * Math.PI;
+const DURATION_PRESETS = [2, 3, 5, 10, 15] as const;
 
 const MODE_LABELS: Array<{
   id: CaptureMode;
@@ -33,18 +46,33 @@ const MODE_LABELS: Array<{
   { id: 'video', label: 'VIDEO', icon: Video },
 ];
 
-function getViewportAspectStyle(config: ScreenKonvensionalConfig): React.CSSProperties {
-  const [w, h] = config.aspectRatio.split(':').map(Number);
-  if (!w || !h) return { aspectRatio: '9 / 16' };
-  const isLandscape = config.orientation === 'landscape';
-  const ratioW = isLandscape ? Math.max(w, h) : Math.min(w, h);
-  const ratioH = isLandscape ? Math.min(w, h) : Math.max(w, h);
-  if (config.aspectRatio === '1:1') return { aspectRatio: '1 / 1' };
-  return { aspectRatio: `${ratioW} / ${ratioH}` };
+function getConfigSlotDuration(
+  config: ScreenKonvensionalConfig,
+  mode: CaptureMode,
+  slot: number
+): number {
+  const raw =
+    mode === 'photo'
+      ? slot === 1
+        ? config.photoSettings.before1
+        : config.photoSettings.beforeOther
+      : mode === 'gif'
+        ? slot === 1
+          ? config.gifSettings.before1
+          : config.gifSettings.beforeOther
+        : mode === 'boomerang'
+          ? config.boomSettings.countdown
+          : slot === 1
+            ? config.videoSettings.countdown1
+            : config.videoSettings.countdownOther;
+  return Math.max(1, Number.isFinite(raw) ? Math.round(raw) : 5);
 }
 
 export default function ScreenKonvensionalRunner({
   config,
+  isFullscreen = false,
+  onToggleFullscreen,
+  onBack,
   onComplete,
 }: ScreenKonvensionalRunnerProps) {
   const enabledModes = MODE_LABELS.filter((m) => config.modesEnabled[m.id]);
@@ -53,30 +81,107 @@ export default function ScreenKonvensionalRunner({
     : enabledModes[0]?.id ?? 'photo';
 
   const [selectedMode, setSelectedMode] = useState<CaptureMode>(initialMode);
-  const [isCameraReady, setIsCameraReady] = useState(false);
+  const [durationOverride, setDurationOverride] = useState<number | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [autoNext, setAutoNext] = useState<boolean>(true);
+
+  const [activeSlot, setActiveSlot] = useState<number>(1);
+  const [slotPhotos, setSlotPhotos] = useState<Record<number, string>>({});
+  const [isRunning, setIsRunning] = useState<boolean>(Boolean(config.autoTrigger));
+  const [isCancelled, setIsCancelled] = useState<boolean>(false);
+  const [statusLabel, setStatusLabel] = useState<string>(
+    config.autoTrigger ? '' : 'TAP TO START'
+  );
+
+  const initialDuration = getConfigSlotDuration(config, initialMode, 1);
+  const [totalDuration, setTotalDuration] = useState<number>(initialDuration);
+  const [remainingTime, setRemainingTime] = useState<number>(initialDuration);
+
+  const [isCameraReady, setIsCameraReady] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const [isCapturingSequence, setIsCapturingSequence] = useState(false);
-  const [isFlashing, setIsFlashing] = useState(false);
-  const [capturedShots, setCapturedShots] = useState<string[]>([]);
+  const [isFlashing, setIsFlashing] = useState<boolean>(false);
+
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [tempDuration, setTempDuration] = useState<number>(initialDuration);
+  const [tempSound, setTempSound] = useState<boolean>(true);
+  const [tempAutoNext, setTempAutoNext] = useState<boolean>(true);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const clearTimers = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const nextSlotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoCompleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const remainingRef = useRef<number>(initialDuration);
+  const totalDurationRef = useRef<number>(initialDuration);
+  const lastTickSecondRef = useRef<number>(initialDuration);
+  const lastTimestampRef = useRef<number | null>(null);
+  const wasRunningBeforeSettingsRef = useRef<boolean>(false);
+  const slotPhotosRef = useRef<Record<number, string>>({});
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
     }
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 2500);
+  }, []);
+
+  const clearActionTimers = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (nextSlotTimerRef.current) {
+      clearTimeout(nextSlotTimerRef.current);
+      nextSlotTimerRef.current = null;
+    }
+    if (autoCompleteTimerRef.current) {
+      clearTimeout(autoCompleteTimerRef.current);
+      autoCompleteTimerRef.current = null;
     }
   }, []);
+
+  const playBeep = useCallback(
+    (frequency = 520, duration = 0.07, type: OscillatorType = 'sine') => {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtxRef.current) {
+          audioCtxRef.current = new AudioCtx();
+        }
+        const ctx = audioCtxRef.current;
+        if (ctx.state === 'suspended') {
+          void ctx.resume();
+        }
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(frequency, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch {
+        // Ignore audio autoplay blocks
+      }
+    },
+    [soundEnabled]
+  );
 
   const stopCamera = useCallback(() => {
     if (mediaStreamRef.current) {
@@ -92,6 +197,7 @@ export default function ScreenKonvensionalRunner({
   const startCamera = useCallback(async () => {
     stopCamera();
     setCameraError(null);
+    if (!config.showLive) return;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setCameraError('Browser tidak mendukung akses kamera.');
       return;
@@ -114,12 +220,15 @@ export default function ScreenKonvensionalRunner({
       );
       setIsCameraReady(false);
     }
-  }, [stopCamera]);
+  }, [config.showLive, stopCamera]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function initCamera() {
+      if (!config.showLive) {
+        return;
+      }
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
         await Promise.resolve();
         if (!cancelled) {
@@ -159,124 +268,268 @@ export default function ScreenKonvensionalRunner({
     void initCamera();
     return () => {
       cancelled = true;
-      clearTimers();
+      clearActionTimers();
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
       stopCamera();
     };
-  }, [clearTimers, stopCamera]);
+  }, [config.showLive, clearActionTimers, stopCamera]);
 
-  const captureSingleFrame = useCallback((): string => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!canvas) return '';
+  const captureSingleFrame = useCallback(
+    (slotNum: number): string => {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (!canvas) return '';
 
-    if (config.flashWhite) {
-      setIsFlashing(true);
-      setTimeout(() => setIsFlashing(false), 360);
-    }
-
-    const width = video?.videoWidth || 720;
-    const height = video?.videoHeight || 1080;
-    canvas.width = width;
-    canvas.height = height;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return '';
-
-    if (video && isCameraReady && video.readyState >= 2) {
-      ctx.save();
-      if (config.mirrorLive) {
-        ctx.translate(width, 0);
-        ctx.scale(-1, 1);
+      if (config.flashWhite) {
+        setIsFlashing(true);
+        setTimeout(() => setIsFlashing(false), 360);
       }
-      ctx.drawImage(video, 0, 0, width, height);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#a855f7';
-      ctx.font = 'bold 28px Orbitron, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('CEKREKS CAPTURE', width / 2, height / 2);
+
+      const width = video?.videoWidth || 720;
+      const height = video?.videoHeight || 1080;
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+
+      if (video && config.showLive && isCameraReady && video.readyState >= 2) {
+        ctx.save();
+        if (config.mirrorLive) {
+          ctx.translate(width, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(video, 0, 0, width, height);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#121212';
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#e5e7eb';
+        ctx.font = 'bold 32px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`SLOT ${slotNum} CAPTURE`, width / 2, height / 2);
+      }
+
+      return canvas.toDataURL('image/png');
+    },
+    [config.flashWhite, config.mirrorLive, config.showLive, isCameraReady]
+  );
+
+  const getSlotDuration = useCallback(
+    (slot: number, modeOverride?: CaptureMode, customOverride?: number | null) => {
+      const ov = customOverride !== undefined ? customOverride : durationOverride;
+      if (ov !== null && ov > 0) return ov;
+      return getConfigSlotDuration(config, modeOverride ?? selectedMode, slot);
+    },
+    [config, durationOverride, selectedMode]
+  );
+
+  const selectSlot = useCallback(
+    (
+      slotNumber: number,
+      options?: { autoStart?: boolean; mode?: CaptureMode; customDuration?: number | null }
+    ) => {
+      clearActionTimers();
+      const dur = getSlotDuration(
+        slotNumber,
+        options?.mode,
+        options?.customDuration
+      );
+      const shouldStart = options?.autoStart ?? true;
+
+      totalDurationRef.current = dur;
+      remainingRef.current = dur;
+      lastTickSecondRef.current = dur;
+      lastTimestampRef.current = null;
+
+      setActiveSlot(slotNumber);
+      setTotalDuration(dur);
+      setRemainingTime(dur);
+      setIsCancelled(false);
+      setIsRunning(shouldStart);
+      setStatusLabel(shouldStart ? '' : 'TAP TO START');
+    },
+    [clearActionTimers, getSlotDuration]
+  );
+
+  const finishWithShots = useCallback(
+    (photosMap: Record<number, string>) => {
+      const ordered = [1, 2, 3]
+        .map((n) => photosMap[n])
+        .filter((u): u is string => Boolean(u));
+      if (ordered.length > 0) {
+        onComplete(ordered, ordered[0]);
+      }
+    },
+    [onComplete]
+  );
+
+  const handleSlotComplete = useCallback(
+    (completedSlot: number) => {
+      setIsRunning(false);
+      playBeep(880, 0.25, 'triangle');
+
+      const shotUrl = captureSingleFrame(completedSlot);
+      if (shotUrl) {
+        const nextPhotos = { ...slotPhotosRef.current, [completedSlot]: shotUrl };
+        slotPhotosRef.current = nextPhotos;
+        setSlotPhotos(nextPhotos);
+      }
+
+      showToast(`Slot ${completedSlot} Selesai!`);
+
+      if (autoNext && completedSlot < TOTAL_SLOTS) {
+        setStatusLabel('NEXT...');
+        nextSlotTimerRef.current = setTimeout(() => {
+          selectSlot(completedSlot + 1, { autoStart: true });
+        }, 900);
+      } else {
+        setStatusLabel('DONE');
+        if (autoNext && completedSlot >= TOTAL_SLOTS) {
+          const previewMs = Math.max(
+            1200,
+            (config.photoSettings.preview || 2) * 1000
+          );
+          autoCompleteTimerRef.current = setTimeout(() => {
+            finishWithShots(slotPhotosRef.current);
+          }, previewMs);
+        }
+      }
+    },
+    [
+      autoNext,
+      captureSingleFrame,
+      config.photoSettings.preview,
+      finishWithShots,
+      playBeep,
+      selectSlot,
+      showToast,
+    ]
+  );
+
+  // 60fps smooth countdown animation loop
+  useEffect(() => {
+    if (!isRunning || isCancelled) {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      lastTimestampRef.current = null;
+      return;
     }
 
-    return canvas.toDataURL('image/png');
-  }, [config.flashWhite, config.mirrorLive, isCameraReady]);
+    const tick = (timestamp: number) => {
+      if (lastTimestampRef.current === null) {
+        lastTimestampRef.current = timestamp;
+      }
+      const deltaSeconds = (timestamp - lastTimestampRef.current) / 1000;
+      lastTimestampRef.current = timestamp;
 
-  const cancelCaptureSequence = useCallback(() => {
-    clearTimers();
-    setIsCapturingSequence(false);
-    setCountdown(null);
-  }, [clearTimers]);
+      const nextRemaining = Math.max(0, remainingRef.current - deltaSeconds);
+      remainingRef.current = nextRemaining;
+      setRemainingTime(nextRemaining);
 
-  const startCaptureSequence = useCallback(() => {
-    if (isCapturingSequence) return;
-    clearTimers();
-    setIsCapturingSequence(true);
-    setCapturedShots([]);
+      const displaySec = Math.ceil(nextRemaining);
+      if (displaySec < lastTickSecondRef.current && displaySec > 0) {
+        playBeep(520, 0.07);
+        lastTickSecondRef.current = displaySec;
+      }
 
-    const totalShots =
-      selectedMode === 'gif'
-        ? Math.min(4, Math.max(2, config.gifSettings.photosToCapture))
-        : 1;
+      if (nextRemaining <= 0) {
+        rafRef.current = null;
+        handleSlotComplete(activeSlot);
+        return;
+      }
 
-    const firstDelay =
-      selectedMode === 'photo'
-        ? config.photoSettings.before1
-        : selectedMode === 'gif'
-          ? config.gifSettings.before1
-          : selectedMode === 'boomerang'
-            ? config.boomSettings.countdown
-            : config.videoSettings.countdown1;
-
-    const nextDelay =
-      selectedMode === 'photo'
-        ? config.photoSettings.beforeOther
-        : selectedMode === 'gif'
-          ? config.gifSettings.beforeOther
-          : firstDelay;
-
-    const collected: string[] = [];
-    let currentShot = 1;
-
-    const runCountdown = (seconds: number) => {
-      let current = Math.max(1, seconds);
-      setCountdown(current);
-
-      intervalRef.current = setInterval(() => {
-        current -= 1;
-        if (current > 0) {
-          setCountdown(current);
-        } else {
-          if (intervalRef.current) {
-            clearInterval(intervalRef.current);
-            intervalRef.current = null;
-          }
-          setCountdown(null);
-          const shotUrl = captureSingleFrame();
-          if (shotUrl) {
-            collected.push(shotUrl);
-            setCapturedShots([...collected]);
-          }
-
-          if (currentShot < totalShots) {
-            currentShot += 1;
-            timeoutRef.current = setTimeout(() => runCountdown(nextDelay), 650);
-          } else {
-            setIsCapturingSequence(false);
-          }
-        }
-      }, 1000);
+      rafRef.current = requestAnimationFrame(tick);
     };
 
-    runCountdown(firstDelay);
-  }, [
-    isCapturingSequence,
-    clearTimers,
-    selectedMode,
-    config,
-    captureSingleFrame,
-  ]);
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [isRunning, isCancelled, activeSlot, handleSlotComplete, playBeep]);
+
+  const handleTimerCircleClick = useCallback(() => {
+    if (autoCompleteTimerRef.current) {
+      clearTimeout(autoCompleteTimerRef.current);
+      autoCompleteTimerRef.current = null;
+    }
+    if (isCancelled || remainingRef.current <= 0) {
+      selectSlot(activeSlot, { autoStart: true });
+      return;
+    }
+    const next = !isRunning;
+    setIsRunning(next);
+    if (next) {
+      lastTimestampRef.current = null;
+      setStatusLabel('');
+      showToast('Hitung mundur dilanjutkan');
+    } else {
+      setStatusLabel('PAUSED');
+      showToast('Hitung mundur dijeda');
+    }
+  }, [activeSlot, isCancelled, isRunning, selectSlot, showToast]);
+
+  const handleCancelOrRestart = () => {
+    if (!isCancelled && remainingTime > 0 && (isRunning || statusLabel === 'PAUSED')) {
+      clearActionTimers();
+      setIsCancelled(true);
+      setIsRunning(false);
+      setStatusLabel('CANCELLED');
+      showToast('Hitung mundur dibatalkan');
+    } else {
+      selectSlot(activeSlot, { autoStart: true });
+      showToast(`Memulai ulang Slot ${activeSlot}`);
+    }
+  };
+
+  const handleOpenSettings = () => {
+    wasRunningBeforeSettingsRef.current = isRunning;
+    setIsRunning(false);
+    setTempDuration(durationOverride ?? totalDuration);
+    setTempSound(soundEnabled);
+    setTempAutoNext(autoNext);
+    setIsSettingsOpen(true);
+  };
+
+  const handleCloseSettings = () => {
+    setIsSettingsOpen(false);
+    if (
+      wasRunningBeforeSettingsRef.current &&
+      !isCancelled &&
+      remainingRef.current > 0
+    ) {
+      lastTimestampRef.current = null;
+      setIsRunning(true);
+    }
+  };
+
+  const handleApplySettings = () => {
+    setDurationOverride(tempDuration);
+    setSoundEnabled(tempSound);
+    setAutoNext(tempAutoNext);
+    setIsSettingsOpen(false);
+    selectSlot(activeSlot, {
+      autoStart: true,
+      customDuration: tempDuration,
+    });
+    showToast(`Pengaturan diterapkan (${tempDuration} detik)`);
+  };
+
+  const handleResetAllSlots = () => {
+    slotPhotosRef.current = {};
+    setSlotPhotos({});
+    setIsSettingsOpen(false);
+    selectSlot(1, { autoStart: true });
+    showToast('Semua slot telah di-reset ke awal');
+  };
 
   const handleUploadFallback = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -286,11 +539,64 @@ export default function ScreenKonvensionalRunner({
     reader.onload = (ev) => {
       const url = typeof ev.target?.result === 'string' ? ev.target.result : '';
       if (url) {
-        setCapturedShots([url]);
+        clearActionTimers();
+        setIsRunning(false);
+        setIsSettingsOpen(false);
+        const nextPhotos = { ...slotPhotosRef.current, [activeSlot]: url };
+        slotPhotosRef.current = nextPhotos;
+        setSlotPhotos(nextPhotos);
+        setStatusLabel('DONE');
+        showToast(`Foto diunggah ke Slot ${activeSlot}`);
       }
     };
     reader.readAsDataURL(file);
   };
+
+  const handleFullscreenClick = async () => {
+    if (onToggleFullscreen) {
+      onToggleFullscreen();
+      return;
+    }
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else if (document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch {
+      showToast('Mode layar penuh tidak didukung di frame ini');
+    }
+  };
+
+  // Keyboard shortcuts (Space = Pause/Resume, 1-3 = Select Slot)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isSettingsOpen) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handleTimerCircleClick();
+      } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+        const num = Number(e.key);
+        selectSlot(num, { autoStart: true });
+        showToast(`Beralih ke Slot ${num}`);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleTimerCircleClick, isSettingsOpen, selectSlot, showToast]);
+
+  const progress = totalDuration > 0 ? Math.max(0, remainingTime / totalDuration) : 0;
+  const strokeDashoffset = -(RING_CIRCUMFERENCE * (1 - progress));
+  const displaySecond = Math.ceil(remainingTime);
+  const ringStrokeColor = isCancelled
+    ? '#ef4444'
+    : config.countdownColor || '#ffffff';
+
+  const capturedList = [1, 2, 3]
+    .map((n) => slotPhotos[n])
+    .filter((u): u is string => Boolean(u));
+  const allThreeDone = capturedList.length === TOTAL_SLOTS;
 
   const rotationClass =
     config.rotation === '90'
@@ -301,65 +607,72 @@ export default function ScreenKonvensionalRunner({
           ? '-rotate-90'
           : '';
 
-  const thumbnailStrip =
-    config.thumbnails && capturedShots.length > 0 ? (
-      <div className="flex items-center justify-center gap-2 px-3 py-2 bg-black/75 backdrop-blur-md rounded-xl border border-white/15">
-        {capturedShots.map((shot, idx) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={idx}
-            src={shot}
-            alt={`Shot ${idx + 1}`}
-            className="w-12 h-14 object-cover rounded-lg border border-purple-400/60"
-          />
-        ))}
-      </div>
-    ) : null;
+  const isCancelStateRestart =
+    isCancelled || remainingTime <= 0 || (!isRunning && statusLabel === 'DONE');
 
-  return (
-    <section className="w-full max-w-4xl flex flex-col items-center justify-center text-center space-y-4">
-      <div className="space-y-1">
-        <h2 className="text-xl md:text-2xl font-bold font-tech tracking-wider neon-text-purple uppercase">
-          SCREEN KONVENSIONAL
-        </h2>
-        <p className="text-[11px] font-tech text-purple-300/80 tracking-widest uppercase">
-          MODE: {selectedMode.toUpperCase()} • {config.aspectRatio} ({config.orientation.toUpperCase()})
-        </p>
-      </div>
+  const slotCardsSection = config.thumbnails ? (
+    <div className="w-full max-w-4xl mx-auto z-20">
+      <div className="grid grid-cols-3 gap-3 sm:gap-6">
+        {[1, 2, 3].map((slotNum) => {
+          const isActive = activeSlot === slotNum && !isCancelled;
+          const capturedUrl = slotPhotos[slotNum];
+          const isCompleted = Boolean(capturedUrl);
 
-      {/* Mode Switcher */}
-      {enabledModes.length > 1 && !isCapturingSequence && capturedShots.length === 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 bg-black/60 border border-white/10 rounded-full p-1.5">
-          {enabledModes.map((mode) => {
-            const Icon = mode.icon;
-            const active = selectedMode === mode.id;
-            return (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => setSelectedMode(mode.id)}
-                className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-tech font-bold tracking-wider transition cursor-pointer ${
-                  active
-                    ? 'bg-purple-600 text-white shadow-[0_0_15px_rgba(168,85,247,0.5)]'
-                    : 'text-gray-300 hover:text-white'
+          return (
+            <button
+              key={slotNum}
+              type="button"
+              onClick={() => {
+                selectSlot(slotNum, { autoStart: true });
+                showToast(`Beralih ke Slot ${slotNum}`);
+              }}
+              style={{
+                outline: '4px solid #1e1e1e',
+              }}
+              className={`aspect-[16/10] w-full rounded-sm flex flex-col items-center justify-center relative cursor-pointer group overflow-hidden border transition-all duration-200 ${
+                isActive
+                  ? 'border-white bg-[#5e5e5e] shadow-[0_0_25px_rgba(255,255,255,0.14)] -translate-y-0.5'
+                  : isCompleted
+                    ? 'border-emerald-500 bg-[#2e3b32]'
+                    : 'border-[#333333] bg-[#4a4a4a] hover:bg-[#575757] hover:-translate-y-0.5'
+              }`}
+            >
+              {capturedUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={capturedUrl}
+                  alt={`Slot ${slotNum}`}
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+              )}
+
+              <span
+                className={`text-3xl sm:text-5xl font-normal z-10 transition-transform group-hover:scale-110 ${
+                  capturedUrl
+                    ? 'text-white/90 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]'
+                    : 'text-white'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{mode.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+                {slotNum}
+              </span>
 
-      {config.thumbPos === 'top' && thumbnailStrip}
+              {isCompleted && (
+                <span className="absolute top-2 right-2 z-10 text-[10px] bg-black/70 text-emerald-400 px-2 py-0.5 rounded font-medium">
+                  SELESAI
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  ) : null;
 
-      {/* Viewport */}
-      <div
-        style={getViewportAspectStyle(config)}
-        className="relative w-full max-w-[380px] sm:max-w-[440px] max-h-[62vh] bg-black rounded-2xl neon-border-purple overflow-hidden flex items-center justify-center"
-      >
-        {config.showLive && (
+  return (
+    <div className="fixed inset-0 z-50 bg-[#121212] text-white flex flex-col justify-between p-5 sm:p-8 select-none overflow-hidden font-sans">
+      {/* Live Camera Background Layer (jika showLive aktif) */}
+      {config.showLive && (
+        <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden flex items-center justify-center">
           <video
             ref={videoRef}
             autoPlay
@@ -367,114 +680,396 @@ export default function ScreenKonvensionalRunner({
             muted
             className={`w-full h-full ${config.cropLive ? 'object-cover' : 'object-contain'} ${
               config.mirrorLive ? '-scale-x-100' : ''
-            } ${rotationClass} ${isCameraReady && !cameraError ? 'block' : 'hidden'}`}
+            } ${rotationClass} ${isCameraReady && !cameraError ? 'opacity-100' : 'opacity-0'} transition-opacity duration-300`}
           />
-        )}
-        <canvas ref={canvasRef} className="hidden" />
-
-        {(!config.showLive || !isCameraReady || cameraError) && capturedShots.length === 0 && (
-          <div className="flex flex-col items-center justify-center p-6 text-center space-y-3 z-10">
-            <div className="w-12 h-12 rounded-xl bg-purple-900/30 border border-purple-500/40 flex items-center justify-center text-purple-300">
-              {cameraError ? <TriangleAlert className="w-6 h-6 text-amber-400" /> : <Camera className="w-6 h-6" />}
-            </div>
-            <p className="text-xs text-gray-300 max-w-xs">
-              {cameraError
-                ? `${cameraError} (Klik Capture untuk Demo Snapshot atau Upload foto)`
-                : !config.showLive
-                  ? 'Live Preview Kamera Dinonaktifkan'
-                  : 'Menyiapkan Kamera...'}
-            </p>
-            {cameraError && (
-              <button
-                type="button"
-                onClick={() => void startCamera()}
-                className="px-4 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-tech uppercase cursor-pointer"
-              >
-                Retry Camera
-              </button>
-            )}
-          </div>
-        )}
-
-        {isFlashing && (
-          <div className="absolute inset-0 bg-white z-40 animate-flash pointer-events-none" />
-        )}
-
-        {countdown !== null && (
-          <div className="absolute inset-0 bg-black/50 z-30 flex flex-col items-center justify-center gap-4">
-            <span
-              key={countdown}
-              style={{ color: config.countdownColor || '#ffffff' }}
-              className="font-tech text-8xl font-black drop-shadow-[0_0_25px_rgba(168,85,247,0.8)] animate-pulse"
-            >
-              {countdown}
-            </span>
-            {config.cancelBtn && (
-              <button
-                type="button"
-                onClick={cancelCaptureSequence}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-tech uppercase cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" /> Cancel
-              </button>
-            )}
-          </div>
-        )}
-
-        {capturedShots.length > 0 && !isCapturingSequence && (
-          <div className="absolute inset-0 bg-black/90 z-20 flex flex-col items-center justify-center p-4 gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={capturedShots[0]}
-              alt="Captured Preview"
-              className="max-h-[75%] w-auto rounded-xl border border-purple-500/50 object-contain"
-            />
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setCapturedShots([])}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-white/20 text-xs font-tech uppercase cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Retake
-              </button>
-              <button
-                type="button"
-                onClick={() => onComplete(capturedShots, capturedShots[0])}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg neon-btn-purple text-xs font-tech font-bold uppercase cursor-pointer"
-              >
-                <Check className="w-3.5 h-3.5" /> Lanjut
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {config.thumbPos === 'bottom' && thumbnailStrip}
-
-      {capturedShots.length === 0 && !isCapturingSequence && (
-        <div className="flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={startCaptureSequence}
-            className="flex items-center gap-2 px-6 py-3 rounded-xl neon-btn-purple text-white font-tech text-xs font-bold tracking-wider uppercase cursor-pointer"
-          >
-            <Camera className="w-4 h-4" />
-            <span>MULAI CAPTURE ({selectedMode.toUpperCase()})</span>
-          </button>
-
-          <label className="flex items-center gap-2 px-4 py-3 rounded-xl bg-black/70 hover:bg-black border border-white/15 text-xs font-tech tracking-wider uppercase cursor-pointer">
-            <Upload className="w-4 h-4 text-purple-400" />
-            <span>UPLOAD</span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleUploadFallback}
-            />
-          </label>
+          {isCameraReady && !cameraError && (
+            <div className="absolute inset-0 bg-black/35" />
+          )}
         </div>
       )}
-    </section>
+      <canvas ref={canvasRef} className="hidden" />
+
+      {/* Flash Screen White */}
+      <div
+        className={`absolute inset-0 bg-white z-50 pointer-events-none transition-opacity duration-300 ${
+          isFlashing ? 'opacity-95' : 'opacity-0'
+        }`}
+      />
+
+      {/* ================= BARIS ATAS (TOP BAR) ================= */}
+      <header className="w-full flex items-center justify-between gap-3 z-20">
+        <div className="flex items-center gap-2">
+          {onBack && (
+            <button
+              type="button"
+              onClick={() => {
+                clearActionTimers();
+                onBack();
+              }}
+              title="Kembali ke layar sebelumnya"
+              className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-semibold tracking-wider uppercase text-neutral-300 hover:text-white shadow-lg cursor-pointer transition active:scale-95"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">BACK</span>
+            </button>
+          )}
+
+          {config.cancelBtn && (
+            <button
+              type="button"
+              onClick={handleCancelOrRestart}
+              title="Batalkan atau Reset Hitung Mundur"
+              className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold tracking-wider uppercase text-white shadow-lg cursor-pointer transition active:scale-95"
+            >
+              {isCancelStateRestart ? (
+                <RotateCcw className="w-4 h-4 text-neutral-300" />
+              ) : (
+                <X className="w-4 h-4 text-neutral-300" />
+              )}
+              <span>{isCancelStateRestart ? 'RESTART' : 'CANCEL'}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Mode Badge / Info */}
+        <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#080808]/90 border border-[#262626] text-[11px] font-medium tracking-wider uppercase text-neutral-300">
+          <span>{selectedMode.toUpperCase()}</span>
+          <span className="text-neutral-600">•</span>
+          <span>
+            {config.aspectRatio} ({config.orientation.toUpperCase()})
+          </span>
+        </div>
+
+        {/* Grup Tombol Kanan Atas: FULL SCREEN & SETTINGS */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void handleFullscreenClick()}
+            title="Layar Penuh"
+            className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-[11px] sm:text-xs font-semibold tracking-wider uppercase text-white shadow-lg cursor-pointer transition active:scale-95"
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize className="w-3.5 h-3.5 text-neutral-300" />
+                <span className="hidden sm:inline">EXIT FULL SCREEN</span>
+              </>
+            ) : (
+              <>
+                <Maximize className="w-3.5 h-3.5 text-neutral-300" />
+                <span className="hidden sm:inline">FULL SCREEN</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenSettings}
+            title="Pengaturan Preview"
+            className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center justify-center p-2.5 rounded-lg text-white shadow-lg cursor-pointer transition active:scale-95"
+          >
+            <Settings
+              className={`w-4 h-4 text-neutral-300 transition-transform duration-300 ${
+                isSettingsOpen ? 'rotate-90' : ''
+              }`}
+            />
+          </button>
+        </div>
+      </header>
+
+      {/* Top Thumbnails (jika config.thumbPos === 'top') */}
+      {config.thumbPos === 'top' && <div className="pt-4">{slotCardsSection}</div>}
+
+      {/* ================= AREA TENGAH (COUNTDOWN CIRCLE) ================= */}
+      <main className="flex-1 flex flex-col items-center justify-center my-4 relative z-20 gap-5">
+        {cameraError && config.showLive && (
+          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-950/80 border border-amber-500/40 text-amber-200 text-xs">
+            <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
+            <span>Kamera tidak terdeteksi (mode demo aktif)</span>
+            <button
+              type="button"
+              onClick={() => void startCamera()}
+              className="underline font-semibold ml-1 cursor-pointer hover:text-white"
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
+
+        {/* Container Lingkaran Timer */}
+        <div
+          onClick={handleTimerCircleClick}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleTimerCircleClick();
+            }
+          }}
+          title="Klik untuk Jeda / Lanjutkan"
+          className="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 cursor-pointer group"
+        >
+          <svg className="w-full h-full" viewBox="0 0 220 220">
+            <circle
+              cx="110"
+              cy="110"
+              r={RING_RADIUS}
+              fill="transparent"
+              stroke="#1c1c1c"
+              strokeWidth="3.5"
+            />
+            <circle
+              cx="110"
+              cy="110"
+              r={RING_RADIUS}
+              fill="transparent"
+              stroke={ringStrokeColor}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
+              strokeDashoffset={strokeDashoffset}
+              style={{
+                transform: 'rotate(-90deg)',
+                transformOrigin: '50% 50%',
+                transition: 'stroke-dashoffset 0.08s linear',
+              }}
+            />
+          </svg>
+
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span
+              style={{ color: config.countdownColor || '#ffffff' }}
+              className="text-6xl sm:text-7xl font-normal tracking-tight transition-transform duration-200 group-hover:scale-105"
+            >
+              {displaySecond}
+            </span>
+            {statusLabel && (
+              <span className="text-[11px] uppercase tracking-widest text-neutral-300 mt-1">
+                {statusLabel}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Tombol Lanjut / Ulangi jika ada foto yang sudah diambil */}
+        {capturedList.length > 0 && (!isRunning || allThreeDone) && (
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={handleResetAllSlots}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] text-xs font-semibold tracking-wider uppercase text-neutral-200 cursor-pointer transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>ULANGI</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearActionTimers();
+                finishWithShots(slotPhotos);
+              }}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-white hover:bg-neutral-200 text-black text-xs font-bold tracking-wider uppercase cursor-pointer transition shadow-lg"
+            >
+              <Check className="w-4 h-4" />
+              <span>LANJUT KE HASIL ({capturedList.length}/{TOTAL_SLOTS})</span>
+            </button>
+          </div>
+        )}
+      </main>
+
+      {/* ================= AREA BAWAH (3 KOTAK PREVIEW / SLOT) ================= */}
+      {config.thumbPos === 'bottom' && (
+        <footer className="pb-2 sm:pb-4 z-20">{slotCardsSection}</footer>
+      )}
+
+      {/* ================= MODAL PENGATURAN (SETTINGS) ================= */}
+      {isSettingsOpen && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleCloseSettings();
+          }}
+          className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+        >
+          <div className="bg-[#181818] border border-neutral-800 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-neutral-800 pb-4 mb-5">
+              <div className="flex items-center gap-2.5">
+                <Sliders className="w-5 h-5 text-white" />
+                <h2 className="text-base font-semibold tracking-wide text-white">
+                  Pengaturan Preview Screen
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseSettings}
+                className="text-neutral-400 hover:text-white p-1 rounded-lg hover:bg-neutral-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-5">
+              {/* Durasi Hitung Mundur */}
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+                  Durasi Hitung Mundur (Detik)
+                </label>
+                <div className="grid grid-cols-5 gap-2">
+                  {DURATION_PRESETS.map((sec) => {
+                    const active = tempDuration === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => setTempDuration(sec)}
+                        className={`py-2 rounded-lg text-sm font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'border-white bg-white text-black'
+                            : 'border-neutral-700 bg-neutral-900 text-white hover:border-white'
+                        }`}
+                      >
+                        {sec}s
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Mode Switcher (jika lebih dari 1 mode aktif) */}
+              {enabledModes.length > 1 && (
+                <div>
+                  <label className="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+                    Mode Capture
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {enabledModes.map((m) => {
+                      const Icon = m.icon;
+                      const active = selectedMode === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedMode(m.id);
+                            setDurationOverride(null);
+                            const nextDur = getConfigSlotDuration(
+                              config,
+                              m.id,
+                              activeSlot
+                            );
+                            setTempDuration(nextDur);
+                          }}
+                          className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                            active
+                              ? 'border-white bg-white text-black'
+                              : 'border-neutral-700 bg-neutral-900 text-neutral-200 hover:border-white'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          <span>{m.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Efek Suara Beep */}
+              <div className="flex items-center justify-between pt-1">
+                <div>
+                  <p className="text-sm font-medium text-white">
+                    Suara Hitung Mundur (Beep)
+                  </p>
+                  <p className="text-xs text-neutral-400">
+                    Bunyi nada setiap detik berjalan
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={tempSound}
+                  onClick={() => setTempSound((v) => !v)}
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer ${
+                    tempSound ? 'bg-emerald-500' : 'bg-neutral-700'
+                  }`}
+                >
+                  <span
+                    className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                      tempSound ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Auto-Next Slot */}
+              <div className="flex items-center justify-between pt-1">
+                <div>
+                  <p className="text-sm font-medium text-white">
+                    Otomatis Lanjut ke Slot Berikutnya
+                  </p>
+                  <p className="text-xs text-neutral-400">
+                    Berpindah otomatis dari 1 → 2 → 3
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={tempAutoNext}
+                  onClick={() => setTempAutoNext((v) => !v)}
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer ${
+                    tempAutoNext ? 'bg-emerald-500' : 'bg-neutral-700'
+                  }`}
+                >
+                  <span
+                    className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                      tempAutoNext ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Upload Foto Fallback */}
+              <div className="pt-1">
+                <label className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold uppercase tracking-wider text-neutral-200 cursor-pointer transition">
+                  <Upload className="w-4 h-4" />
+                  <span>Upload Foto Manual ke Slot {activeSlot}</span>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleUploadFallback}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-neutral-800 flex justify-between items-center">
+              <button
+                type="button"
+                onClick={handleResetAllSlots}
+                className="text-xs text-red-400 hover:text-red-300 font-medium px-3 py-2 rounded-lg hover:bg-red-950/40 transition-colors cursor-pointer"
+              >
+                Reset Semua Sesi
+              </button>
+              <button
+                type="button"
+                onClick={handleApplySettings}
+                className="bg-white text-black hover:bg-neutral-200 text-xs font-semibold uppercase tracking-wider px-5 py-2.5 rounded-lg transition-colors cursor-pointer"
+              >
+                Terapkan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TOAST NOTIFICATION ================= */}
+      {toastMessage && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-neutral-900 border border-neutral-700 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-xl z-50 flex items-center gap-2 pointer-events-none">
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+    </div>
   );
 }
