@@ -420,6 +420,7 @@ export interface OverlayEditorRightSidebarProps {
   onUpdateSelectedText: (prop: 'text' | 'fontSize' | 'color', value: string) => void;
   onUpdateStyle: (
     prop:
+      | 'rotation'
       | 'strokeColor'
       | 'strokeWidth'
       | 'shadowColor'
@@ -575,8 +576,53 @@ export function OverlayEditorRightSidebar({
           </div>
         )}
 
-        {/* Stroke Color & Width */}
+        {/* Rotation & Stroke Controls */}
         <div className="space-y-3">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-zinc-300">Rotate</span>
+              <div className="flex items-center space-x-1">
+                <button
+                  type="button"
+                  disabled={!selectedElement}
+                  onClick={() => {
+                    onUpdateStyle('rotation', '0');
+                    onCommitHistory();
+                  }}
+                  title="Reset kemiringan ke 0°"
+                  className="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-300 disabled:opacity-40 cursor-pointer"
+                >
+                  0°
+                </button>
+                <input
+                  type="number"
+                  min={-180}
+                  max={180}
+                  disabled={!selectedElement}
+                  value={selectedElement?.rotation ?? 0}
+                  onChange={(e) => onUpdateStyle('rotation', e.target.value)}
+                  onBlur={onCommitHistory}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') onCommitHistory();
+                  }}
+                  className="w-12 bg-zinc-900 border border-[#323236] rounded px-1 py-0.5 text-right text-zinc-200 disabled:opacity-40"
+                />
+                <span className="text-zinc-500 text-[10px]">°</span>
+              </div>
+            </div>
+            <input
+              type="range"
+              min={-180}
+              max={180}
+              disabled={!selectedElement}
+              value={selectedElement?.rotation ?? 0}
+              onChange={(e) => onUpdateStyle('rotation', e.target.value)}
+              onPointerUp={onCommitHistory}
+              onKeyUp={onCommitHistory}
+              className="w-full disabled:opacity-40"
+            />
+          </div>
+
           <div className="flex items-center justify-between">
             <span className="text-zinc-300">Stroke Color</span>
             <label

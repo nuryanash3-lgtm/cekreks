@@ -1433,16 +1433,26 @@ export default function PhotoboothLaunchingPage() {
           : 'cs-kiosk-zoomout'
     : '';
 
+  const effectiveGridCols = Math.max(
+    1,
+    Math.min(conceptNodeSettings.gridColumns || 4, safeConcepts.length)
+  );
   const conceptGridColsClass =
-    conceptNodeSettings.gridColumns === 2
-      ? 'grid-cols-2'
-      : conceptNodeSettings.gridColumns === 3
-        ? 'grid-cols-3'
-        : conceptNodeSettings.gridColumns === 5
-          ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
-          : conceptNodeSettings.gridColumns === 6
-            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
-            : 'grid-cols-2 sm:grid-cols-4';
+    effectiveGridCols === 1
+      ? 'grid-cols-1'
+      : effectiveGridCols === 2
+        ? 'grid-cols-2'
+        : effectiveGridCols === 3
+          ? 'grid-cols-2 sm:grid-cols-3'
+          : effectiveGridCols === 5
+            ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+            : effectiveGridCols === 6
+              ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+              : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
+  const conceptGridMaxWidthPx =
+    effectiveGridCols * (conceptNodeSettings.cardWidth || 240) +
+    Math.max(0, effectiveGridCols - 1) * 20 +
+    16;
 
   const retakeCaptureNode = [...nodeHistory]
     .reverse()
@@ -1642,10 +1652,10 @@ export default function PhotoboothLaunchingPage() {
           0% { opacity: 0; transform: scale(1.22); }
           100% { opacity: 1; transform: scale(1); }
         }
-        .cs-kiosk-flip3d { animation: csKioskFlip3D 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-        .cs-kiosk-fadein { animation: csKioskFadeIn 0.45s ease-out forwards; }
-        .cs-kiosk-leftright { animation: csKioskLeftRight 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-        .cs-kiosk-zoomout { animation: csKioskZoomOut 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .cs-kiosk-flip3d { animation: csKioskFlip3D 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .cs-kiosk-fadein { animation: csKioskFadeIn 0.45s ease-out both; }
+        .cs-kiosk-leftright { animation: csKioskLeftRight 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .cs-kiosk-zoomout { animation: csKioskZoomOut 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
         .animate-flash {
           animation: flashAnim 0.4s ease-out forwards;
         }
@@ -1986,47 +1996,57 @@ export default function PhotoboothLaunchingPage() {
             )}
 
             {conceptNodeSettings.selectorStyle === 'grid' ? (
-              <div
-                className={`grid ${conceptGridColsClass} gap-4 w-full max-w-5xl px-2 py-2 max-h-[58vh] overflow-y-auto`}
-              >
-                {safeConcepts.map((concept, idx) => {
-                  const isCenter = idx === activeConceptIndex % safeConcepts.length;
-                  return (
-                    <div
-                      key={concept.id}
-                      onClick={() => setActiveConceptIndex(idx)}
-                      style={{
-                        maxWidth: `${conceptNodeSettings.cardWidth}px`,
-                        animationDelay: conceptNodeSettings.animationEnabled
-                          ? `${idx * 45}ms`
-                          : undefined,
-                      }}
-                      className={`${conceptAspectClass} ${conceptRoundingClass} ${conceptAnimInClass} relative w-full mx-auto overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-end p-3 border transition-all duration-200 ${
-                        isCenter
-                          ? 'neon-border-purple scale-[1.03]'
-                          : 'border-white/15 hover:border-purple-400/70'
-                      }`}
-                    >
-                      <NextImage
-                        src={concept.image}
-                        alt={concept.title}
-                        fill
-                        sizes="320px"
-                        unoptimized
-                        className="object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-                      <div className="relative z-10 text-center space-y-0.5">
-                        <h3 className="font-tech font-bold text-sm text-white tracking-wider leading-tight">
-                          {concept.title}
-                        </h3>
-                        <p className="text-[9px] font-tech text-purple-300 tracking-widest opacity-80 uppercase">
-                          {concept.subtitle}
-                        </p>
+              <div className="w-full max-w-6xl max-h-[60vh] overflow-y-auto px-3 sm:px-6 py-3">
+                <div
+                  style={{ maxWidth: `${conceptGridMaxWidthPx}px` }}
+                  className={`grid ${conceptGridColsClass} gap-4 sm:gap-5 w-full mx-auto items-start justify-items-center p-2`}
+                >
+                  {safeConcepts.map((concept, idx) => {
+                    const isCenter = idx === activeConceptIndex % safeConcepts.length;
+                    return (
+                      <div
+                        key={concept.id}
+                        style={{
+                          animationDelay: conceptNodeSettings.animationEnabled
+                            ? `${idx * 45}ms`
+                            : undefined,
+                        }}
+                        className={`w-full min-w-0 flex justify-center ${conceptAnimInClass}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActiveConceptIndex(idx)}
+                          style={{
+                            maxWidth: `${conceptNodeSettings.cardWidth}px`,
+                          }}
+                          className={`${conceptAspectClass} ${conceptRoundingClass} relative w-full overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-end p-3 border transition-all duration-200 text-left ${
+                            isCenter
+                              ? 'neon-border-purple ring-2 ring-purple-400/70 -translate-y-0.5'
+                              : 'border-white/15 hover:border-purple-400/70 hover:-translate-y-0.5'
+                          }`}
+                        >
+                          <NextImage
+                            src={concept.image}
+                            alt={concept.title}
+                            fill
+                            sizes="320px"
+                            unoptimized
+                            className="object-cover"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+                          <div className="relative z-10 w-full text-center space-y-0.5">
+                            <h3 className="font-tech font-bold text-xs sm:text-sm text-white tracking-wider leading-tight truncate">
+                              {concept.title}
+                            </h3>
+                            <p className="text-[9px] font-tech text-purple-300 tracking-widest opacity-80 uppercase truncate">
+                              {concept.subtitle}
+                            </p>
+                          </div>
+                        </button>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             ) : (
               <div className="relative w-full flex items-center justify-center min-h-[400px] md:min-h-[460px] my-2 overflow-hidden carousel-perspective">

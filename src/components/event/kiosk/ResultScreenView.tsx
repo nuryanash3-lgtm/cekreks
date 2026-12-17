@@ -440,7 +440,7 @@ export default function ResultScreenView({
         </h2>
         <p className="text-[10px] sm:text-[11px] font-tech text-purple-300/80 tracking-widest uppercase">
           {conceptTitle ? `${conceptTitle} • ` : ''}
-          {outputConfig.aspectRatio} ({aspectW}x{aspectH} px) • {guestConfig.resultBoxSize}%
+          {aspectW}x{aspectH} px • {guestConfig.resultBoxSize}%
         </p>
       </div>
 

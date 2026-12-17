@@ -801,6 +801,7 @@ export function useOverlayEditor() {
   const updateStyle = useCallback(
     (
       prop:
+        | 'rotation'
         | 'strokeColor'
         | 'strokeWidth'
         | 'shadowColor'
@@ -815,6 +816,13 @@ export function useOverlayEditor() {
         prev.map((item) => {
           if (item.id !== id) return item;
           switch (prop) {
+            case 'rotation': {
+              const parsed = Number(value);
+              const clamped = Number.isFinite(parsed)
+                ? Math.max(-180, Math.min(180, Math.round(parsed)))
+                : 0;
+              return { ...item, rotation: clamped };
+            }
             case 'strokeColor':
               return { ...item, strokeColor: value };
             case 'strokeWidth':
