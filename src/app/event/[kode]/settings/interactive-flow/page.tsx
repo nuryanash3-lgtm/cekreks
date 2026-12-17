@@ -938,6 +938,7 @@ export default function InteractiveFlowPage() {
               }`}
             >
               <CanvasNodePreview
+                eventCode={kode}
                 selectedNode={selectedNode}
                 orientation={previewOrientation}
                 eventTitle={eventTitle}
