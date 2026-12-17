@@ -944,7 +944,7 @@ export default function ScreenKonvensionalPreviewFrame({
           const isCompleted = Boolean(capturedUrl);
           const isActive = slotNum === activeSlot && !isCompleted;
           const slotAspect = getPreviewSlotAspect(slotNum);
-          const thumbH = isCompactHeight ? 18 : 22;
+          const thumbH = deviceMode === "monitor" ? 15 : deviceMode === "tablet" ? 17 : 22;
           const thumbW = Math.max(
             16,
             Math.min(36, Math.round(thumbH * slotAspect))
@@ -994,7 +994,11 @@ export default function ScreenKonvensionalPreviewFrame({
   return (
     <div
       className={`bg-[#121212] text-white border border-white/15 rounded-xl flex flex-col justify-between select-none relative overflow-hidden transition-all duration-300 shadow-2xl ${
-        previewView === "live" ? "p-2.5" : "p-2.5 bg-gray-950"
+        previewView === "live"
+          ? isCompactHeight
+            ? "p-2"
+            : "p-2.5"
+          : "p-2.5 bg-gray-950"
       } ${className}`}
     >
       <canvas ref={workerCanvasRef} className="hidden" />
@@ -1045,9 +1049,13 @@ export default function ScreenKonvensionalPreviewFrame({
 
           {/* TOP BAR (Persis UI Kiosk & Canvas Interactive Flow) */}
           <header className="w-full flex items-center justify-between gap-1 z-20 shrink-0">
-            <div className="flex items-center gap-1 min-w-0">
-              <span className="bg-[#080808] border border-[#262626] flex items-center gap-0.5 px-1.5 py-1 rounded text-[6px] font-semibold tracking-wider uppercase text-neutral-300 shadow">
-                <ArrowLeft className="w-2 h-2" />
+            <div className="flex items-center gap-1 shrink-0">
+              <span
+                className={`bg-[#080808] border border-[#262626] flex items-center gap-0.5 rounded font-semibold tracking-wider uppercase text-neutral-300 shadow whitespace-nowrap ${
+                  isCompactHeight ? "px-1 py-0.5 text-[5.5px]" : "px-1.5 py-1 text-[6px]"
+                }`}
+              >
+                <ArrowLeft className="w-2 h-2 shrink-0" />
                 {isCompactHeight && <span>BACK</span>}
               </span>
               {screenConfig.cancelBtn && (
@@ -1055,35 +1063,47 @@ export default function ScreenKonvensionalPreviewFrame({
                   type="button"
                   onClick={cancelCaptureSession}
                   title="Cancel Capture"
-                  className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] flex items-center gap-0.5 px-1.5 py-1 rounded text-[6px] font-semibold tracking-wider uppercase text-white shadow cursor-pointer"
+                  className={`bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] flex items-center gap-0.5 rounded font-semibold tracking-wider uppercase text-white shadow cursor-pointer whitespace-nowrap ${
+                    isCompactHeight ? "px-1 py-0.5 text-[5.5px]" : "px-1.5 py-1 text-[6px]"
+                  }`}
                 >
-                  <X className="w-2 h-2 text-neutral-300" />
+                  <X className="w-2 h-2 text-neutral-300 shrink-0" />
                   <span>CANCEL</span>
                 </button>
               )}
             </div>
 
             {isCompactHeight && (
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#080808]/90 border border-[#262626] text-[5.5px] font-medium tracking-wider uppercase text-neutral-300 truncate max-w-[115px]">
-                <span>
-                  {screenConfig.activeMode === "video" &&
-                  screenConfig.videoSettings.type === "360"
-                    ? "360 VIDEO"
-                    : screenConfig.activeMode.toUpperCase()}
-                </span>
-                <span className="text-neutral-600">•</span>
-                <span className="truncate">
-                  SHOOT {activeSlot}/{totalSlots} ({slotAspectLabel})
-                </span>
+              <div className="flex-1 min-w-0 flex justify-center px-0.5">
+                <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#080808]/90 border border-[#262626] text-[5px] font-medium tracking-wider uppercase text-neutral-300 max-w-full overflow-hidden">
+                  <span className="shrink-0">
+                    {screenConfig.activeMode === "video" &&
+                    screenConfig.videoSettings.type === "360"
+                      ? "360 VIDEO"
+                      : screenConfig.activeMode.toUpperCase()}
+                  </span>
+                  <span className="text-neutral-600 shrink-0">•</span>
+                  <span className="truncate">
+                    SHOOT {activeSlot}/{totalSlots} ({slotAspectLabel})
+                  </span>
+                </div>
               </div>
             )}
 
             <div className="flex items-center gap-1 shrink-0">
-              <span className="bg-[#080808] border border-[#262626] flex items-center gap-0.5 px-1.5 py-1 rounded text-[6px] font-semibold tracking-wider uppercase text-white shadow">
-                <Maximize className="w-2 h-2 text-neutral-300" />
+              <span
+                className={`bg-[#080808] border border-[#262626] flex items-center gap-0.5 rounded font-semibold tracking-wider uppercase text-white shadow whitespace-nowrap ${
+                  isCompactHeight ? "px-1 py-0.5 text-[5.5px]" : "px-1.5 py-1 text-[6px]"
+                }`}
+              >
+                <Maximize className="w-2 h-2 text-neutral-300 shrink-0" />
                 {isCompactHeight && <span>FULL SCREEN</span>}
               </span>
-              <span className="bg-[#080808] border border-[#262626] flex items-center justify-center p-1 rounded text-white shadow">
+              <span
+                className={`bg-[#080808] border border-[#262626] flex items-center justify-center rounded text-white shadow ${
+                  isCompactHeight ? "p-0.5" : "p-1"
+                }`}
+              >
                 <Settings className="w-2 h-2 text-neutral-300" />
               </span>
             </div>
@@ -1112,7 +1132,15 @@ export default function ScreenKonvensionalPreviewFrame({
             )}
 
             {screenConfig.headerText?.trim() && (
-              <div className="mb-1 text-[8px] font-bold tracking-widest uppercase text-white/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] truncate max-w-[90%]">
+              <div
+                className={`font-bold tracking-widest uppercase text-white/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] truncate max-w-[90%] ${
+                  deviceMode === "monitor"
+                    ? "mb-0.5 text-[6px]"
+                    : deviceMode === "tablet"
+                      ? "mb-0.5 text-[7px]"
+                      : "mb-1 text-[8px]"
+                }`}
+              >
                 {screenConfig.headerText}
               </div>
             )}
@@ -1122,7 +1150,11 @@ export default function ScreenKonvensionalPreviewFrame({
               onClick={() => void startCaptureSession()}
               title="Klik untuk Test Capture"
               className={`relative flex items-center justify-center cursor-pointer group ${
-                isCompactHeight ? "w-16 h-16" : "w-20 h-20"
+                deviceMode === "monitor"
+                  ? "w-11 h-11"
+                  : deviceMode === "tablet"
+                    ? "w-14 h-14"
+                    : "w-20 h-20"
               }`}
             >
               <svg className="w-full h-full" viewBox="0 0 100 100">
@@ -1154,7 +1186,11 @@ export default function ScreenKonvensionalPreviewFrame({
                 <span
                   style={{ color: ringStrokeColor }}
                   className={`${
-                    isCompactHeight ? "text-xl" : "text-2xl"
+                    deviceMode === "monitor"
+                      ? "text-base"
+                      : deviceMode === "tablet"
+                        ? "text-lg"
+                        : "text-2xl"
                   } font-normal leading-none transition-transform group-hover:scale-105`}
                 >
                   {displayedCountdown}
@@ -1171,7 +1207,13 @@ export default function ScreenKonvensionalPreviewFrame({
               <button
                 type="button"
                 onClick={() => void startCaptureSession()}
-                className="mt-2 px-5 py-1 rounded-lg bg-[#a818ff] hover:bg-[#b538ff] active:scale-95 text-[#fef08a] text-[10px] font-normal tracking-[0.14em] uppercase shadow-[0_0_14px_rgba(168,24,255,0.6)] transition cursor-pointer"
+                className={`bg-[#a818ff] hover:bg-[#b538ff] active:scale-95 text-[#fef08a] font-normal uppercase shadow-[0_0_14px_rgba(168,24,255,0.6)] transition cursor-pointer ${
+                  deviceMode === "monitor"
+                    ? "mt-1 px-2.5 py-0.5 rounded text-[6.5px] tracking-[0.1em]"
+                    : deviceMode === "tablet"
+                      ? "mt-1.5 px-3.5 py-0.5 rounded-md text-[7.5px] tracking-[0.12em]"
+                      : "mt-2 px-5 py-1 rounded-lg text-[10px] tracking-[0.14em]"
+                }`}
               >
                 START
               </button>
