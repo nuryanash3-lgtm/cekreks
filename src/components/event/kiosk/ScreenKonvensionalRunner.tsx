@@ -26,6 +26,7 @@ import {
   formatSlotAspectLabel,
   getSlotAspectRatio,
 } from '@/lib/overlay-slot-detector';
+import { buildCameraFilterCss } from '@/lib/screen-konvensional-helpers';
 
 interface ScreenKonvensionalRunnerProps {
   config: ScreenKonvensionalConfig;
@@ -137,14 +138,15 @@ export default function ScreenKonvensionalRunner({
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [autoNext, setAutoNext] = useState<boolean>(true);
 
+  const shouldWaitForStartButton = Boolean(config.useStartButton);
   const [activeSlot, setActiveSlot] = useState<number>(1);
   const [slotPhotos, setSlotPhotos] = useState<Record<number, string>>({});
   const [isRunning, setIsRunning] = useState<boolean>(
-    Boolean(config.autoTrigger) && !isMissingTemplateSlots
+    Boolean(config.autoTrigger) && !shouldWaitForStartButton && !isMissingTemplateSlots
   );
   const [isCancelled, setIsCancelled] = useState<boolean>(false);
   const [statusLabel, setStatusLabel] = useState<string>(
-    config.autoTrigger ? '' : 'TAP TO START'
+    config.autoTrigger && !shouldWaitForStartButton ? '' : 'TAP TO START'
   );
 
   const initialDuration = getConfigSlotDuration(config, initialMode, 1);
@@ -258,10 +260,23 @@ export default function ScreenKonvensionalRunner({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-        audio: false,
-      });
+      const sourceId = config.cameraSourceId;
+      const useExactDevice =
+        sourceId && sourceId !== 'default' && !sourceId.startsWith('virt-');
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: useExactDevice
+            ? { deviceId: { exact: sourceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+          audio: false,
+        });
+      }
       mediaStreamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -274,7 +289,7 @@ export default function ScreenKonvensionalRunner({
       );
       setIsCameraReady(false);
     }
-  }, [config.showLive, stopCamera]);
+  }, [config.cameraSourceId, config.showLive, stopCamera]);
 
   useEffect(() => {
     let cancelled = false;
@@ -292,10 +307,23 @@ export default function ScreenKonvensionalRunner({
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-          audio: false,
-        });
+        const sourceId = config.cameraSourceId;
+        const useExactDevice =
+          sourceId && sourceId !== 'default' && !sourceId.startsWith('virt-');
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: useExactDevice
+              ? { deviceId: { exact: sourceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+              : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+            audio: false,
+          });
+        }
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -328,7 +356,7 @@ export default function ScreenKonvensionalRunner({
       }
       stopCamera();
     };
-  }, [config.showLive, clearActionTimers, stopCamera]);
+  }, [config.cameraSourceId, config.showLive, clearActionTimers, stopCamera]);
 
   const getSlotTargetAspect = useCallback(
     (slotNum: number): number => {
@@ -348,7 +376,7 @@ export default function ScreenKonvensionalRunner({
       const canvas = canvasRef.current;
       if (!canvas) return '';
 
-      if (config.flashWhite) {
+      if (config.flashWhite || config.whiteScreenFlash) {
         setIsFlashing(true);
         setTimeout(() => setIsFlashing(false), 360);
       }
@@ -384,6 +412,7 @@ export default function ScreenKonvensionalRunner({
         }
 
         ctx.save();
+        ctx.filter = buildCameraFilterCss(config.cameraFilters);
         if (config.mirrorLive) {
           ctx.translate(outW, 0);
           ctx.scale(-1, 1);
@@ -403,9 +432,11 @@ export default function ScreenKonvensionalRunner({
       return canvas.toDataURL('image/png');
     },
     [
+      config.cameraFilters,
       config.flashWhite,
       config.mirrorLive,
       config.showLive,
+      config.whiteScreenFlash,
       getSlotTargetAspect,
       isCameraReady,
     ]
@@ -709,11 +740,27 @@ export default function ScreenKonvensionalRunner({
   const isCancelStateRestart =
     isCancelled || remainingTime <= 0 || (!isRunning && statusLabel === 'DONE');
 
-  // Compact shoot strip at the bottom/top so it does not obstruct the live camera viewfinder
+  const cameraFilterCss = useMemo(
+    () => buildCameraFilterCss(config.cameraFilters),
+    [config.cameraFilters]
+  );
+
+  // Compact shoot strip at the bottom/top/right so it does not obstruct the live camera viewfinder
+  const isRightThumbPos = config.thumbPos === 'right';
   const slotCardsSection =
     config.thumbnails && totalSlots > 0 ? (
-    <div className="w-full flex justify-center z-20 px-2">
-      <div className="inline-flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl bg-black/70 backdrop-blur-md border border-white/15 shadow-2xl max-w-full overflow-x-auto">
+    <div
+      className={
+        isRightThumbPos
+          ? 'fixed right-4 sm:right-6 top-1/2 -translate-y-1/2 z-20'
+          : 'w-full flex justify-center z-20 px-2'
+      }
+    >
+      <div
+        className={`inline-flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl bg-black/70 backdrop-blur-md border border-white/15 shadow-2xl ${
+          isRightThumbPos ? 'flex-col max-h-[70vh] overflow-y-auto' : 'max-w-full overflow-x-auto'
+        }`}
+      >
         {slotNumbers.map((slotNum) => {
           const isActive = activeSlot === slotNum && !isCancelled;
           const capturedUrl = slotPhotos[slotNum];
@@ -784,6 +831,7 @@ export default function ScreenKonvensionalRunner({
             autoPlay
             playsInline
             muted
+            style={{ filter: cameraFilterCss }}
             className={`w-full h-full ${config.cropLive ? 'object-cover' : 'object-contain'} ${
               config.mirrorLive ? '-scale-x-100' : ''
             } ${rotationClass} ${isCameraReady && !cameraError ? 'opacity-100' : 'opacity-0'} transition-opacity duration-300`}
@@ -901,9 +949,18 @@ export default function ScreenKonvensionalRunner({
 
       {/* Top Thumbnails (jika config.thumbPos === 'top') */}
       {config.thumbPos === 'top' && <div className="pt-4">{slotCardsSection}</div>}
+      {config.thumbPos === 'right' && slotCardsSection}
 
       {/* ================= AREA TENGAH (COUNTDOWN CIRCLE / VALIDASI 0 SLOT) ================= */}
       <main className="flex-1 flex flex-col items-center justify-center my-4 relative z-20 gap-5">
+        {config.headerText?.trim() && !isMissingTemplateSlots && (
+          <div
+            style={{ fontFamily: 'var(--font-orbitron), sans-serif' }}
+            className="text-lg sm:text-2xl font-bold tracking-widest text-white uppercase drop-shadow-[0_2px_10px_rgba(168,85,247,0.8)] text-center"
+          >
+            {config.headerText}
+          </div>
+        )}
         {isMissingTemplateSlots ? (
           <div className="max-w-md w-full bg-[#140e21]/95 border border-rose-500/50 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-2xl">
             <div className="w-12 h-12 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 flex items-center justify-center mx-auto">
@@ -1032,10 +1089,23 @@ export default function ScreenKonvensionalRunner({
         )}
       </main>
 
-      {/* ================= AREA BAWAH (KOTAK SHOOT MINI / COMPACT) ================= */}
-      {config.thumbPos === 'bottom' && (
-        <footer className="pb-1 sm:pb-2 z-20">{slotCardsSection}</footer>
-      )}
+      {/* ================= AREA BAWAH (START BUTTON & KOTAK SHOOT MINI) ================= */}
+      <footer className="pb-1 sm:pb-2 z-20 flex flex-col items-center gap-3">
+        {shouldWaitForStartButton &&
+          !isRunning &&
+          !isCancelled &&
+          capturedList.length === 0 &&
+          !isMissingTemplateSlots && (
+            <button
+              type="button"
+              onClick={handleTimerCircleClick}
+              className="px-10 py-3 rounded-xl bg-[#a818ff] hover:bg-[#b538ff] active:scale-95 text-[#fef08a] font-sans font-normal text-xl tracking-[0.14em] uppercase shadow-[0_0_24px_rgba(168,24,255,0.65)] transition-all cursor-pointer"
+            >
+              START
+            </button>
+          )}
+        {config.thumbPos === 'bottom' && slotCardsSection}
+      </footer>
 
       {/* ================= MODAL PENGATURAN (SETTINGS) ================= */}
       {isSettingsOpen && (

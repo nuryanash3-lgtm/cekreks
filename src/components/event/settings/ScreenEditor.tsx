@@ -1,43 +1,95 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
+  ArrowRight,
   Camera,
+  Check,
+  CheckCircle2,
   ChevronDown,
-  Images,
+  ChevronRight,
+  Eye,
+  Film,
   Infinity as InfinityIcon,
+  LayoutTemplate,
   Loader2,
-  Play,
+  RefreshCw,
   RotateCcw,
-  Square,
+  Sliders,
   Trash2,
   Video,
+  X,
 } from "lucide-react";
 import {
+  type CameraImageFilters,
   type CaptureMode,
+  DEFAULT_CAMERA_IMAGE_FILTERS,
   DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
   type KonvensionalRotation,
+  type OutputOverlayTemplateItem,
   type ScreenKonvensionalConfig,
 } from "@/lib/event-settings-types";
+import {
+  BUILTIN_SCREEN_TEMPLATES,
+  type BuiltinTemplatePreset,
+  generatePresetOverlayItem,
+  VIRTUAL_CAMERA_PRESETS,
+} from "@/lib/screen-konvensional-helpers";
+
+export interface DetectedCameraDevice {
+  deviceId: string;
+  label: string;
+}
 
 interface ScreenEditorProps {
   config: ScreenKonvensionalConfig;
   setConfig: React.Dispatch<React.SetStateAction<ScreenKonvensionalConfig>>;
+  previewView: "live" | "review";
+  setPreviewView: (view: "live" | "review") => void;
   isSimulating: boolean;
   onStartSimulation: () => void;
   onCancelSimulation: () => void;
   overlayUrl?: string;
+  overlayInfo?: { name: string; dimensions: string };
+  customOverlays?: OutputOverlayTemplateItem[];
+  onSelectOverlay?: (item: OutputOverlayTemplateItem) => void;
   onClearOverlay?: () => void;
+  cameraDevices: DetectedCameraDevice[];
+  cameraStatusText: string;
+  isVirtualCamera: boolean;
+  isScanningCameras: boolean;
+  onScanCameras: (notify?: boolean) => void;
+  onToast?: (
+    message: string,
+    type?: "info" | "success" | "warning" | "error"
+  ) => void;
+}
+
+function sliderBackground(value: number, min: number, max: number): string {
+  const safeSpan = Math.max(0.0001, max - min);
+  const pct = Math.min(100, Math.max(0, ((value - min) / safeSpan) * 100));
+  return `linear-gradient(to right, #9333ea ${pct}%, #374151 ${pct}%)`;
 }
 
 export default function ScreenEditor({
   config,
   setConfig,
+  previewView,
+  setPreviewView,
   isSimulating,
   onStartSimulation,
   onCancelSimulation,
   overlayUrl = "",
+  overlayInfo = { name: "custom_editor_frame.png", dimensions: "1205x1795 px" },
+  customOverlays = [],
+  onSelectOverlay,
   onClearOverlay,
+  cameraDevices,
+  cameraStatusText,
+  isVirtualCamera,
+  isScanningCameras,
+  onScanCameras,
+  onToast,
 }: ScreenEditorProps) {
   const [accordions, setAccordions] = useState<Record<CaptureMode, boolean>>({
     photo: true,
@@ -46,6 +98,44 @@ export default function ScreenEditor({
     video: false,
   });
 
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [tempTemplateSelectionId, setTempTemplateSelectionId] = useState<string>("");
+
+  const activeCustomOverlay = useMemo(
+    () =>
+      overlayUrl
+        ? customOverlays.find((item) => item.url === overlayUrl)
+        : undefined,
+    [customOverlays, overlayUrl]
+  );
+
+  const activeSlotCount = useMemo(() => {
+    if (activeCustomOverlay?.photoSlots?.length) {
+      return activeCustomOverlay.photoSlots.length;
+    }
+    const matchingBuiltin = BUILTIN_SCREEN_TEMPLATES.find(
+      (t) => t.name === overlayInfo.name
+    );
+    if (matchingBuiltin) {
+      return matchingBuiltin.slots.length;
+    }
+    const starred = customOverlays.find((t) => Boolean(t.favorite));
+    if (starred?.photoSlots?.length) {
+      return starred.photoSlots.length;
+    }
+    return 3;
+  }, [activeCustomOverlay, customOverlays, overlayInfo.name]);
+
+  const activeTemplateShortName = useMemo(() => {
+    if (activeCustomOverlay?.name) {
+      return activeCustomOverlay.name.replace(/\.png$/i, "");
+    }
+    if (overlayUrl && overlayInfo.name) {
+      return overlayInfo.name.replace(/\.png$/i, "");
+    }
+    return BUILTIN_SCREEN_TEMPLATES[0].name.split(" ")[0];
+  }, [activeCustomOverlay, overlayInfo.name, overlayUrl]);
+
   const updateField = <K extends keyof ScreenKonvensionalConfig>(
     key: K,
     value: ScreenKonvensionalConfig[K]
@@ -53,11 +143,48 @@ export default function ScreenEditor({
     setConfig((prev) => ({ ...prev, [key]: value }));
   };
 
+  const updateFilter = <K extends keyof CameraImageFilters>(
+    key: K,
+    value: number
+  ) => {
+    setConfig((prev) => ({
+      ...prev,
+      cameraFilters: {
+        ...prev.cameraFilters,
+        [key]: value,
+      },
+    }));
+  };
+
+  const handleToggleStartButton = (enabled: boolean) => {
+    updateField("useStartButton", enabled);
+    if (!enabled) {
+      setPreviewView("live");
+      onToast?.(
+        "Tombol START OFF: Countdown langsung berjalan otomatis!",
+        "info"
+      );
+      if (!isSimulating) {
+        onStartSimulation();
+      }
+    } else {
+      if (isSimulating) {
+        onCancelSimulation();
+      }
+      onToast?.(
+        "Tombol START ON: Klik tombol START di bawah preview untuk memulai countdown.",
+        "success"
+      );
+    }
+  };
+
   const toggleCaptureMode = (mode: CaptureMode, enabled: boolean) => {
     setConfig((prev) => {
       const nextModes = { ...prev.modesEnabled, [mode]: enabled };
       let nextActive = prev.activeMode;
-      if (!enabled && prev.activeMode === mode) {
+      if (enabled) {
+        nextActive = mode;
+      } else if (prev.activeMode === mode) {
         const order: CaptureMode[] = ["photo", "gif", "boomerang", "video"];
         const fallback = order.find((m) => nextModes[m]);
         if (fallback) {
@@ -70,18 +197,37 @@ export default function ScreenEditor({
         activeMode: nextActive,
       };
     });
-    setAccordions((prev) => ({ ...prev, [mode]: enabled }));
+    if (enabled) {
+      setAccordions((prev) => ({ ...prev, [mode]: true }));
+    }
+    onToast?.(
+      `${mode.toUpperCase()} Mode ${enabled ? "DIAKTIFKAN (ON)" : "DINONAKTIFKAN (OFF)"}`,
+      enabled ? "success" : "info"
+    );
+  };
+
+  const handleSelectActiveMode = (mode: CaptureMode) => {
+    if (!config.modesEnabled[mode]) {
+      onToast?.(
+        `Aktifkan switch "${mode.toUpperCase()} SETTINGS" ke ON terlebih dahulu!`,
+        "warning"
+      );
+      return;
+    }
+    updateField("activeMode", mode);
+    setPreviewView("live");
+    onToast?.(`Mode aktif diubah ke: ${mode.toUpperCase()}`, "info");
   };
 
   const toggleAccordion = (mode: CaptureMode) => {
-    if (!config.modesEnabled[mode]) return;
     setAccordions((prev) => ({ ...prev, [mode]: !prev[mode] }));
   };
 
-  const handleReset = () => {
+  const handleResetAll = () => {
     onCancelSimulation();
     setConfig({
       ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
+      cameraFilters: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.cameraFilters },
       modesEnabled: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.modesEnabled },
       photoSettings: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.photoSettings },
       gifSettings: { ...DEFAULT_SCREEN_KONVENSIONAL_CONFIG.gifSettings },
@@ -94,86 +240,189 @@ export default function ScreenEditor({
       boomerang: false,
       video: false,
     });
+    onToast?.("Pengaturan Screen Konvensional dikembalikan ke default.", "info");
+  };
+
+  const handleResetFilters = () => {
+    updateField("cameraFilters", { ...DEFAULT_CAMERA_IMAGE_FILTERS });
+    onToast?.("Filter kamera dikembalikan ke default.", "info");
+  };
+
+  const openTemplateModal = () => {
+    if (activeCustomOverlay) {
+      setTempTemplateSelectionId(`custom:${activeCustomOverlay.id}`);
+    } else {
+      const matched = BUILTIN_SCREEN_TEMPLATES.find(
+        (t) => t.name === overlayInfo.name
+      );
+      setTempTemplateSelectionId(
+        matched ? `builtin:${matched.id}` : `builtin:${BUILTIN_SCREEN_TEMPLATES[0].id}`
+      );
+    }
+    setIsTemplateModalOpen(true);
+  };
+
+  const handleConfirmTemplate = () => {
+    if (tempTemplateSelectionId.startsWith("custom:")) {
+      const id = tempTemplateSelectionId.slice("custom:".length);
+      const chosen = customOverlays.find((item) => item.id === id);
+      if (chosen) {
+        onSelectOverlay?.(chosen);
+        const count = chosen.photoSlots?.length || 1;
+        onToast?.(
+          `Template "${chosen.name}" dipilih (${count} kali countdown).`,
+          "success"
+        );
+      }
+    } else if (tempTemplateSelectionId.startsWith("builtin:")) {
+      const id = tempTemplateSelectionId.slice("builtin:".length);
+      const preset: BuiltinTemplatePreset =
+        BUILTIN_SCREEN_TEMPLATES.find((t) => t.id === id) ??
+        BUILTIN_SCREEN_TEMPLATES[0];
+      const generated = generatePresetOverlayItem(preset);
+      onSelectOverlay?.(generated);
+      onToast?.(
+        `Template "${preset.name}" dipilih (${preset.slots.length} kali countdown).`,
+        "success"
+      );
+    }
+    setIsTemplateModalOpen(false);
+    if (!config.useStartButton && !isSimulating) {
+      setPreviewView("live");
+      onStartSimulation();
+    }
   };
 
   const captureToggles = [
     {
       key: "showLive",
-      label: "Show live view",
+      label: "SHOW LIVE VIEW",
       desc: "Display video preview during countdown",
     },
     {
       key: "cropLive",
-      label: "Crop live view",
+      label: "CROP LIVE VIEW",
       desc: "Match template aspect ratio",
     },
     {
       key: "mirrorLive",
-      label: "Mirror live view",
+      label: "MIRROR LIVE VIEW",
       desc: "Mirror guest movement",
     },
     {
       key: "autoTrigger",
-      label: "Auto trigger camera",
+      label: "AUTO TRIGGER CAMERA",
       desc: "Capture photo at end of countdown",
     },
     {
       key: "flashWhite",
-      label: "Flash screen white",
+      label: "FLASH SCREEN WHITE",
       desc: "White flash before capture",
     },
     {
       key: "cancelBtn",
-      label: "Cancel button",
-      desc: "Show cancel button during capture",
+      label: "CANCEL BUTTON",
+      desc: "Show cancel button during session",
     },
   ] as const;
 
+  const filterControls: Array<{
+    key: keyof CameraImageFilters;
+    label: string;
+    min: number;
+    max: number;
+    suffix: string;
+  }> = [
+    { key: "exposure", label: "EXPOSURE", min: 50, max: 150, suffix: "%" },
+    { key: "contrast", label: "CONTRAST", min: 50, max: 150, suffix: "%" },
+    { key: "highlights", label: "HIGHLIGHTS", min: 50, max: 150, suffix: "%" },
+    { key: "shadows", label: "SHADOWS", min: 50, max: 150, suffix: "%" },
+    { key: "saturation", label: "SATURATION", min: 0, max: 200, suffix: "%" },
+    { key: "temp", label: "TEMP (WARM/COOL)", min: -50, max: 50, suffix: "" },
+    { key: "hue", label: "HUE TINT", min: -180, max: 180, suffix: "°" },
+    { key: "sharpen", label: "SHARPEN", min: 0, max: 100, suffix: "%" },
+  ];
+
   const modeCards = [
-    { id: "photo", icon: Camera, label: "Photo", sub: "Instant print" },
-    { id: "gif", icon: Images, label: "GIF", sub: "Animated" },
-    { id: "boomerang", icon: InfinityIcon, label: "Boomerang", sub: "Mini video" },
-    { id: "video", icon: Video, label: "Video", sub: "Clip" },
-  ] as const;
+    { id: "photo" as const, icon: Camera, label: "PHOTO", sub: "Instant print" },
+    { id: "gif" as const, icon: Film, label: "GIF", sub: "Animated" },
+    {
+      id: "boomerang" as const,
+      icon: InfinityIcon,
+      label: "BOOMERANG",
+      sub: "Mini video",
+    },
+    { id: "video" as const, icon: Video, label: "VIDEO", sub: "Clip" },
+  ];
+
+  const filters = config.cameraFilters ?? DEFAULT_CAMERA_IMAGE_FILTERS;
 
   return (
-    <div className="space-y-6 pb-8">
-      {/* Header Toolbar */}
-      <div className="bg-[#130d22] border border-white/10 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xs font-bold tracking-wider text-purple-400 uppercase">
-            Conventional Capture Screen
-          </h2>
-          <p className="text-[11px] text-gray-400 mt-0.5">
-            Atur tampilan kamera, countdown, thumbnail, dan mode pengambilan gambar.
-          </p>
+    <div className="space-y-5 pb-8">
+      <style jsx>{`
+        .konv-range {
+          -webkit-appearance: none;
+          appearance: none;
+          height: 6px;
+          border-radius: 999px;
+          cursor: pointer;
+          outline: none;
+        }
+        .konv-range::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          appearance: none;
+          height: 16px;
+          width: 16px;
+          border-radius: 50%;
+          background: #e5e7eb;
+          border: 2px solid #9333ea;
+          box-shadow: 0 0 8px rgba(168, 85, 247, 0.7);
+          transition: transform 0.15s ease;
+        }
+        .konv-range::-webkit-slider-thumb:hover {
+          transform: scale(1.15);
+          background: #ffffff;
+        }
+        .konv-range::-moz-range-thumb {
+          height: 16px;
+          width: 16px;
+          border-radius: 50%;
+          background: #e5e7eb;
+          border: 2px solid #9333ea;
+          box-shadow: 0 0 8px rgba(168, 85, 247, 0.7);
+        }
+      `}</style>
+
+      {/* Top Header Toolbar (V2.0 PRO + Choose Template + Reset) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#262433]">
+        <div className="flex items-center gap-2.5">
+          <span className="px-2.5 py-0.5 text-[10px] font-bold bg-purple-900/50 text-purple-300 border border-purple-700/50 rounded-full">
+            V2.0 PRO
+          </span>
+          <span className="text-[11px] text-gray-400 hidden sm:inline">
+            Konfigurasi Capture Screen, Hardware Kamera &amp; Mode Output
+          </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          {isSimulating ? (
-            <button
-              type="button"
-              onClick={onCancelSimulation}
-              className="flex items-center gap-1.5 bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl shadow transition cursor-pointer"
-            >
-              <Square className="w-3.5 h-3.5 fill-current" />
-              <span>Stop Test</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onStartSimulation}
-              className="flex items-center gap-1.5 bg-[#8b35ff] hover:bg-purple-600 text-white text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl shadow-[0_0_15px_rgba(139,53,255,0.4)] transition cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Test Capture</span>
-            </button>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleReset}
+            onClick={openTemplateModal}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/40 border border-purple-500/40 text-purple-300 text-xs font-semibold transition cursor-pointer"
+          >
+            <LayoutTemplate className="w-3.5 h-3.5" />
+            <span>
+              Template:{" "}
+              <strong className="text-white">{activeTemplateShortName}</strong> (
+              {activeSlotCount} Slot)
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResetAll}
             title="Reset ke pengaturan default"
-            className="flex items-center gap-1.5 bg-[#09090b] hover:bg-white/10 text-gray-300 hover:text-white text-xs font-semibold px-3 py-2 rounded-xl border border-white/10 transition cursor-pointer"
+            className="flex items-center gap-1.5 bg-[#100f16] hover:bg-white/10 text-gray-300 hover:text-white text-xs font-semibold px-3 py-1.5 rounded-lg border border-[#262433] transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset</span>
@@ -181,47 +430,77 @@ export default function ScreenEditor({
         </div>
       </div>
 
-      {/* Capture Screen Settings */}
-      <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-4">
-        <h3 className="text-xs font-bold tracking-wider text-white uppercase">
-          CAPTURE SCREEN SETTINGS
-        </h3>
+      {/* SECTION 1: CAPTURE SCREEN SETTINGS */}
+      <section className="bg-[#191822]/70 border border-[#262433] rounded-xl p-4">
+        <h2 className="text-xs font-bold tracking-wider text-gray-400 uppercase mb-3 flex items-center gap-2">
+          <Sliders className="w-3.5 h-3.5 text-purple-400" />
+          <span>CAPTURE SCREEN SETTINGS</span>
+        </h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Grid Toggles */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
           {captureToggles.map((item) => {
             const enabled = config[item.key];
             return (
               <div
                 key={item.key}
-                className="bg-[#09090b] border border-white/10 rounded-xl p-3.5 flex items-center justify-between gap-3"
+                className="bg-[#100f16] border border-[#262433] rounded-xl p-3 flex items-center justify-between gap-3"
               >
                 <div>
-                  <div className="text-xs font-bold text-gray-100 uppercase">
+                  <div className="text-xs font-bold text-gray-100">
                     {item.label}
                   </div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">{item.desc}</div>
+                  <div className="text-[11px] text-gray-500">{item.desc}</div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => updateField(item.key, !enabled)}
-                  className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
-                    enabled ? "bg-[#8b35ff]" : "bg-gray-700"
-                  }`}
-                >
-                  <div
-                    className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                      enabled ? "translate-x-5" : "translate-x-0"
-                    }`}
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={enabled}
+                    onChange={(e) => updateField(item.key, e.target.checked)}
+                    className="sr-only peer"
                   />
-                </button>
+                  <div className="w-10 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600" />
+                </label>
               </div>
             );
           })}
+
+          {/* START BUTTON MODE */}
+          <div className="bg-[#100f16] border border-purple-500/40 rounded-xl p-3 flex items-center justify-between gap-3 md:col-span-2">
+            <div>
+              <div className="text-xs font-bold text-gray-100 flex flex-wrap items-center gap-2">
+                <span>START BUTTON</span>
+                <span
+                  className={`px-1.5 py-0.5 text-[9px] font-bold rounded border ${
+                    config.useStartButton
+                      ? "bg-purple-600/30 text-purple-300 border-purple-500/40"
+                      : "bg-emerald-600/30 text-emerald-300 border-emerald-500/40"
+                  }`}
+                >
+                  {config.useStartButton ? "ON (MANUAL)" : "OFF (AUTO)"}
+                </span>
+              </div>
+              <div className="text-[11px] text-gray-400 mt-0.5">
+                ON: Tampilkan tombol START di bawah preview (countdown menunggu
+                klik) • OFF: Countdown jalan otomatis
+              </div>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={config.useStartButton}
+                onChange={(e) => handleToggleStartButton(e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-10 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600" />
+            </label>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/10">
-          <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+        {/* Row: Rotation, Countdown Color, Synchronize Template */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 mb-4 items-end">
+          <div className="md:col-span-4">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1.5">
               LIVE VIEW ROTATION
             </label>
             <select
@@ -229,205 +508,507 @@ export default function ScreenEditor({
               onChange={(e) =>
                 updateField("rotation", e.target.value as KonvensionalRotation)
               }
-              className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-gray-200 focus:outline-none focus:border-[#8b35ff]"
+              className="w-full bg-[#100f16] border border-[#262433] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 cursor-pointer"
             >
-              <option value="0" className="bg-[#130d22]">
+              <option value="0" className="bg-[#13121a]">
                 0 degrees
               </option>
-              <option value="90" className="bg-[#130d22]">
+              <option value="90" className="bg-[#13121a]">
                 90 degrees
               </option>
-              <option value="180" className="bg-[#130d22]">
+              <option value="180" className="bg-[#13121a]">
                 180 degrees
               </option>
-              <option value="270" className="bg-[#130d22]">
+              <option value="270" className="bg-[#13121a]">
                 270 degrees
               </option>
             </select>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-[10px] font-bold tracking-wider text-gray-400 uppercase">
+          <div className="md:col-span-3">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1.5">
               COUNTDOWN COLOR
             </label>
-            <div className="flex items-center gap-2.5 bg-[#09090b] border border-white/10 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2 bg-[#100f16] border border-[#262433] rounded-xl px-2.5 py-1.5">
               <input
                 type="color"
                 value={config.countdownColor}
                 onChange={(e) => updateField("countdownColor", e.target.value)}
-                className="w-7 h-6 rounded cursor-pointer bg-transparent border-0"
+                className="w-6 h-6 rounded cursor-pointer bg-transparent border-0"
               />
-              <span className="text-xs font-mono text-gray-200 uppercase">
+              <span className="text-xs font-mono text-gray-300 uppercase">
                 {config.countdownColor}
               </span>
             </div>
           </div>
+
+          <div className="md:col-span-5 bg-[#100f16] border border-[#262433] rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-gray-100">
+                SINCRONIZE TEMPLATE
+              </div>
+              <div className="text-[10px] text-gray-500">
+                Show camera preview in Template
+              </div>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={config.syncTemplate}
+                onChange={(e) => updateField("syncTemplate", e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-10 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600" />
+            </label>
+          </div>
         </div>
 
-        {/* Photo Thumbnails */}
-        <div className="bg-[#09090b] border border-white/10 rounded-xl p-4 space-y-3">
-          <div className="flex items-center justify-between gap-3">
+        {/* Photo Thumbnails Position */}
+        <div className="bg-[#100f16] border border-[#262433] rounded-xl p-3">
+          <div className="flex items-center justify-between mb-3">
             <div>
-              <div className="text-xs font-bold text-white uppercase">
+              <div className="text-xs font-bold text-gray-100">
                 PHOTO THUMBNAILS
               </div>
-              <div className="text-[10px] text-gray-400">
+              <div className="text-[11px] text-gray-500">
                 Tampilkan slot thumbnail foto di layar capture
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => updateField("thumbnails", !config.thumbnails)}
-              className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
-                config.thumbnails ? "bg-[#8b35ff]" : "bg-gray-700"
-              }`}
-            >
-              <div
-                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                  config.thumbnails ? "translate-x-5" : "translate-x-0"
-                }`}
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={config.thumbnails}
+                onChange={(e) => updateField("thumbnails", e.target.checked)}
+                className="sr-only peer"
               />
-            </button>
+              <div className="w-10 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600" />
+            </label>
           </div>
 
-          {config.thumbnails && (
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              {(["bottom", "top"] as const).map((pos) => (
-                <button
-                  key={pos}
-                  type="button"
-                  onClick={() => updateField("thumbPos", pos)}
-                  className={`py-2 rounded-lg text-xs font-bold uppercase tracking-wider border transition cursor-pointer ${
-                    config.thumbPos === pos
-                      ? "bg-[#8b35ff] border-purple-400 text-white"
-                      : "bg-[#130d22] border-white/10 text-gray-400 hover:text-white"
+          <div
+            className={`grid grid-cols-3 gap-2 transition-opacity ${
+              config.thumbnails ? "opacity-100" : "opacity-40 pointer-events-none"
+            }`}
+          >
+            {(["bottom", "right", "top"] as const).map((pos) => (
+              <button
+                key={pos}
+                type="button"
+                onClick={() => updateField("thumbPos", pos)}
+                className={`py-2 px-2 rounded-lg text-[10px] sm:text-[11px] font-bold tracking-wider uppercase transition cursor-pointer ${
+                  config.thumbPos === pos
+                    ? "bg-purple-600 text-white shadow-md"
+                    : "bg-[#191822] text-gray-400 hover:text-white border border-[#262433]"
+                }`}
+              >
+                POSITION: {pos.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 2: TWO-COLUMN MIDDLE AREA (SWITCHER & BEHAVIOR vs CAMERA HARDWARE) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        {/* Left Sub-Column (5 cols) */}
+        <div className="xl:col-span-5 flex flex-col gap-4">
+          {/* LIVE PREVIEW SCREEN SWITCHER */}
+          <div className="bg-[#191822]/70 border border-[#262433] rounded-xl p-4">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="flex items-center gap-2">
+                <Eye className="w-4 h-4 text-purple-400 shrink-0" />
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                  LIVE PREVIEW SCREEN SWITCHER
+                </h3>
+              </div>
+              <span className="text-[10px] text-gray-500 shrink-0">
+                Updates right preview
+              </span>
+            </div>
+            <p className="text-[11px] text-gray-400 mb-3 leading-relaxed">
+              Switch between live camera view and review photo confirmation
+              screen to customize button layout and colors live:
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPreviewView("live")}
+                className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  previewView === "live"
+                    ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-[0_0_20px_rgba(147,51,234,0.35)]"
+                    : "bg-[#100f16] hover:bg-gray-800 border border-[#262433] text-gray-300"
+                }`}
+              >
+                <Camera className="w-4 h-4 shrink-0" />
+                <span>1. LIVE CAMERA</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewView("review")}
+                className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  previewView === "review"
+                    ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-[0_0_20px_rgba(147,51,234,0.35)]"
+                    : "bg-[#100f16] hover:bg-gray-800 border border-[#262433] text-gray-300"
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>2. REVIEW SCREEN</span>
+              </button>
+            </div>
+          </div>
+
+          {/* CAPTURE BEHAVIOR & TIMING */}
+          <div className="bg-[#191822]/70 border border-[#262433] rounded-xl p-4 flex-1 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="w-2 h-2 rounded-full bg-yellow-400" />
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                  CAPTURE BEHAVIOR &amp; TIMING
+                </h3>
+              </div>
+
+              <div className="mb-3">
+                <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1.5">
+                  CAPTURE HEADER TEXT
+                </label>
+                <input
+                  type="text"
+                  value={config.headerText}
+                  onChange={(e) => updateField("headerText", e.target.value)}
+                  placeholder="Strike a Pose"
+                  className="w-full bg-[#100f16] border border-[#262433] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500"
+                />
+              </div>
+
+              <div className="space-y-2.5">
+                <label className="flex items-start gap-3 bg-[#100f16] border border-[#262433] rounded-xl p-3 cursor-pointer hover:border-purple-500/40 transition">
+                  <input
+                    type="checkbox"
+                    checked={config.showPngGuide}
+                    onChange={(e) =>
+                      updateField("showPngGuide", e.target.checked)
+                    }
+                    className="mt-0.5 w-4 h-4 rounded accent-purple-600 cursor-pointer shrink-0"
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-gray-100">
+                      SHOW PNG FRAME GUIDE
+                    </div>
+                    <div className="text-[10px] text-gray-500">
+                      Display the selected template frame overlay during capture
+                    </div>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-3 bg-[#100f16] border border-[#262433] rounded-xl p-3 cursor-pointer hover:border-purple-500/40 transition">
+                  <input
+                    type="checkbox"
+                    checked={config.reviewBeforeProcess}
+                    onChange={(e) =>
+                      updateField("reviewBeforeProcess", e.target.checked)
+                    }
+                    className="mt-0.5 w-4 h-4 rounded accent-purple-600 cursor-pointer shrink-0"
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-gray-100">
+                      REVIEW PHOTO BEFORE PROCESSING
+                    </div>
+                    <div className="text-[10px] text-gray-500">
+                      Allows user to retake or confirm photo after session
+                    </div>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-3 bg-[#100f16] border border-[#262433] rounded-xl p-3 cursor-pointer hover:border-purple-500/40 transition">
+                  <input
+                    type="checkbox"
+                    checked={config.whiteScreenFlash}
+                    onChange={(e) =>
+                      updateField("whiteScreenFlash", e.target.checked)
+                    }
+                    className="mt-0.5 w-4 h-4 rounded accent-purple-600 cursor-pointer shrink-0"
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-gray-100">
+                      WHITE SCREEN FLASH
+                    </div>
+                    <div className="text-[10px] text-gray-500">
+                      Simulates studio flash effect at 0s countdown
+                    </div>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Sub-Column (7 cols): CAMERA HARDWARE & FILTERS */}
+        <div className="xl:col-span-7 bg-[#191822]/70 border border-[#262433] rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-purple-400" />
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                  CAMERA HARDWARE &amp; FILTERS
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => onScanCameras(true)}
+                disabled={isScanningCameras}
+                className="px-3 py-1.5 rounded-lg bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-500/50 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isScanningCameras ? "animate-spin" : ""}`}
+                />
+                <span>SCAN CAMERAS</span>
+              </button>
+            </div>
+
+            {/* Camera Source Dropdown */}
+            <div className="mb-4">
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-[10px] font-bold text-gray-400 uppercase">
+                  CAMERA SOURCE (WEBCAM)
+                </label>
+                <span
+                  className={`text-[10px] font-semibold ${
+                    isVirtualCamera ? "text-amber-400" : "text-emerald-400"
                   }`}
                 >
-                  {pos === "bottom" ? "Position: Bottom" : "Position: Top"}
-                </button>
-              ))}
+                  ● {cameraStatusText}
+                </span>
+              </div>
+              <select
+                value={config.cameraSourceId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  updateField("cameraSourceId", nextId);
+                  const optLabel =
+                    e.target.options[e.target.selectedIndex]?.text || nextId;
+                  onToast?.(`Kamera beralih ke: ${optLabel}`, "info");
+                }}
+                className="w-full bg-[#100f16] border border-[#262433] rounded-xl px-3.5 py-2.5 text-xs font-medium text-white focus:outline-none focus:border-purple-500 cursor-pointer"
+              >
+                {cameraDevices.length > 0 ? (
+                  cameraDevices.map((dev) => (
+                    <option
+                      key={dev.deviceId}
+                      value={dev.deviceId}
+                      className="bg-[#13121a]"
+                    >
+                      {dev.label}
+                    </option>
+                  ))
+                ) : (
+                  <option value="default" className="bg-[#13121a]">
+                    Default Camera
+                  </option>
+                )}
+                {VIRTUAL_CAMERA_PRESETS.map((vp) => (
+                  <option key={vp.id} value={vp.id} className="bg-[#13121a]">
+                    {vp.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
+
+            {/* Webcam Feed Image Filters */}
+            <div className="bg-[#100f16] border border-[#262433] rounded-xl p-3.5">
+              <div className="text-[11px] font-bold text-purple-400 uppercase tracking-wider mb-3">
+                WEBCAM FEED IMAGE FILTERS
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3.5">
+                {filterControls.map((fc) => {
+                  const val = filters[fc.key];
+                  return (
+                    <div key={fc.key}>
+                      <div className="flex justify-between text-[11px] mb-1">
+                        <span className="text-gray-400 font-semibold">
+                          {fc.label}
+                        </span>
+                        <span className="text-white font-mono">
+                          {val}
+                          {fc.suffix}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={fc.min}
+                        max={fc.max}
+                        value={val}
+                        onChange={(e) =>
+                          updateFilter(fc.key, Number(e.target.value))
+                        }
+                        style={{
+                          background: sliderBackground(val, fc.min, fc.max),
+                        }}
+                        className="w-full konv-range"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="px-3 py-1.5 rounded-lg bg-[#191822] hover:bg-gray-800 border border-[#262433] text-[10px] font-bold text-gray-300 uppercase tracking-wider transition cursor-pointer"
+                >
+                  RESET FILTER DEFAULTS
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Active Capture Mode */}
-      <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold tracking-wider text-white uppercase">
-            ACTIVE CAPTURE MODE
-          </h3>
-          {isSimulating && (
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-purple-300">
-              <Loader2 className="w-3 h-3 animate-spin" />
-              SIMULATING...
-            </span>
-          )}
+      {/* SECTION 3: ACTIVE CAPTURE MODE */}
+      <section className="bg-[#191822]/70 border border-[#262433] rounded-xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <h2 className="text-xs font-bold tracking-wider text-gray-400 uppercase">
+              ACTIVE CAPTURE MODE
+            </h2>
+            {isSimulating && (
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-purple-300">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                SIMULATING...
+              </span>
+            )}
+          </div>
+          <span className="text-[11px] text-gray-500">
+            Aktifkan toggle di bawah untuk membuka mode GIF, Boomerang &amp;
+            Video
+          </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {modeCards.map((m) => {
-            const enabled = config.modesEnabled[m.id];
+            const isEnabled = config.modesEnabled[m.id];
             const isActive = config.activeMode === m.id;
+            const Icon = m.icon;
+
             return (
               <button
                 key={m.id}
                 type="button"
-                disabled={!enabled}
-                onClick={() => enabled && updateField("activeMode", m.id)}
-                className={`flex flex-col items-center p-3.5 rounded-xl border transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
-                  isActive && enabled
-                    ? "bg-[#8b35ff]/20 border-purple-400 text-white shadow-[0_0_15px_rgba(139,53,255,0.3)]"
-                    : "bg-[#09090b] border-white/10 text-gray-400 hover:text-white hover:bg-white/5"
+                onClick={() => handleSelectActiveMode(m.id)}
+                className={`relative p-3.5 rounded-xl flex flex-col items-center justify-center gap-1.5 transition ${
+                  !isEnabled
+                    ? "border border-[#262433] bg-[#100f16]/40 opacity-45 cursor-not-allowed"
+                    : isActive
+                      ? "border-2 border-purple-500 bg-purple-950/40 shadow-[0_0_20px_rgba(147,51,234,0.35)] cursor-pointer"
+                      : "border border-purple-500/30 bg-[#100f16] hover:border-purple-400 cursor-pointer"
                 }`}
               >
+                {m.id !== "photo" && (
+                  <span
+                    className={`absolute top-2 right-2 text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                      isEnabled
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                        : "bg-gray-800 text-gray-400"
+                    }`}
+                  >
+                    {isEnabled ? "ON" : "OFF"}
+                  </span>
+                )}
                 <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center mb-2 ${
-                    isActive && enabled
-                      ? "bg-[#8b35ff] text-white"
-                      : "bg-white/10 text-gray-300"
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                    isEnabled && isActive
+                      ? "bg-purple-600 text-white shadow-md"
+                      : "bg-gray-800 text-gray-400"
                   }`}
                 >
-                  <m.icon className="w-5 h-5" />
+                  <Icon className="w-4 h-4" />
                 </div>
-                <span className="text-xs font-bold uppercase tracking-wider">
+                <div
+                  className={`text-xs font-extrabold tracking-wider ${
+                    isEnabled && isActive ? "text-white" : "text-gray-300"
+                  }`}
+                >
                   {m.label}
-                </span>
-                <span className="text-[10px] text-gray-400 mt-0.5">{m.sub}</span>
+                </div>
+                <div
+                  className={`text-[10px] ${
+                    isEnabled && isActive ? "text-purple-300" : "text-gray-500"
+                  }`}
+                >
+                  {m.sub}
+                </div>
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Mode Accordions */}
+      {/* SECTION 4: ACCORDION SETTINGS (PHOTO, GIF, BOOMERANG, VIDEO) */}
       <div className="space-y-3">
         {(["photo", "gif", "boomerang", "video"] as const).map((mode) => {
           const enabled = config.modesEnabled[mode];
-          const isOpen = accordions[mode] && enabled;
-          const label = mode === "video" ? "VIDEO / 360" : mode.toUpperCase();
+          const isOpen = accordions[mode];
+          const title =
+            mode === "video" ? "VIDEO / 360 SETTINGS" : `${mode.toUpperCase()} SETTINGS`;
 
           return (
             <div
               key={mode}
-              className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-3"
+              className="bg-[#191822]/70 border border-[#262433] rounded-xl overflow-hidden"
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="p-3.5 flex items-center justify-between bg-[#100f16]/50">
                 <button
                   type="button"
                   onClick={() => toggleAccordion(mode)}
-                  className="flex items-center gap-2 text-left cursor-pointer flex-1"
+                  className="flex items-center gap-2 text-xs font-bold text-white uppercase tracking-wider cursor-pointer"
                 >
-                  <ChevronDown
-                    className={`w-4 h-4 text-purple-400 transition-transform ${
-                      isOpen ? "" : "-rotate-90"
-                    }`}
-                  />
-                  <span className="text-xs font-bold uppercase tracking-wider text-white">
-                    {label} SETTINGS
+                  {isOpen ? (
+                    <ChevronDown className="w-4 h-4 text-purple-400 transition-transform" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-gray-400 transition-transform" />
+                  )}
+                  <span className={isOpen ? "text-white" : "text-gray-300"}>
+                    {title}
                   </span>
                 </button>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2">
                   <span
-                    className={`text-[10px] font-mono font-bold uppercase ${
+                    className={`text-[10px] font-bold ${
                       enabled ? "text-purple-400" : "text-gray-500"
                     }`}
                   >
                     {enabled ? "ON" : "OFF"}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => toggleCaptureMode(mode, !enabled)}
-                    className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
-                      enabled ? "bg-[#8b35ff]" : "bg-gray-700"
-                    }`}
-                  >
-                    <div
-                      className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                        enabled ? "translate-x-5" : "translate-x-0"
-                      }`}
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={enabled}
+                      onChange={(e) => toggleCaptureMode(mode, e.target.checked)}
+                      className="sr-only peer"
                     />
-                  </button>
+                    <div className="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600" />
+                  </label>
                 </div>
               </div>
 
               {isOpen && (
-                <div className="space-y-3.5 pt-3 border-t border-white/10">
+                <div className="p-4 border-t border-[#262433] space-y-4">
                   {mode === "photo" && (
                     <>
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-gray-300 font-medium">
-                            Before photo 1
+                      <div>
+                        <div className="flex justify-between text-xs mb-1.5">
+                          <span className="text-gray-300">
+                            Before photo 1 (Countdown Awal)
                           </span>
-                          <span className="font-mono text-purple-300 font-bold">
+                          <span className="text-purple-400 font-bold font-mono">
                             {config.photoSettings.before1} sec
                           </span>
                         </div>
                         <input
                           type="range"
-                          min={1}
+                          min={2}
                           max={15}
                           value={config.photoSettings.before1}
                           onChange={(e) =>
@@ -439,23 +1020,30 @@ export default function ScreenEditor({
                               },
                             }))
                           }
-                          className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                          style={{
+                            background: sliderBackground(
+                              config.photoSettings.before1,
+                              2,
+                              15
+                            ),
+                          }}
+                          className="w-full konv-range"
                         />
                       </div>
 
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-gray-300 font-medium">
-                            Other photos
+                      <div>
+                        <div className="flex justify-between text-xs mb-1.5">
+                          <span className="text-gray-300">
+                            Other photos (Countdown Foto Berikutnya)
                           </span>
-                          <span className="font-mono text-purple-300 font-bold">
+                          <span className="text-purple-400 font-bold font-mono">
                             {config.photoSettings.beforeOther} sec
                           </span>
                         </div>
                         <input
                           type="range"
                           min={1}
-                          max={15}
+                          max={10}
                           value={config.photoSettings.beforeOther}
                           onChange={(e) =>
                             setConfig((p) => ({
@@ -466,18 +1054,25 @@ export default function ScreenEditor({
                               },
                             }))
                           }
-                          className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                          style={{
+                            background: sliderBackground(
+                              config.photoSettings.beforeOther,
+                              1,
+                              10
+                            ),
+                          }}
+                          className="w-full konv-range"
                         />
                       </div>
 
-                      <div className="flex items-center justify-between pt-1 text-xs">
+                      <div className="flex items-center justify-between pt-1 text-xs border-t border-[#262433]/60">
                         <span className="text-gray-300 font-medium">
                           Overlay PNG Status
                         </span>
                         {overlayUrl ? (
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] text-emerald-300 font-mono">
-                              Active
+                              Active ({activeSlotCount} Slot)
                             </span>
                             {onClearOverlay && (
                               <button
@@ -491,9 +1086,13 @@ export default function ScreenEditor({
                             )}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-gray-500">
-                            Atur di menu Output &amp; Overlay (PNG)
-                          </span>
+                          <button
+                            type="button"
+                            onClick={openTemplateModal}
+                            className="text-[11px] text-purple-300 hover:text-purple-200 underline cursor-pointer"
+                          >
+                            Pilih Template / Atur di Output &amp; Overlay (PNG)
+                          </button>
                         )}
                       </div>
                     </>
@@ -501,45 +1100,19 @@ export default function ScreenEditor({
 
                   {mode === "gif" && (
                     <>
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-gray-300 font-medium">
-                            Countdown before 1st photo
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-gray-300">
+                            Jumlah Frame Burst GIF
                           </span>
-                          <span className="font-mono text-purple-300 font-bold">
-                            {config.gifSettings.before1} sec
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={1}
-                          max={15}
-                          value={config.gifSettings.before1}
-                          onChange={(e) =>
-                            setConfig((p) => ({
-                              ...p,
-                              gifSettings: {
-                                ...p.gifSettings,
-                                before1: Number(e.target.value),
-                              },
-                            }))
-                          }
-                          className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-gray-300 font-medium">
-                            Photos to capture
-                          </span>
-                          <span className="font-mono text-purple-300 font-bold">
-                            {config.gifSettings.photosToCapture} shots
+                          <span className="text-purple-400 font-mono font-bold">
+                            {config.gifSettings.photosToCapture} Frames
                           </span>
                         </div>
                         <input
                           type="range"
-                          min={2}
-                          max={8}
+                          min={3}
+                          max={10}
                           value={config.gifSettings.photosToCapture}
                           onChange={(e) =>
                             setConfig((p) => ({
@@ -550,7 +1123,49 @@ export default function ScreenEditor({
                               },
                             }))
                           }
-                          className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                          style={{
+                            background: sliderBackground(
+                              config.gifSettings.photosToCapture,
+                              3,
+                              10
+                            ),
+                          }}
+                          className="w-full konv-range"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-gray-300">
+                            Kecepatan Animasi (Interval)
+                          </span>
+                          <span className="text-purple-400 font-mono font-bold">
+                            {config.gifSettings.delay} ms
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={100}
+                          max={600}
+                          step={50}
+                          value={config.gifSettings.delay}
+                          onChange={(e) =>
+                            setConfig((p) => ({
+                              ...p,
+                              gifSettings: {
+                                ...p.gifSettings,
+                                delay: Number(e.target.value),
+                              },
+                            }))
+                          }
+                          style={{
+                            background: sliderBackground(
+                              config.gifSettings.delay,
+                              100,
+                              600
+                            ),
+                          }}
+                          className="w-full konv-range"
                         />
                       </div>
                     </>
@@ -558,41 +1173,20 @@ export default function ScreenEditor({
 
                   {mode === "boomerang" && (
                     <>
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-gray-300 font-medium">Countdown</span>
-                          <span className="font-mono text-purple-300 font-bold">
-                            {config.boomSettings.countdown} sec
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-gray-300">
+                            Durasi Rekam Boomerang
+                          </span>
+                          <span className="text-purple-400 font-mono font-bold">
+                            {config.boomSettings.duration.toFixed(1)} sec
                           </span>
                         </div>
                         <input
                           type="range"
                           min={1}
-                          max={15}
-                          value={config.boomSettings.countdown}
-                          onChange={(e) =>
-                            setConfig((p) => ({
-                              ...p,
-                              boomSettings: {
-                                ...p.boomSettings,
-                                countdown: Number(e.target.value),
-                              },
-                            }))
-                          }
-                          className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-gray-300 font-medium">Duration</span>
-                          <span className="font-mono text-purple-300 font-bold">
-                            {config.boomSettings.duration} sec
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={1}
-                          max={10}
+                          max={4}
+                          step={0.5}
                           value={config.boomSettings.duration}
                           onChange={(e) =>
                             setConfig((p) => ({
@@ -603,9 +1197,20 @@ export default function ScreenEditor({
                               },
                             }))
                           }
-                          className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                          style={{
+                            background: sliderBackground(
+                              config.boomSettings.duration,
+                              1,
+                              4
+                            ),
+                          }}
+                          className="w-full konv-range"
                         />
                       </div>
+                      <p className="text-[11px] text-gray-400">
+                        Merekam gerakan singkat dan memutarnya maju-mundur
+                        secara otomatis.
+                      </p>
                     </>
                   )}
 
@@ -624,51 +1229,28 @@ export default function ScreenEditor({
                             }
                             className={`py-2 rounded-lg text-xs font-bold uppercase border transition cursor-pointer ${
                               config.videoSettings.type === t
-                                ? "bg-[#8b35ff] border-purple-400 text-white"
-                                : "bg-[#09090b] border-white/10 text-gray-400 hover:text-white"
+                                ? "bg-purple-600 border-purple-400 text-white"
+                                : "bg-[#100f16] border-[#262433] text-gray-400 hover:text-white"
                             }`}
                           >
                             {t === "360" ? "360 Booth" : "Standard Video"}
                           </button>
                         ))}
                       </div>
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-gray-300 font-medium">Countdown</span>
-                          <span className="font-mono text-purple-300 font-bold">
-                            {config.videoSettings.countdown1} sec
+
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-gray-300">
+                            Durasi Video Clip
                           </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={1}
-                          max={15}
-                          value={config.videoSettings.countdown1}
-                          onChange={(e) =>
-                            setConfig((p) => ({
-                              ...p,
-                              videoSettings: {
-                                ...p.videoSettings,
-                                countdown1: Number(e.target.value),
-                              },
-                            }))
-                          }
-                          className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-gray-300 font-medium">
-                            Recording Duration
-                          </span>
-                          <span className="font-mono text-purple-300 font-bold">
+                          <span className="text-purple-400 font-mono font-bold">
                             {config.videoSettings.duration} sec
                           </span>
                         </div>
                         <input
                           type="range"
                           min={3}
-                          max={60}
+                          max={15}
                           value={config.videoSettings.duration}
                           onChange={(e) =>
                             setConfig((p) => ({
@@ -679,9 +1261,20 @@ export default function ScreenEditor({
                               },
                             }))
                           }
-                          className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                          style={{
+                            background: sliderBackground(
+                              config.videoSettings.duration,
+                              3,
+                              15
+                            ),
+                          }}
+                          className="w-full konv-range"
                         />
                       </div>
+                      <p className="text-[11px] text-gray-400">
+                        Merekam klip video HD dengan audio/filter langsung dari
+                        kamera terpilih.
+                      </p>
                     </>
                   )}
                 </div>
@@ -690,6 +1283,177 @@ export default function ScreenEditor({
           );
         })}
       </div>
+
+      {/* MODAL: CHOOSE TEMPLATE */}
+      {isTemplateModalOpen && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsTemplateModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div className="bg-[#13121a] border border-purple-500/40 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="p-5 text-center border-b border-[#262433] relative">
+              <button
+                type="button"
+                onClick={() => setIsTemplateModalOpen(false)}
+                className="absolute right-4 top-4 w-8 h-8 rounded-full bg-[#100f16] hover:bg-gray-800 text-gray-400 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <h2
+                style={{ fontFamily: "var(--font-orbitron), sans-serif" }}
+                className="text-xl sm:text-2xl font-extrabold tracking-widest text-purple-200 uppercase drop-shadow-[0_0_14px_rgba(192,132,252,0.75)]"
+              >
+                CHOOSE TEMPLATE
+              </h2>
+              <p className="text-xs text-gray-400 tracking-wider uppercase mt-1">
+                SELECT YOUR TEMPLATE SCREEN (JUMLAH KOTAK TAG KAMERA MENENTUKAN
+                JUMLAH COUNTDOWN)
+              </p>
+            </div>
+
+            <div className="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              {/* Custom Overlays milik Event */}
+              {customOverlays.map((item) => {
+                const selectionKey = `custom:${item.id}`;
+                const isSelected = tempTemplateSelectionId === selectionKey;
+                const slotCount = item.photoSlots?.length ?? 0;
+
+                return (
+                  <button
+                    key={selectionKey}
+                    type="button"
+                    onClick={() => setTempTemplateSelectionId(selectionKey)}
+                    className={`relative rounded-xl p-2.5 border-2 transition cursor-pointer flex flex-col justify-between text-left bg-[#100f16] ${
+                      isSelected
+                        ? "border-purple-500 shadow-[0_0_20px_rgba(147,51,234,0.35)] scale-[1.02]"
+                        : "border-[#262433] hover:border-gray-600"
+                    }`}
+                  >
+                    <div className="relative w-full aspect-[2/3] rounded-lg overflow-hidden mb-2 bg-zinc-900 shadow-inner">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.url}
+                        alt={item.name}
+                        className="w-full h-full object-contain"
+                      />
+                      {item.photoSlots?.map((slot, idx) => (
+                        <div
+                          key={slot.slotIndex ?? idx}
+                          style={{
+                            left: `${slot.x}%`,
+                            top: `${slot.y}%`,
+                            width: `${slot.width}%`,
+                            height: `${slot.height}%`,
+                            transform: slot.rotation
+                              ? `rotate(${slot.rotation}deg)`
+                              : undefined,
+                          }}
+                          className="absolute bg-purple-500/25 border border-purple-300/80 text-white font-extrabold text-xs flex items-center justify-center"
+                        >
+                          {idx + 1}
+                        </div>
+                      ))}
+                      {isSelected && (
+                        <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center shadow-lg">
+                          <Check className="w-3.5 h-3.5" />
+                        </div>
+                      )}
+                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/70 text-[8px] font-bold uppercase text-emerald-300 border border-emerald-500/40">
+                        CUSTOM
+                      </span>
+                    </div>
+                    <div className="w-full">
+                      <div className="text-[11px] font-extrabold text-white truncate">
+                        {item.name}
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-gray-400 mt-0.5">
+                        <span className="truncate">
+                          {item.dimensions || "PNG"}
+                        </span>
+                        <span className="text-purple-400 font-bold shrink-0">
+                          {slotCount > 0 ? `${slotCount} Kotak` : "Auto"}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+
+              {/* Built-in Studio Templates */}
+              {BUILTIN_SCREEN_TEMPLATES.map((tpl) => {
+                const selectionKey = `builtin:${tpl.id}`;
+                const isSelected = tempTemplateSelectionId === selectionKey;
+
+                return (
+                  <button
+                    key={selectionKey}
+                    type="button"
+                    onClick={() => setTempTemplateSelectionId(selectionKey)}
+                    className={`relative rounded-xl p-2.5 border-2 transition cursor-pointer flex flex-col justify-between text-left bg-[#100f16] ${
+                      isSelected
+                        ? "border-purple-500 shadow-[0_0_20px_rgba(147,51,234,0.35)] scale-[1.02]"
+                        : "border-[#262433] hover:border-gray-600"
+                    }`}
+                  >
+                    <div
+                      className="relative w-full aspect-[2/3] rounded-lg overflow-hidden mb-2 shadow-inner"
+                      style={{ backgroundColor: tpl.bgColor }}
+                    >
+                      {tpl.slots.map((slot) => (
+                        <div
+                          key={slot.id}
+                          style={{
+                            left: `${slot.x * 100}%`,
+                            top: `${slot.y * 100}%`,
+                            width: `${slot.w * 100}%`,
+                            height: `${slot.h * 100}%`,
+                            transform: `rotate(${slot.rot}deg)`,
+                          }}
+                          className="absolute bg-stone-300/85 text-gray-900 font-extrabold text-xs flex items-center justify-center shadow-sm border border-white/40"
+                        >
+                          {slot.id}
+                        </div>
+                      ))}
+                      {isSelected && (
+                        <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center shadow-lg">
+                          <Check className="w-3.5 h-3.5" />
+                        </div>
+                      )}
+                      <div className="absolute bottom-2 inset-x-0 text-center text-[9px] font-serif italic text-amber-200 drop-shadow">
+                        {tpl.footerLabel}
+                      </div>
+                    </div>
+                    <div className="w-full">
+                      <div className="text-[11px] font-extrabold text-white truncate">
+                        {tpl.name}
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-gray-400 mt-0.5">
+                        <span>{tpl.dimensions}</span>
+                        <span className="text-purple-400 font-bold">
+                          {tpl.slots.length} Kotak
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-4 border-t border-[#262433] bg-[#100f16]/80 flex justify-center">
+              <button
+                type="button"
+                onClick={handleConfirmTemplate}
+                className="px-8 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white font-bold text-xs tracking-widest uppercase shadow-[0_0_20px_rgba(147,51,234,0.35)] flex items-center gap-2 transition cursor-pointer"
+              >
+                <span>CONFIRM TEMPLATE</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

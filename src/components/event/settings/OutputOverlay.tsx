@@ -16,16 +16,14 @@ import {
   ScanSearch,
 } from "lucide-react";
 import ModalOverlayEditor from "./ModalOverlayEditor";
-import {
-  DEFAULT_EVENT_OUTPUT_CONFIG,
-  type DeletedEventMediaResponse,
-  getOutputRatioPreset,
-  OUTPUT_ASPECT_RATIOS,
-  type OutputAspectRatioPreset,
+import {  type DeletedEventMediaResponse,
   type OutputOverlayTemplateItem,
   type OverlayPhotoSlot,
 } from "@/lib/event-settings-types";
-import { detectOverlayPhotoSlots } from "@/lib/overlay-slot-detector";
+import {
+  detectOverlayPhotoSlots,
+  parseOverlayDimensions,
+} from "@/lib/overlay-slot-detector";
 import { dataUrlToBlob, uploadEventImageToR2 } from "@/lib/client-media-upload";
 
 interface OverlayAlbumItem {
@@ -40,19 +38,15 @@ interface OverlayAlbumItem {
 
 interface OutputOverlayProps {
   eventCode?: string;
-  selectedRatio?: string;
   overlayUrl?: string;
   overlayInfo?: { name: string; dimensions: string };
   customOverlays?: OutputOverlayTemplateItem[];
-  isSavingRatio?: boolean;
-  ratioSaveStatus?: { type: "success" | "error"; message: string } | null;
   onOverlayApplied?: (url: string, name: string, dimensions: string) => void;
   onCustomOverlaysChange?: (items: OutputOverlayTemplateItem[]) => void;
   onPersistCustomOverlays?: (
     items: OutputOverlayTemplateItem[],
     renamedActive?: { url: string; name: string; dimensions: string }
   ) => Promise<boolean> | void;
-  onRatioChange?: (ratio: string, width: number, height: number) => void;
 }
 
 const OVERLAY_ALBUM_STORAGE_KEY = "cekreks_overlay_template_album_v2";
@@ -159,32 +153,20 @@ const SAMPLE_PREVIEW_PHOTO =
 
 export default function OutputOverlay({
   eventCode = "",
-  selectedRatio = DEFAULT_EVENT_OUTPUT_CONFIG.aspectRatio,
   overlayUrl = "",
   overlayInfo = { name: "custom_editor_frame.png", dimensions: "1205x1795 px" },
   customOverlays,
-  isSavingRatio = false,
-  ratioSaveStatus = null,
   onOverlayApplied,
   onCustomOverlaysChange,
   onPersistCustomOverlays,
-  onRatioChange,
 }: OutputOverlayProps) {
-  const activePreset: OutputAspectRatioPreset =
-    getOutputRatioPreset(selectedRatio) ?? OUTPUT_ASPECT_RATIOS[2];
-  const aspectRatio = activePreset.ratio;
-  const ratioLabel = activePreset.label;
-  const presetWidth = activePreset.width;
-  const presetHeight = activePreset.height;
-
-  const [customSizeEnabled, setCustomSizeEnabled] = useState(false);
-  const [customWidth, setCustomWidth] = useState<number | null>(null);
-  const [customHeight, setCustomHeight] = useState<number | null>(null);
-
-  const outputWidth =
-    customSizeEnabled && customWidth !== null ? customWidth : presetWidth;
-  const outputHeight =
-    customSizeEnabled && customHeight !== null ? customHeight : presetHeight;
+  const parsedOverlayDims = parseOverlayDimensions(
+    overlayInfo.dimensions,
+    1205,
+    1795
+  );
+  const outputWidth = parsedOverlayDims.width;
+  const outputHeight = parsedOverlayDims.height;
 
   const [mosaicEnabled, setMosaicEnabled] = useState(false);
   const [gridSize, setGridSize] = useState("10x10");
@@ -196,6 +178,7 @@ export default function OutputOverlay({
   const [editorColor, setEditorColor] = useState("#8B5CF6");
   const [editorBorderWidth, setEditorBorderWidth] = useState(12);
   const [isUploadingOverlay, setIsUploadingOverlay] = useState(false);
+  const [uploadProgressText, setUploadProgressText] = useState<string | null>(null);
   const [overlayUploadError, setOverlayUploadError] = useState<string | null>(null);
   const [deletingOverlayId, setDeletingOverlayId] = useState<string | null>(null);
   const [templateFilter, setTemplateFilter] = useState<"all" | "fav">("all");
@@ -635,41 +618,219 @@ export default function OutputOverlay({
     }
   };
 
-  const handleSelectRatio = (item: OutputAspectRatioPreset) => {
-    setCustomWidth(null);
-    setCustomHeight(null);
-
-    if (onRatioChange) {
-      onRatioChange(item.ratio, item.width, item.height);
-    }
-  };
-
-  const handlePngUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-
-    if (file.type !== "image/png") {
-      setOverlayUploadError("Harap unggah file PNG transparan yang valid.");
-      return;
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-      setOverlayUploadError("Ukuran maksimal file PNG overlay adalah 2MB.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string;
-      const img = new Image();
-      img.onload = () => {
-        const dims = `${img.width}x${img.height} px`;
-        void uploadAndApplyOverlayBlob(file, file.name, dims, "upload", dataUrl);
+  const readPngFileMeta = (file: File): Promise<{ dataUrl: string; dims: string }> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error(`Gagal membaca ${file.name}`));
+      reader.onload = (event) => {
+        const dataUrl = event.target?.result as string;
+        const img = new Image();
+        img.onerror = () => reject(new Error(`File gambar ${file.name} tidak valid`));
+        img.onload = () => {
+          resolve({ dataUrl, dims: `${img.width}x${img.height} px` });
+        };
+        img.src = dataUrl;
       };
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
+    });
+
+  const handlePngUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    setOverlayUploadError(null);
+    const validFiles: File[] = [];
+    const invalidReasons: string[] = [];
+
+    for (const file of files) {
+      if (file.type !== "image/png") {
+        invalidReasons.push(`${file.name} (bukan PNG)`);
+        continue;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        invalidReasons.push(`${file.name} (> 2MB)`);
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    if (validFiles.length === 0) {
+      setOverlayUploadError(
+        `Tidak ada file PNG valid (${invalidReasons.join(", ")}). Maksimal 2MB per file PNG.`
+      );
+      return;
+    }
+
+    if (validFiles.length === 1) {
+      try {
+        const { dataUrl, dims } = await readPngFileMeta(validFiles[0]);
+        await uploadAndApplyOverlayBlob(
+          validFiles[0],
+          validFiles[0].name,
+          dims,
+          "upload",
+          dataUrl
+        );
+        if (invalidReasons.length > 0) {
+          setOverlayUploadError(`Sebagian file dilewati: ${invalidReasons.join(", ")}`);
+        }
+      } catch (err) {
+        setOverlayUploadError(
+          err instanceof Error ? err.message : "Gagal membaca file PNG."
+        );
+      }
+      return;
+    }
+
+    // Bulk sequential upload so DB customOverlays updates cleanly without race conditions
+    setIsUploadingOverlay(true);
+    let latestList: OutputOverlayTemplateItem[] = Array.isArray(customOverlays)
+      ? [...customOverlays]
+      : [];
+    const slotMap = new Map<string, OverlayPhotoSlot[]>();
+    const uploadedMeta: Array<{ url: string; name: string; dims: string }> = [];
+    const zeroSlotNames: string[] = [];
+    const failedNames: string[] = [];
+
+    try {
+      for (let i = 0; i < validFiles.length; i++) {
+        const file = validFiles[i];
+        setUploadProgressText(
+          `Mengunggah ${i + 1}/${validFiles.length}: ${file.name}...`
+        );
+        try {
+          const { dataUrl, dims } = await readPngFileMeta(file);
+          let detectedSlots: OverlayPhotoSlot[] | undefined;
+          try {
+            const scan = await detectOverlayPhotoSlots({
+              imageUrl: dataUrl,
+              eventCode,
+            });
+            detectedSlots = scan.slots;
+            if (scan.slots.length === 0) {
+              zeroSlotNames.push(file.name);
+            }
+          } catch {
+            // Leave undefined if scan fails
+          }
+
+          if (eventCode) {
+            const res = await uploadEventImageToR2({
+              eventCode,
+              file,
+              fileName: file.name,
+              mimeType: "image/png",
+              usage: "overlay",
+              dimensions: dims,
+              source: "upload",
+            });
+            const uploadedUrl = res.media?.url;
+            if (!uploadedUrl) {
+              failedNames.push(file.name);
+              continue;
+            }
+            if (detectedSlots !== undefined) {
+              slotMap.set(uploadedUrl, detectedSlots);
+            }
+            if (Array.isArray(res.customOverlays)) {
+              latestList = res.customOverlays;
+            } else {
+              const newItem =
+                res.overlayItem ??
+                createOverlayAlbumItem(
+                  uploadedUrl,
+                  file.name,
+                  dims,
+                  "upload",
+                  detectedSlots
+                );
+              latestList = [
+                newItem,
+                ...latestList.filter((item) => item.url !== uploadedUrl),
+              ];
+            }
+            uploadedMeta.push({ url: uploadedUrl, name: file.name, dims });
+          } else {
+            const newItem = createOverlayAlbumItem(
+              dataUrl,
+              file.name,
+              dims,
+              "upload",
+              detectedSlots
+            );
+            latestList = [
+              newItem,
+              ...latestList.filter((item) => item.url !== dataUrl),
+            ];
+            uploadedMeta.push({ url: dataUrl, name: file.name, dims });
+          }
+        } catch {
+          failedNames.push(file.name);
+        }
+      }
+
+      if (slotMap.size > 0) {
+        latestList = latestList.map((item) =>
+          slotMap.has(item.url)
+            ? { ...item, photoSlots: slotMap.get(item.url) }
+            : item
+        );
+      }
+
+      if (eventCode) {
+        if (slotMap.size > 0 && onPersistCustomOverlays) {
+          await onPersistCustomOverlays(latestList);
+        } else if (onCustomOverlaysChange) {
+          onCustomOverlaysChange(latestList);
+        }
+      } else {
+        const localCustoms = localAlbumSnapshots.filter(
+          (item) => !uploadedMeta.some((u) => u.url === item.dataUrl)
+        );
+        const addedLocal: OverlayAlbumItem[] = latestList
+          .filter((item) => uploadedMeta.some((u) => u.url === item.url))
+          .map((item) => ({
+            id: item.id,
+            name: item.name,
+            dimensions: item.dimensions,
+            dataUrl: item.url,
+            source: item.source,
+            ...(item.photoSlots ? { photoSlots: item.photoSlots } : {}),
+          }));
+        writeOverlayAlbumStorage([...addedLocal, ...localCustoms]);
+      }
+
+      const lastSuccess = uploadedMeta[uploadedMeta.length - 1];
+      if (lastSuccess && onOverlayApplied) {
+        onOverlayApplied(lastSuccess.url, lastSuccess.name, lastSuccess.dims);
+      }
+
+      if (uploadedMeta.length > 0) {
+        setTemplateNotice(
+          `Berhasil mengunggah ${uploadedMeta.length} overlay PNG`
+        );
+      }
+
+      const warnings: string[] = [];
+      if (invalidReasons.length > 0) {
+        warnings.push(`File tidak valid: ${invalidReasons.join(", ")}`);
+      }
+      if (failedNames.length > 0) {
+        warnings.push(`Gagal upload: ${failedNames.join(", ")}`);
+      }
+      if (zeroSlotNames.length > 0) {
+        warnings.push(
+          `0 area transparan pada: ${zeroSlotNames.join(", ")} (pastikan PNG berlubang transparan)`
+        );
+      }
+      if (warnings.length > 0) {
+        setOverlayUploadError(warnings.join(" • "));
+      }
+    } finally {
+      setUploadProgressText(null);
+      setIsUploadingOverlay(false);
+    }
   };
 
   const removeOverlay = () => {
@@ -758,112 +919,6 @@ export default function OutputOverlay({
 
   return (
     <div className="space-y-6 text-white">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <label className="block text-[11px] font-bold tracking-wider uppercase text-purple-400">
-            OUTPUT ASPECT RATIO
-          </label>
-          {isSavingRatio ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-purple-300">
-              <Loader2 className="w-3 h-3 animate-spin" />
-              Menyimpan...
-            </span>
-          ) : ratioSaveStatus ? (
-            <span
-              className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
-                ratioSaveStatus.type === "success" ? "text-emerald-400" : "text-rose-400"
-              }`}
-            >
-              {ratioSaveStatus.type === "success" ? (
-                <CheckCircle2 className="w-3 h-3 shrink-0" />
-              ) : (
-                <AlertCircle className="w-3 h-3 shrink-0" />
-              )}
-              {ratioSaveStatus.message}
-            </span>
-          ) : null}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {OUTPUT_ASPECT_RATIOS.map((item) => {
-            const isActive = aspectRatio === item.ratio;
-            return (
-              <button
-                key={item.ratio}
-                type="button"
-                onClick={() => handleSelectRatio(item)}
-                className={`flex flex-col items-center justify-center py-4 px-3 rounded-xl border transition-all cursor-pointer ${
-                  isActive
-                    ? "bg-[#8b35ff]/30 border-purple-500 shadow-[0_0_15px_rgba(139,53,255,0.35)]"
-                    : "bg-[#130d22] hover:bg-white/5 border-white/10"
-                }`}
-              >
-                <span className="text-sm font-bold text-white">{item.ratio}</span>
-                <span
-                  className={`text-[10px] font-medium mt-1 tracking-wider ${
-                    isActive ? "text-purple-200" : "text-gray-400"
-                  }`}
-                >
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="rounded-xl bg-[#130d22] border border-white/10 p-4 transition-all">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wide">
-              ENABLE CUSTOM OUTPUT SIZE
-            </h3>
-            <p className="text-xs text-gray-400 mt-0.5">
-              Fine-tune the final render resolution independently from aspect ratio.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setCustomSizeEnabled(!customSizeEnabled)}
-            className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-200 flex items-center cursor-pointer shrink-0 ${
-              customSizeEnabled ? "bg-[#8b35ff]" : "bg-gray-700"
-            }`}
-          >
-            <span
-              className={`w-5 h-5 rounded-full bg-white shadow transform transition-transform duration-200 ${
-                customSizeEnabled ? "translate-x-5" : "translate-x-0"
-              }`}
-            />
-          </button>
-        </div>
-
-        {customSizeEnabled && (
-          <div className="mt-4 pt-4 border-t border-white/10 grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">
-                Width (px)
-              </label>
-              <input
-                type="number"
-                value={outputWidth}
-                onChange={(e) => setCustomWidth(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-[#09090b] border border-white/10 text-sm text-white focus:outline-none focus:border-purple-500"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">
-                Height (px)
-              </label>
-              <input
-                type="number"
-                value={outputHeight}
-                onChange={(e) => setCustomHeight(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-[#09090b] border border-white/10 text-sm text-white focus:outline-none focus:border-purple-500"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
       <div className="rounded-xl bg-[#130d22] border border-white/10 p-4 transition-all">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -916,34 +971,13 @@ export default function OutputOverlay({
         )}
       </div>
 
-      {/* INFORMASI UKURAN FORMAT OUTPUT */}
-      <div className="pt-2 space-y-3 text-xs text-gray-300">
+      {/* INFORMASI UKURAN TEMPLATE RESPONSIF */}
+      <div className="pt-1 text-xs text-gray-300 space-y-1">
         <p>
-          Your current output configuration is{" "}
-          <strong className="text-white font-bold">select-by-concept</strong> ({ratioLabel}).
+          Ukuran output otomatis menyesuaikan dimensi asli file PNG template yang dipilih (responsive per template).
         </p>
-        <p className="text-gray-400">Upload a frame with the appropriate size.</p>
-
-        <div className="space-y-2 pt-1">
-          <div>
-            <p className="font-bold text-white">Digital Photo Size</p>
-            <ul className="list-disc list-inside text-gray-400 space-y-0.5 mt-0.5 pl-1">
-              <li>Portrait 9:16 = 1080x1920</li>
-              <li>Landscape 16:9 = 1920x1080</li>
-            </ul>
-          </div>
-
-          <div className="pt-1">
-            <p className="font-bold text-white">4R Photo Size</p>
-            <ul className="list-disc list-inside text-gray-400 space-y-0.5 mt-0.5 pl-1">
-              <li>2:3 = 1205 x 1795 px</li>
-              <li>3:2 = 1795 x 1205 px</li>
-            </ul>
-          </div>
-        </div>
-
-        <p className="text-amber-400 font-semibold pt-1">
-          Ensure the uploaded PNG file matches the output format size.
+        <p className="text-amber-400 font-semibold">
+          Pastikan file PNG memiliki area transparan untuk slot foto tamu.
         </p>
       </div>
 
@@ -961,9 +995,11 @@ export default function OutputOverlay({
               </span>
             )}
           </div>
-          <span className="px-2.5 py-1 rounded bg-[#231938] border border-[#3e2c63] text-[11px] font-medium text-gray-300">
-            {aspectRatio} • {outputWidth}x{outputHeight} px
-          </span>
+          {previewItem?.dimensions && (
+            <span className="px-2.5 py-1 rounded bg-[#231938] border border-[#3e2c63] text-[11px] font-medium text-gray-300">
+              {previewItem.dimensions}
+            </span>
+          )}
         </div>
 
         {overlayUploadError && (
@@ -976,7 +1012,9 @@ export default function OutputOverlay({
         {isUploadingOverlay && (
           <div className="rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-xs text-purple-200 flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-            <span>Mengunggah PNG overlay ke Cloudflare R2...</span>
+            <span>
+              {uploadProgressText || "Mengunggah PNG overlay ke Cloudflare R2..."}
+            </span>
           </div>
         )}
 
@@ -1363,17 +1401,20 @@ export default function OutputOverlay({
           type="file"
           id="png-upload-input"
           accept="image/png"
+          multiple
           className="hidden"
-          onChange={handlePngUpload}
+          onChange={(e) => void handlePngUpload(e)}
         />
 
         <button
           type="button"
+          disabled={isUploadingOverlay}
           onClick={() => document.getElementById("png-upload-input")?.click()}
-          className="flex-1 sm:flex-none min-w-[200px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#130d22] hover:bg-white/5 border border-white/10 hover:border-purple-500/50 text-white text-xs font-bold tracking-wider uppercase transition-all cursor-pointer active:scale-95"
+          title="Pilih satu atau banyak file PNG sekaligus (Bulk Upload)"
+          className="flex-1 sm:flex-none min-w-[200px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#130d22] hover:bg-white/5 border border-white/10 hover:border-purple-500/50 text-white text-xs font-bold tracking-wider uppercase transition-all cursor-pointer active:scale-95 disabled:opacity-50"
         >
           <Wand2 className="w-4 h-4 text-purple-400" />
-          <span>UPLOAD PNG OVERLAY</span>
+          <span>UPLOAD PNG OVERLAY (BULK)</span>
         </button>
 
         <button
@@ -1435,7 +1476,7 @@ export default function OutputOverlay({
                   className="rounded-lg shadow-lg border border-purple-500/30 bg-[#150B24]"
                 />
                 <span className="text-[10px] text-gray-400 mt-2 font-mono">
-                  Target: {outputWidth} x {outputHeight} px ({aspectRatio})
+                  Target: {outputWidth} x {outputHeight} px
                 </span>
               </div>
 

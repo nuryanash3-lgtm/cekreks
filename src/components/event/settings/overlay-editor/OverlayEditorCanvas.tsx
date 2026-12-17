@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Layers, Layers2, Camera } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Layers, Layers2, Camera, RotateCw } from 'lucide-react';
 import type {
   CanvasElement,
   ResizeHandlePosition,
@@ -37,6 +37,9 @@ export interface OverlayEditorCanvasProps {
 interface ActiveGestureState {
   elementId: string;
   handle: ResizeHandlePosition | null;
+  isRotating: boolean;
+  centerX: number;
+  centerY: number;
   startX: number;
   startY: number;
   origX: number;
@@ -47,6 +50,7 @@ interface ActiveGestureState {
   latestY: number;
   latestW: number;
   latestH: number;
+  latestRotation: number;
   hasMoved: boolean;
 }
 
@@ -124,8 +128,16 @@ export function OverlayEditorCanvas({
     }
 
     const target = e.target as HTMLElement;
+    const isRotating = Boolean(target.closest('[data-rotate="true"]'));
     const handleAttr = target.dataset.handle as ResizeHandlePosition | undefined;
-    const handle: ResizeHandlePosition | null = handleAttr ?? null;
+    const handle: ResizeHandlePosition | null = isRotating
+      ? null
+      : handleAttr ?? null;
+
+    const domNode = elementRefs.current[el.id];
+    const rect = domNode?.getBoundingClientRect();
+    const centerX = rect ? rect.left + rect.width / 2 : e.clientX;
+    const centerY = rect ? rect.top + rect.height / 2 : e.clientY;
 
     // Clean up any leftover listeners before starting a new gesture
     if (cleanupListenersRef.current) {
@@ -136,6 +148,9 @@ export function OverlayEditorCanvas({
     gestureRef.current = {
       elementId: el.id,
       handle,
+      isRotating,
+      centerX,
+      centerY,
       startX: e.clientX,
       startY: e.clientY,
       origX: el.x,
@@ -146,6 +161,7 @@ export function OverlayEditorCanvas({
       latestY: el.y,
       latestW: el.width,
       latestH: el.height,
+      latestRotation: el.rotation || 0,
       hasMoved: false,
     };
 
@@ -158,6 +174,25 @@ export function OverlayEditorCanvas({
     const handlePointerMove = (moveEvent: PointerEvent) => {
       const g = gestureRef.current;
       if (!g) return;
+
+      if (g.isRotating) {
+        const rad = Math.atan2(
+          moveEvent.clientY - g.centerY,
+          moveEvent.clientX - g.centerX
+        );
+        // Handle sits at top-center (-90deg in screen coordinates)
+        let deg = Math.round((rad * 180) / Math.PI + 90);
+        if (deg > 180) deg -= 360;
+        if (deg < -180) deg += 360;
+        g.latestRotation = deg;
+        g.hasMoved = true;
+
+        const domEl = elementRefs.current[g.elementId];
+        if (domEl) {
+          domEl.style.transform = `rotate(${deg}deg)`;
+        }
+        return;
+      }
 
       const currentScale = latestRef.current.displayScale;
       // Match exact coordinate transformation formula from 03_overlay_editor.html:
@@ -214,12 +249,14 @@ export function OverlayEditorCanvas({
       if (g && g.hasMoved) {
         latestRef.current.onUpdateElementDirect(
           g.elementId,
-          {
-            x: g.latestX,
-            y: g.latestY,
-            width: g.latestW,
-            height: g.latestH,
-          },
+          g.isRotating
+            ? { rotation: g.latestRotation }
+            : {
+                x: g.latestX,
+                y: g.latestY,
+                width: g.latestW,
+                height: g.latestH,
+              },
           true
         );
       }
@@ -454,6 +491,20 @@ export function OverlayEditorCanvas({
                 }`}
               >
                 {renderElementContent(el)}
+
+                {/* Drag Rotate Handle (Top Center) */}
+                {!el.locked && isSelected && (
+                  <div
+                    data-rotate="true"
+                    title="Tarik untuk memutar elemen"
+                    className="absolute -top-8 left-1/2 -translate-x-1/2 flex flex-col items-center cursor-grab active:cursor-grabbing z-30"
+                  >
+                    <span className="w-5 h-5 rounded-full bg-sky-500 hover:bg-sky-400 text-white shadow-md border border-white flex items-center justify-center">
+                      <RotateCw className="w-3 h-3" />
+                    </span>
+                    <span className="w-0.5 h-3 bg-sky-400" />
+                  </div>
+                )}
 
                 {/* 4 Corner Resize Handles */}
                 {!el.locked &&

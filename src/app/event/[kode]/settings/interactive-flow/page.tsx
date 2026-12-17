@@ -35,9 +35,8 @@ import {
 } from 'lucide-react';
 import { useRegisterSettingsSave } from '@/components/event/EventSettingsContext';
 import ConceptSelectionSidebar from '@/components/event/interactive-flow/ConceptSelectionSidebar';
-import CanvasConceptPreview, {
-  type PreviewConceptCard,
-} from '@/components/event/interactive-flow/CanvasConceptPreview';
+import CanvasNodePreview from '@/components/event/interactive-flow/CanvasNodePreview';
+import type { PreviewConceptCard } from '@/components/event/interactive-flow/CanvasConceptPreview';
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
   DEFAULT_EVENT_OUTPUT_CONFIG,
@@ -631,7 +630,6 @@ export default function InteractiveFlowPage() {
             }
           />
           <SummaryRow label="Bg Dimmer" value={`${guestDownloadConfig.resultDimmer}%`} />
-          <SummaryRow label="Output Ratio" value={`${outputConfig.aspectRatio} (${outputConfig.ratioLabel})`} />
         </div>
       );
     }
@@ -659,10 +657,6 @@ export default function InteractiveFlowPage() {
             <SummaryRow
               label="Template Favorit ★"
               value={`${starredTemplates.length} dari ${outputConfig.customOverlays.length} template`}
-            />
-            <SummaryRow
-              label="Output Ratio"
-              value={`${outputConfig.aspectRatio} (${outputConfig.outputWidth}x${outputConfig.outputHeight} px)`}
             />
             <SummaryRow
               label="Overlay Default"
@@ -938,67 +932,25 @@ export default function InteractiveFlowPage() {
           >
             <div
               className={`relative rounded-2xl border-2 border-purple-500/40 bg-[#0d0d12] overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-all duration-300 flex flex-col items-center justify-center ${
-                selectedNode?.type === 'CONCEPT_SELECTION'
-                  ? previewOrientation === 'PORTRAIT'
-                    ? 'w-[210px] h-[360px]'
-                    : 'w-[320px] h-[200px]'
-                  : previewOrientation === 'PORTRAIT'
-                    ? 'w-28 h-48'
-                    : 'w-48 h-28'
+                previewOrientation === 'PORTRAIT'
+                  ? 'w-[210px] h-[360px]'
+                  : 'w-[320px] h-[200px]'
               }`}
             >
-              {selectedNode?.type === 'CONCEPT_SELECTION' && selectedConceptSettings ? (
-                <CanvasConceptPreview
-                  orientation={previewOrientation}
-                  eventTitle={eventTitle}
-                  eventDesc={eventDesc}
-                  settings={selectedConceptSettings}
-                  concepts={previewConcepts}
-                  animNonce={conceptAnimNonce}
-                  onReplayAnimation={() => setConceptAnimNonce((n) => n + 1)}
-                  onToast={showToast}
-                />
-              ) : (
-                <>
-                  <div
-                    className="absolute inset-0 opacity-35"
-                    style={{
-                      backgroundImage:
-                        'radial-gradient(circle at 50% 50%, #581c87 0%, #09090b 85%)',
-                    }}
-                  />
-                  <div
-                    className="absolute inset-0 bg-black transition-opacity"
-                    style={{
-                      opacity: ((identityConfig.backgroundDimmer ?? 40) / 100) * 0.85,
-                    }}
-                  />
-
-                  <div className="relative z-10 flex flex-col items-center text-center px-2">
-                    <span className="font-cyber text-[8px] font-extrabold tracking-widest text-white drop-shadow truncate max-w-full">
-                      {eventTitle || 'ARTBOOTH'}
-                    </span>
-                    <span className="text-[5px] text-zinc-300 tracking-wider mt-0.5 truncate max-w-full">
-                      {selectedNode?.label || 'PREVIEW'}
-                    </span>
-                    <div className="mt-2 flex items-center gap-1">
-                      <span className="px-2 py-0.5 rounded bg-purple-600 text-[5px] font-bold tracking-wider text-white shadow-[0_0_8px_#9333ea]">
-                        {selectedNode?.type === 'CAMERA_CAPTURE'
-                          ? 'CAPTURE'
-                          : selectedNode?.type === 'TEMPLATE_SELECTION'
-                            ? 'TEMPLATE'
-                            : selectedNode?.type === 'SCREEN_KONVENSIONAL'
-                              ? screenConfig.activeMode.toUpperCase()
-                              : selectedNode?.type === 'RESULT_SCREEN'
-                                ? 'RESULT'
-                                : selectedNode?.type === 'AI_PROCESSING'
-                                  ? 'LOADING'
-                                  : identityConfig.launchLabel || 'LAUNCH'}
-                      </span>
-                    </div>
-                  </div>
-                </>
-              )}
+              <CanvasNodePreview
+                selectedNode={selectedNode}
+                orientation={previewOrientation}
+                eventTitle={eventTitle}
+                eventDesc={eventDesc}
+                identityConfig={identityConfig}
+                outputConfig={outputConfig}
+                screenConfig={screenConfig}
+                guestDownloadConfig={guestDownloadConfig}
+                concepts={previewConcepts}
+                conceptAnimNonce={conceptAnimNonce}
+                onReplayConceptAnimation={() => setConceptAnimNonce((n) => n + 1)}
+                onToast={showToast}
+              />
             </div>
 
             {/* Toggle Portrait / Landscape (Local Only) */}

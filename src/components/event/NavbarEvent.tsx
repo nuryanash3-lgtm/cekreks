@@ -47,7 +47,7 @@ export default function NavbarEvent() {
   const saveStatus = saveCtx?.saveStatus ?? null;
 
   return (
-    <header className="w-full bg-[#070312] border-b border-white/10 px-6 py-4 flex items-center justify-between text-white select-none relative">
+    <header className="w-full bg-[#070312] px-6 py-4 flex items-center justify-between text-white select-none relative">
       {/* Kiri: Judul / Logo */}
       <div className="flex items-center">
         <span className="font-black tracking-wider text-xl text-white">

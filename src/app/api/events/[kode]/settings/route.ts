@@ -6,7 +6,6 @@ import {
   type EventIdentityConfig,
   type EventOutputConfig,
   type EventSettingsApiResponse,
-  getOutputRatioPreset,
   type GuestDownloadConfig,
   isDefaultVideoTemplateUrl,
   normalizeGuestDownloadConfig,
@@ -352,16 +351,6 @@ export async function PATCH(
       }
 
       const rawOutput = body.outputConfig as Record<string, unknown>;
-      if (
-        typeof rawOutput.aspectRatio !== "string" ||
-        !getOutputRatioPreset(rawOutput.aspectRatio.trim())
-      ) {
-        return NextResponse.json<EventSettingsApiResponse>(
-          { ok: false, error: "Output Aspect Ratio tidak valid." },
-          { status: 400 }
-        );
-      }
-
       normalizedOutput = normalizeOutputConfig(rawOutput);
       if (
         normalizedOutput.overlayUrl &&

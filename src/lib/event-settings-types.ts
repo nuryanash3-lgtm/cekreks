@@ -218,6 +218,28 @@ export type CaptureMode = "photo" | "gif" | "boomerang" | "video";
 export type KonvensionalAspectRatio = "9:16" | "3:4" | "1:1" | "16:9";
 export type KonvensionalRotation = "0" | "90" | "180" | "270";
 
+export interface CameraImageFilters {
+  exposure: number;
+  contrast: number;
+  highlights: number;
+  shadows: number;
+  saturation: number;
+  temp: number;
+  hue: number;
+  sharpen: number;
+}
+
+export const DEFAULT_CAMERA_IMAGE_FILTERS: CameraImageFilters = {
+  exposure: 100,
+  contrast: 100,
+  highlights: 100,
+  shadows: 100,
+  saturation: 100,
+  temp: 0,
+  hue: 0,
+  sharpen: 0,
+};
+
 export interface ScreenKonvensionalConfig {
   activeMode: CaptureMode;
   orientation: "portrait" | "landscape";
@@ -229,9 +251,17 @@ export interface ScreenKonvensionalConfig {
   autoTrigger: boolean;
   flashWhite: boolean;
   cancelBtn: boolean;
+  useStartButton: boolean;
+  syncTemplate: boolean;
   countdownColor: string;
   thumbnails: boolean;
-  thumbPos: "bottom" | "top";
+  thumbPos: "bottom" | "right" | "top";
+  headerText: string;
+  showPngGuide: boolean;
+  reviewBeforeProcess: boolean;
+  whiteScreenFlash: boolean;
+  cameraSourceId: string;
+  cameraFilters: CameraImageFilters;
   modesEnabled: {
     photo: boolean;
     gif: boolean;
@@ -283,9 +313,17 @@ export const DEFAULT_SCREEN_KONVENSIONAL_CONFIG: ScreenKonvensionalConfig = {
   autoTrigger: true,
   flashWhite: true,
   cancelBtn: true,
-  countdownColor: "#ffffff",
+  useStartButton: true,
+  syncTemplate: true,
+  countdownColor: "#fde047",
   thumbnails: true,
   thumbPos: "bottom",
+  headerText: "Strike a Pose",
+  showPngGuide: true,
+  reviewBeforeProcess: false,
+  whiteScreenFlash: true,
+  cameraSourceId: "default",
+  cameraFilters: { ...DEFAULT_CAMERA_IMAGE_FILTERS },
   modesEnabled: {
     photo: true,
     gif: false,
@@ -293,8 +331,8 @@ export const DEFAULT_SCREEN_KONVENSIONAL_CONFIG: ScreenKonvensionalConfig = {
     video: false,
   },
   photoSettings: {
-    before1: 2,
-    beforeOther: 4,
+    before1: 5,
+    beforeOther: 3,
     preview: 2,
     alsoGif: false,
   },
@@ -303,7 +341,7 @@ export const DEFAULT_SCREEN_KONVENSIONAL_CONFIG: ScreenKonvensionalConfig = {
     before1: 5,
     beforeOther: 5,
     preview: 3,
-    delay: 500,
+    delay: 250,
     reverse: false,
     photosToCapture: 4,
   },
@@ -322,7 +360,7 @@ export const DEFAULT_SCREEN_KONVENSIONAL_CONFIG: ScreenKonvensionalConfig = {
     countdown1: 5,
     countdownOther: 3,
     recordOnMotion: false,
-    duration: 10,
+    duration: 5,
   },
 };
 
@@ -1023,6 +1061,7 @@ export function normalizeScreenKonvensionalConfig(
   if (!raw || typeof raw !== "object") {
     return {
       ...def,
+      cameraFilters: { ...def.cameraFilters },
       modesEnabled: { ...def.modesEnabled },
       photoSettings: { ...def.photoSettings },
       gifSettings: { ...def.gifSettings },
@@ -1052,6 +1091,15 @@ export function normalizeScreenKonvensionalConfig(
     obj.videoSettings && typeof obj.videoSettings === "object"
       ? (obj.videoSettings as Record<string, unknown>)
       : {};
+  const rawFilters =
+    obj.cameraFilters && typeof obj.cameraFilters === "object"
+      ? (obj.cameraFilters as Record<string, unknown>)
+      : {};
+
+  const boomDurRaw = Number(rawBoom.duration);
+  const boomDuration = Number.isFinite(boomDurRaw)
+    ? Math.min(10, Math.max(1, Math.round(boomDurRaw * 2) / 2))
+    : def.boomSettings.duration;
 
   return {
     activeMode: normalizeChoice(
@@ -1080,13 +1128,69 @@ export function normalizeScreenKonvensionalConfig(
     autoTrigger: normalizeBool(obj.autoTrigger, def.autoTrigger),
     flashWhite: normalizeBool(obj.flashWhite, def.flashWhite),
     cancelBtn: normalizeBool(obj.cancelBtn, def.cancelBtn),
+    useStartButton: normalizeBool(obj.useStartButton, def.useStartButton),
+    syncTemplate: normalizeBool(obj.syncTemplate, def.syncTemplate),
     countdownColor: normalizeHexColor(obj.countdownColor, def.countdownColor),
     thumbnails: normalizeBool(obj.thumbnails, def.thumbnails),
     thumbPos: normalizeChoice(
       obj.thumbPos,
-      ["bottom", "top"] as const,
+      ["bottom", "right", "top"] as const,
       def.thumbPos
     ),
+    headerText:
+      typeof obj.headerText === "string"
+        ? obj.headerText.slice(0, 100)
+        : def.headerText,
+    showPngGuide: normalizeBool(obj.showPngGuide, def.showPngGuide),
+    reviewBeforeProcess: normalizeBool(
+      obj.reviewBeforeProcess,
+      def.reviewBeforeProcess
+    ),
+    whiteScreenFlash: normalizeBool(
+      obj.whiteScreenFlash,
+      def.whiteScreenFlash
+    ),
+    cameraSourceId: normalizeStr(obj.cameraSourceId, def.cameraSourceId, 200),
+    cameraFilters: {
+      exposure: normalizeRange(
+        rawFilters.exposure,
+        50,
+        150,
+        def.cameraFilters.exposure
+      ),
+      contrast: normalizeRange(
+        rawFilters.contrast,
+        50,
+        150,
+        def.cameraFilters.contrast
+      ),
+      highlights: normalizeRange(
+        rawFilters.highlights,
+        50,
+        150,
+        def.cameraFilters.highlights
+      ),
+      shadows: normalizeRange(
+        rawFilters.shadows,
+        50,
+        150,
+        def.cameraFilters.shadows
+      ),
+      saturation: normalizeRange(
+        rawFilters.saturation,
+        0,
+        200,
+        def.cameraFilters.saturation
+      ),
+      temp: normalizeRange(rawFilters.temp, -50, 50, def.cameraFilters.temp),
+      hue: normalizeRange(rawFilters.hue, -180, 180, def.cameraFilters.hue),
+      sharpen: normalizeRange(
+        rawFilters.sharpen,
+        0,
+        100,
+        def.cameraFilters.sharpen
+      ),
+    },
     modesEnabled: {
       photo: normalizeBool(rawModes.photo, def.modesEnabled.photo),
       gif: normalizeBool(rawModes.gif, def.modesEnabled.gif),
@@ -1119,7 +1223,7 @@ export function normalizeScreenKonvensionalConfig(
       photosToCapture: normalizeRange(
         rawGif.photosToCapture,
         2,
-        8,
+        10,
         def.gifSettings.photosToCapture
       ),
     },
@@ -1132,7 +1236,7 @@ export function normalizeScreenKonvensionalConfig(
         def.boomSettings.countdown
       ),
       delay: normalizeRange(rawBoom.delay, 10, 120, def.boomSettings.delay),
-      duration: normalizeRange(rawBoom.duration, 1, 10, def.boomSettings.duration),
+      duration: boomDuration,
     },
     videoSettings: {
       orientation: normalizeStr(
