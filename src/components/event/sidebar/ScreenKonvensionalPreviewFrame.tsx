@@ -46,6 +46,8 @@ interface ScreenKonvensionalPreviewFrameProps {
   activeOverlayName?: string;
   activeOverlayDimensions?: string;
   deviceMode?: "mobile" | "tablet" | "monitor";
+  containerWidth?: number;
+  containerHeight?: number;
   previewView?: "live" | "review";
   onChangePreviewView?: (view: "live" | "review") => void;
   startTriggerNonce?: number;
@@ -87,6 +89,8 @@ export default function ScreenKonvensionalPreviewFrame({
   activeOverlayName = "",
   activeOverlayDimensions = "1205x1795 px",
   deviceMode = "mobile",
+  containerWidth,
+  containerHeight,
   previewView = "live",
   onChangePreviewView,
   startTriggerNonce = 0,
@@ -192,9 +196,11 @@ export default function ScreenKonvensionalPreviewFrame({
   const slotAspectLabel = formatSlotAspectLabel(activeSlotAspect);
 
   const containerW =
-    deviceMode === "tablet" ? 264 : deviceMode === "monitor" ? 276 : 228;
+    containerWidth ??
+    (deviceMode === "tablet" ? 264 : deviceMode === "monitor" ? 276 : 228);
   const containerH =
-    deviceMode === "tablet" ? 196 : deviceMode === "monitor" ? 156 : 396;
+    containerHeight ??
+    (deviceMode === "tablet" ? 196 : deviceMode === "monitor" ? 156 : 396);
   const spotH = Math.min(containerH, Math.round(containerW / activeSlotAspect));
   const spotW = Math.round(spotH * activeSlotAspect);
 

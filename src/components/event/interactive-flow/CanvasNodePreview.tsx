@@ -8,13 +8,9 @@ import {
   Check,
   Images,
   Layers,
-  Maximize,
-  Settings,
   Sparkles,
   TriangleAlert,
   Upload,
-  VideoOff,
-  X,
 } from 'lucide-react';
 import CanvasConceptPreview, {
   type PreviewConceptCard,
@@ -22,12 +18,12 @@ import CanvasConceptPreview, {
 import {
   LaunchScreenPreviewFrame,
   ResultScreenPreviewFrame,
+  ScreenKonvensionalPreviewFrame,
 } from '@/components/event/sidebar/LivePreviewOverlay';
 import type {
   EventIdentityConfig,
   EventOutputConfig,
   GuestDownloadConfig,
-  OverlayPhotoSlot,
   ScreenKonvensionalConfig,
 } from '@/lib/event-settings-types';
 import {
@@ -35,14 +31,9 @@ import {
   type FlowNode,
   normalizeConceptSelectionSettings,
 } from '@/lib/interactive-flow-types';
-import {
-  formatSlotAspectLabel,
-  getSlotAspectRatio,
-  parseOverlayDimensions,
-} from '@/lib/overlay-slot-detector';
-import { buildCameraFilterCss } from '@/lib/screen-konvensional-helpers';
 
 interface CanvasNodePreviewProps {
+  eventCode?: string;
   selectedNode: FlowNode | null;
   orientation: 'PORTRAIT' | 'LANDSCAPE';
   eventTitle: string;
@@ -60,27 +51,8 @@ interface CanvasNodePreviewProps {
 const SAMPLE_CAMERA_PHOTO =
   'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=600&q=80';
 
-const DEFAULT_PREVIEW_SLOTS: OverlayPhotoSlot[] = [
-  { slotIndex: 1, x: 0, y: 0, width: 100, height: 100 },
-  { slotIndex: 2, x: 0, y: 0, width: 100, height: 100 },
-  { slotIndex: 3, x: 0, y: 0, width: 100, height: 100 },
-];
-
-function parseScreenFallbackAspect(
-  aspectRatioStr: string,
-  screenOrientation: 'portrait' | 'landscape'
-): number {
-  const parts = aspectRatioStr.split(':').map(Number);
-  if (parts.length === 2 && parts[0] > 0 && parts[1] > 0) {
-    const raw = parts[0] / parts[1];
-    if (screenOrientation === 'portrait' && raw > 1) return 1 / raw;
-    if (screenOrientation === 'landscape' && raw < 1) return 1 / raw;
-    return raw;
-  }
-  return screenOrientation === 'portrait' ? 3 / 4 : 4 / 3;
-}
-
 export default function CanvasNodePreview({
+  eventCode = '',
   selectedNode,
   orientation,
   eventTitle,
@@ -95,7 +67,7 @@ export default function CanvasNodePreview({
   onToast,
 }: CanvasNodePreviewProps) {
   const [selectedTplIdx, setSelectedTplIdx] = useState(0);
-  const [activePreviewSlot, setActivePreviewSlot] = useState(1);
+  const [screenPreviewView, setScreenPreviewView] = useState<'live' | 'review'>('live');
   const nodeType = selectedNode?.type ?? 'LAUNCH_SCREEN';
 
   if (nodeType === 'LAUNCH_SCREEN') {
@@ -130,269 +102,22 @@ export default function CanvasNodePreview({
   }
 
   if (nodeType === 'SCREEN_KONVENSIONAL') {
-    const countdown =
-      screenConfig.activeMode === 'photo'
-        ? screenConfig.photoSettings.before1
-        : screenConfig.activeMode === 'gif'
-          ? screenConfig.gifSettings.before1
-          : screenConfig.activeMode === 'boomerang'
-            ? screenConfig.boomSettings.countdown
-            : screenConfig.videoSettings.countdown1;
-
-    const starredTemplates = outputConfig.customOverlays.filter((t) =>
-      Boolean(t.favorite)
-    );
-    const chosenTemplate =
-      starredTemplates.length > 0
-        ? starredTemplates[selectedTplIdx % starredTemplates.length]
-        : outputConfig.customOverlays.find(
-            (t) => t.url === outputConfig.overlayUrl
-          );
-
-    const templateSlots =
-      chosenTemplate?.photoSlots && chosenTemplate.photoSlots.length > 0
-        ? chosenTemplate.photoSlots
-        : outputConfig.photoSlots && outputConfig.photoSlots.length > 0
-          ? outputConfig.photoSlots
-          : null;
-
-    const slots = templateSlots ?? DEFAULT_PREVIEW_SLOTS;
-    const totalSlots = slots.length;
-    const currentSlot = ((activePreviewSlot - 1) % totalSlots) + 1;
-    const parsedDims = parseOverlayDimensions(
-      chosenTemplate?.dimensions || outputConfig.overlayDimensions,
-      outputConfig.outputWidth,
-      outputConfig.outputHeight
-    );
-
-    const fallbackAspect = parseScreenFallbackAspect(
-      screenConfig.aspectRatio,
-      screenConfig.orientation
-    );
-    const getPreviewSlotAspect = (slotNum: number): number => {
-      if (!templateSlots) return fallbackAspect;
-      const meta = templateSlots[slotNum - 1];
-      if (!meta) return fallbackAspect;
-      return getSlotAspectRatio(meta, parsedDims.width, parsedDims.height);
-    };
-
-    const activeSlotAspect = getPreviewSlotAspect(currentSlot);
-    const activeAspectLabel = formatSlotAspectLabel(activeSlotAspect);
-
-    // Exact match to Kiosk ScreenKonvensionalRunner full-height borderless spotlight math
-    const containerW = orientation === 'PORTRAIT' ? 210 : 320;
-    const containerH = orientation === 'PORTRAIT' ? 360 : 200;
-    const spotH = Math.min(containerH, Math.round(containerW / activeSlotAspect));
-    const spotW = Math.round(spotH * activeSlotAspect);
-
-    const rotationDeg =
-      screenConfig.rotation === '90'
-        ? 90
-        : screenConfig.rotation === '180'
-          ? 180
-          : screenConfig.rotation === '270'
-            ? -90
-            : 0;
-
-    const ringRadius = 42;
-    const ringCircumference = ringRadius * 2 * Math.PI;
-    const ringStrokeColor = screenConfig.countdownColor || '#ffffff';
-
-    const isRightThumb = screenConfig.thumbPos === 'right';
-    const compactSlotsStrip =
-      screenConfig.thumbnails && totalSlots > 0 ? (
-        <div
-          className={
-            isRightThumb
-              ? 'absolute right-2 top-1/2 -translate-y-1/2 z-20'
-              : 'w-full flex justify-center z-20 px-1 shrink-0'
-          }
-        >
-          <div
-            className={`inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg bg-black/70 backdrop-blur-md border border-white/15 shadow-xl ${
-              isRightThumb ? 'flex-col' : 'max-w-full overflow-x-auto'
-            }`}
-          >
-            {slots.map((slot, idx) => {
-              const slotNum = idx + 1;
-              const isActive = slotNum === currentSlot;
-              const slotAspect = getPreviewSlotAspect(slotNum);
-              const thumbH = orientation === 'PORTRAIT' ? 22 : 18;
-              const thumbW = Math.max(
-                16,
-                Math.min(36, Math.round(thumbH * slotAspect))
-              );
-              return (
-                <button
-                  key={slot.slotIndex ?? slotNum}
-                  type="button"
-                  onClick={() => setActivePreviewSlot(slotNum)}
-                  style={{ width: `${thumbW}px`, height: `${thumbH}px` }}
-                  title={`Slot ${slotNum} (${formatSlotAspectLabel(slotAspect)})`}
-                  className={`shrink-0 rounded-[4px] flex items-center justify-center border text-[7px] font-bold transition-all cursor-pointer ${
-                    isActive
-                      ? 'border-white ring-1 ring-purple-400/80 bg-[#52525b] text-white scale-105'
-                      : 'border-white/20 bg-neutral-800/90 text-white/85 hover:bg-neutral-700'
-                  }`}
-                >
-                  {slotNum}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null;
-
     return (
-      <div className="w-full h-full bg-[#121212] text-white flex flex-col justify-between p-2.5 select-none relative overflow-hidden">
-        {/* Live Camera Background Layer */}
-        {screenConfig.showLive && (
-          <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden flex items-center justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80"
-              alt="Camera Live View"
-              className={`w-full h-full ${
-                screenConfig.cropLive ? 'object-cover' : 'object-contain'
-              }`}
-              style={{
-                transform: `${
-                  screenConfig.mirrorLive ? 'scaleX(-1)' : ''
-                } rotate(${rotationDeg}deg)`,
-                filter: buildCameraFilterCss(screenConfig.cameraFilters),
-              }}
-            />
-          </div>
-        )}
-
-        {/* Dynamic Full-Height Borderless Spotlight Mask */}
-        <div className="absolute inset-0 z-10 pointer-events-none overflow-hidden flex items-center justify-center">
-          <div
-            style={{
-              width: `${spotW}px`,
-              height: `${spotH}px`,
-              boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.72)',
-            }}
-            className="transition-all duration-300"
-          />
-        </div>
-
-        {/* TOP BAR (Persis UI Kiosk) */}
-        <header className="w-full flex items-center justify-between gap-1 z-20 shrink-0">
-          <div className="flex items-center gap-1 min-w-0">
-            <span className="bg-[#080808] border border-[#262626] flex items-center gap-0.5 px-1.5 py-1 rounded text-[6px] font-semibold tracking-wider uppercase text-neutral-300 shadow">
-              <ArrowLeft className="w-2 h-2" />
-              {orientation === 'LANDSCAPE' && <span>BACK</span>}
-            </span>
-            {screenConfig.cancelBtn && (
-              <span className="bg-[#080808] border border-[#262626] flex items-center gap-0.5 px-1.5 py-1 rounded text-[6px] font-semibold tracking-wider uppercase text-white shadow">
-                <X className="w-2 h-2 text-neutral-300" />
-                <span>CANCEL</span>
-              </span>
-            )}
-          </div>
-
-          {orientation === 'LANDSCAPE' && (
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#080808]/90 border border-[#262626] text-[5.5px] font-medium tracking-wider uppercase text-neutral-300 truncate max-w-[130px]">
-              <span>{screenConfig.activeMode.toUpperCase()}</span>
-              <span className="text-neutral-600">•</span>
-              <span className="truncate">
-                SHOOT {currentSlot}/{totalSlots} ({activeAspectLabel})
-              </span>
-            </div>
-          )}
-
-          <div className="flex items-center gap-1 shrink-0">
-            <span className="bg-[#080808] border border-[#262626] flex items-center gap-0.5 px-1.5 py-1 rounded text-[6px] font-semibold tracking-wider uppercase text-white shadow">
-              <Maximize className="w-2 h-2 text-neutral-300" />
-              {orientation === 'LANDSCAPE' && <span>FULL SCREEN</span>}
-            </span>
-            <span className="bg-[#080808] border border-[#262626] flex items-center justify-center p-1 rounded text-white shadow">
-              <Settings className="w-2 h-2 text-neutral-300" />
-            </span>
-          </div>
-        </header>
-
-        {/* Top Shoot Strip jika thumbPos === 'top' */}
-        {screenConfig.thumbPos === 'top' && compactSlotsStrip && (
-          <div className="pt-1 z-20">{compactSlotsStrip}</div>
-        )}
-        {screenConfig.thumbPos === 'right' && compactSlotsStrip}
-
-        {/* CENTER COUNTDOWN RING (Persis UI Kiosk) */}
-        <main className="flex-1 flex flex-col items-center justify-center relative z-20 min-h-0">
-          {screenConfig.headerText?.trim() && (
-            <div
-              style={{ fontFamily: 'var(--font-orbitron), sans-serif' }}
-              className="mb-1.5 text-[8px] font-bold tracking-widest text-white uppercase drop-shadow-[0_2px_6px_rgba(168,85,247,0.8)] text-center"
-            >
-              {screenConfig.headerText}
-            </div>
-          )}
-          {!screenConfig.showLive && (
-            <div className="mb-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[6px] text-neutral-400">
-              <VideoOff className="w-2 h-2" />
-              <span>LIVE VIEW OFF</span>
-            </div>
-          )}
-          <div
-            className={`relative flex items-center justify-center ${
-              orientation === 'PORTRAIT' ? 'w-20 h-20' : 'w-16 h-16'
-            }`}
-          >
-            <svg className="w-full h-full" viewBox="0 0 100 100">
-              <circle
-                cx="50"
-                cy="50"
-                r={ringRadius}
-                fill="transparent"
-                stroke="#1c1c1c"
-                strokeWidth="2.5"
-              />
-              <circle
-                cx="50"
-                cy="50"
-                r={ringRadius}
-                fill="transparent"
-                stroke={ringStrokeColor}
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeDasharray={`${ringCircumference} ${ringCircumference}`}
-                strokeDashoffset={-(ringCircumference * 0.2)}
-                style={{
-                  transform: 'rotate(-90deg)',
-                  transformOrigin: '50% 50%',
-                }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span
-                style={{ color: ringStrokeColor }}
-                className={`${
-                  orientation === 'PORTRAIT' ? 'text-2xl' : 'text-xl'
-                } font-normal leading-none`}
-              >
-                {countdown}
-              </span>
-              {!screenConfig.autoTrigger && (
-                <span className="text-[5px] uppercase tracking-widest text-neutral-300 mt-0.5">
-                  TAP TO START
-                </span>
-              )}
-            </div>
-          </div>
-        </main>
-
-        {/* Bottom Shoot Strip & START button */}
-        <div className="z-20 flex flex-col items-center gap-1">
-          {screenConfig.useStartButton && (
-            <span className="px-4 py-0.5 rounded-md bg-[#a818ff] text-[#fef08a] text-[7px] tracking-[0.14em] uppercase shadow-[0_0_10px_rgba(168,24,255,0.6)]">
-              START
-            </span>
-          )}
-          {screenConfig.thumbPos === 'bottom' && compactSlotsStrip}
-        </div>
-      </div>
+      <ScreenKonvensionalPreviewFrame
+        eventCode={eventCode}
+        screenConfig={screenConfig}
+        customOverlays={outputConfig.customOverlays}
+        activeOverlayUrl={outputConfig.overlayUrl}
+        activeOverlayName={outputConfig.overlayName}
+        activeOverlayDimensions={outputConfig.overlayDimensions}
+        deviceMode={orientation === 'LANDSCAPE' ? 'tablet' : 'mobile'}
+        containerWidth={orientation === 'LANDSCAPE' ? 320 : 210}
+        containerHeight={orientation === 'LANDSCAPE' ? 200 : 360}
+        previewView={screenPreviewView}
+        onChangePreviewView={setScreenPreviewView}
+        onToast={(msg) => onToast(msg)}
+        className="w-full h-full rounded-none border-0"
+      />
     );
   }
 
