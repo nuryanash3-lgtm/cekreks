@@ -232,7 +232,7 @@ export default function CanvasConceptPreview({
             <ArrowLeft className="w-2 h-2" /> BACK
           </span>
 
-          <span className="font-cyber text-[8px] font-extrabold tracking-widest uppercase text-white truncate">
+          <span className="text-[8px] font-extrabold tracking-widest uppercase text-white truncate">
             CHOOSE CONCEPT
           </span>
 

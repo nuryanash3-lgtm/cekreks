@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import NextImage from 'next/image';
-import { Orbitron, Inter } from 'next/font/google';
 import { useParams } from 'next/navigation';
 import {
   ChevronLeft,
@@ -70,19 +69,6 @@ import {
   type EventGalleryApiResponse,
   type GalleryPhotoItem,
 } from '@/lib/booth-composite';
-
-// --- KONFIGURASI FONT NEXT.JS ---
-const orbitron = Orbitron({
-  subsets: ['latin'],
-  weight: ['500', '700', '900'],
-  variable: '--font-orbitron',
-});
-
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['300', '400', '600', '700'],
-  variable: '--font-inter',
-});
 
 // --- TYPES & INTERFACES ---
 export interface ConceptItem {
@@ -820,7 +806,7 @@ export default function PhotoboothLaunchingPage() {
       ctx.fillStyle = '#111827';
       ctx.fillRect(0, 0, width, height);
       ctx.fillStyle = '#a855f7';
-      ctx.font = 'bold 28px Orbitron, sans-serif';
+      ctx.font = 'bold 28px Arial, Helvetica, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('DEMO SNAPSHOT', width / 2, height / 2);
@@ -1464,7 +1450,7 @@ export default function PhotoboothLaunchingPage() {
 
   return (
     <div
-      className={`${orbitron.variable} ${inter.variable} poly-bg relative min-h-screen w-full flex flex-col justify-between select-none font-sans text-white overflow-x-hidden`}
+      className="poly-bg relative min-h-screen w-full flex flex-col justify-between select-none text-white overflow-x-hidden"
     >
       {/* BACKGROUND KHUSUS LAUNCH SCREEN (Dari Event Identity & UI) */}
       {isOnLaunchScreen && identityConfig && !bgMediaError && (
@@ -1580,12 +1566,6 @@ export default function PhotoboothLaunchingPage() {
 
       {/* GLOBAL CUSTOM STYLES FOR NEON & POLYGONAL THEME */}
       <style jsx global>{`
-        .font-tech {
-          font-family: var(--font-orbitron), sans-serif;
-        }
-        .font-sans {
-          font-family: var(--font-inter), sans-serif;
-        }
         .poly-bg {
           background-color: #08090d;
           background-image: radial-gradient(
@@ -1906,7 +1886,7 @@ export default function PhotoboothLaunchingPage() {
                               : '0 2px 10px rgba(0,0,0,0.8)',
                           }
                         : {
-                            fontFamily: 'var(--font-inter), sans-serif',
+                            fontFamily: 'Arial, Helvetica, sans-serif',
                             fontSize: 'clamp(28px, 5vw, 52px)',
                             color: '#ffffff',
                             opacity: 1,
@@ -1932,7 +1912,7 @@ export default function PhotoboothLaunchingPage() {
                             textAlign: launchConfig.descAlign,
                           }
                         : {
-                            fontFamily: 'var(--font-inter), sans-serif',
+                            fontFamily: 'Arial, Helvetica, sans-serif',
                             fontSize: '14px',
                             color: '#e5e7eb',
                             opacity: 0.9,

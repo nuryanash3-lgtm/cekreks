@@ -822,7 +822,7 @@ export default function ScreenKonvensionalRunner({
   ) : null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#121212] text-white flex flex-col justify-between p-5 sm:p-8 select-none overflow-hidden font-sans">
+    <div className="fixed inset-0 z-50 bg-[#121212] text-white flex flex-col justify-between p-5 sm:p-8 select-none overflow-hidden">
       {/* Live Camera Background Layer (jika showLive aktif) */}
       {config.showLive && (
         <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden flex items-center justify-center">
@@ -954,10 +954,7 @@ export default function ScreenKonvensionalRunner({
       {/* ================= AREA TENGAH (COUNTDOWN CIRCLE / VALIDASI 0 SLOT) ================= */}
       <main className="flex-1 flex flex-col items-center justify-center my-4 relative z-20 gap-5">
         {config.headerText?.trim() && !isMissingTemplateSlots && (
-          <div
-            style={{ fontFamily: 'var(--font-orbitron), sans-serif' }}
-            className="text-lg sm:text-2xl font-bold tracking-widest text-white uppercase drop-shadow-[0_2px_10px_rgba(168,85,247,0.8)] text-center"
-          >
+          <div className="text-lg sm:text-2xl font-bold tracking-widest text-white uppercase drop-shadow-[0_2px_10px_rgba(168,85,247,0.8)] text-center">
             {config.headerText}
           </div>
         )}
@@ -1099,7 +1096,7 @@ export default function ScreenKonvensionalRunner({
             <button
               type="button"
               onClick={handleTimerCircleClick}
-              className="px-10 py-3 rounded-xl bg-[#a818ff] hover:bg-[#b538ff] active:scale-95 text-[#fef08a] font-sans font-normal text-xl tracking-[0.14em] uppercase shadow-[0_0_24px_rgba(168,24,255,0.65)] transition-all cursor-pointer"
+              className="px-10 py-3 rounded-xl bg-[#a818ff] hover:bg-[#b538ff] active:scale-95 text-[#fef08a] font-normal text-xl tracking-[0.14em] uppercase shadow-[0_0_24px_rgba(168,24,255,0.65)] transition-all cursor-pointer"
             >
               START
             </button>

@@ -738,7 +738,7 @@ export default function InteractiveFlowPage() {
 
     return (
       <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 text-xs text-amber-200 space-y-1.5">
-        <div className="font-cyber text-[10px] font-bold tracking-wider uppercase text-amber-300">
+        <div className="text-[10px] font-bold tracking-wider uppercase text-amber-300">
           SKIPPED AT RUNTIME
         </div>
         <p className="text-[11px] leading-relaxed text-amber-100/80">
@@ -779,16 +779,8 @@ export default function InteractiveFlowPage() {
   const SelectedIcon = selectedCatalogItem?.icon ?? Smartphone;
 
   return (
-    <div className="h-[calc(100dvh-73px)] w-full overflow-hidden bg-[#101014] text-white flex flex-col select-none font-sans">
+    <div className="h-[calc(100dvh-73px)] w-full overflow-hidden bg-[#101014] text-white flex flex-col select-none">
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:ital,wght@0,600;0,800;1,700&family=Inter:wght@400;500;600;700&display=swap');
-
-        .font-cyber {
-          font-family: 'Orbitron', sans-serif;
-        }
-        .font-ui {
-          font-family: 'Inter', sans-serif;
-        }
         .canvas-dots {
           background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px);
         }
@@ -816,7 +808,7 @@ export default function InteractiveFlowPage() {
         }
       `}</style>
 
-      <div className="flex-1 min-h-0 flex overflow-hidden relative font-ui">
+      <div className="flex-1 min-h-0 flex overflow-hidden relative">
         {/* ---------- LEFT / CENTER NODE CANVAS ---------- */}
         <div
           ref={canvasRef}
@@ -855,7 +847,7 @@ export default function InteractiveFlowPage() {
           >
             <div className="flex items-center gap-2 mb-3">
               <Settings className="w-4 h-4 text-purple-400" />
-              <span className="font-cyber text-xs font-bold tracking-wider text-white">
+              <span className="text-xs font-bold tracking-wider text-white">
                 INTERACTIVE FLOW
               </span>
             </div>
@@ -882,7 +874,7 @@ export default function InteractiveFlowPage() {
             <button
               type="button"
               onClick={() => setIsAddMenuOpen((prev) => !prev)}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#27272d] hover:bg-[#32323a] border border-white/10 hover:border-purple-500/50 text-white font-cyber text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-inner"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#27272d] hover:bg-[#32323a] border border-white/10 hover:border-purple-500/50 text-white text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-inner"
             >
               <Plus className="w-4 h-4 text-purple-400" />
               <span>ADD NODE</span>
@@ -905,7 +897,7 @@ export default function InteractiveFlowPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <div
-                          className="font-cyber text-[11px] font-bold tracking-wider truncate"
+                          className="text-[11px] font-bold tracking-wider truncate"
                           style={{
                             color: item.type === 'LIVE_MONITOR' ? '#22d3ee' : '#f4f4f5',
                           }}
@@ -1133,12 +1125,12 @@ export default function InteractiveFlowPage() {
                     className="w-3.5 h-3.5 rounded-full bg-[#101014] border-2 absolute -top-2 left-1/2 -translate-x-1/2 hover:scale-125 transition-transform cursor-crosshair"
                   />
 
-                  <h3 className="font-cyber text-xs font-extrabold tracking-wider text-white leading-snug">
+                  <h3 className="text-xs font-extrabold tracking-wider text-white leading-snug">
                     {node.label}
                   </h3>
                   <span
                     style={{ color: node.color }}
-                    className="font-cyber text-[10px] font-bold tracking-widest mt-1.5 uppercase"
+                    className="text-[10px] font-bold tracking-widest mt-1.5 uppercase"
                   >
                     {node.subtitle}
                   </span>
@@ -1197,7 +1189,7 @@ export default function InteractiveFlowPage() {
                     className="w-5 h-5 shrink-0"
                     style={{ color: selectedNode.color }}
                   />
-                  <h2 className="font-cyber text-sm font-bold tracking-wider text-white">
+                  <h2 className="text-sm font-bold tracking-wider text-white">
                     {selectedNode.label}
                   </h2>
                 </div>
@@ -1208,7 +1200,7 @@ export default function InteractiveFlowPage() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-cyber text-[10px] font-bold tracking-wider text-purple-400 uppercase">
+                    <span className="text-[10px] font-bold tracking-wider text-purple-400 uppercase">
                       RINGKASAN KONFIGURASI (READ-ONLY)
                     </span>
                     <span className="text-[9px] px-2 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-400">
@@ -1221,7 +1213,7 @@ export default function InteractiveFlowPage() {
                 {settingsTargetHref && (
                   <Link
                     href={settingsTargetHref}
-                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] hover:opacity-95 text-white font-cyber text-[11px] font-bold tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(157,78,221,0.35)] transition"
+                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] hover:opacity-95 text-white text-[11px] font-bold tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(157,78,221,0.35)] transition"
                   >
                     <span>{selectedLinkInfo.label}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -1236,7 +1228,7 @@ export default function InteractiveFlowPage() {
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-zinc-500">
               <Sliders className="w-10 h-10 mb-3 text-purple-500/40" />
-              <p className="font-cyber text-xs font-bold tracking-wider text-zinc-300">
+              <p className="text-xs font-bold tracking-wider text-zinc-300">
                 NO NODE SELECTED
               </p>
               <p className="text-xs mt-1.5">

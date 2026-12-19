@@ -334,7 +334,7 @@ export default function EventDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#07050d] text-white p-6 md:p-10 font-sans relative">
+    <div className="min-h-screen bg-[#07050d] text-white p-6 md:p-10 relative">
 
       {/* TOAST NOTIFICATION */}
       {toastMessage && (

@@ -104,7 +104,7 @@ export default function PrintSettings() {
   const activeP = printers[activeTab];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-20 font-sans selection:bg-purple-500/30">
+    <div className="max-w-4xl mx-auto space-y-6 pb-20 selection:bg-purple-500/30">
       
       {/* HEADER */}
       <div className="flex items-center justify-between">

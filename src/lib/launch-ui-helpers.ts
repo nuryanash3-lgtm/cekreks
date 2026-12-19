@@ -23,19 +23,8 @@ export function hexToRgba(hex: string, opacityPercent: number): string {
 }
 
 export function getLaunchFontFamily(fontKey: string): string {
-  switch (fontKey) {
-    case "font-display":
-      return "var(--font-orbitron), sans-serif";
-    case "font-mono":
-      return "var(--font-jetbrains), monospace";
-    case "font-serif":
-      return "var(--font-cinzel), serif";
-    case "font-editorial":
-      return "var(--font-playfair), serif";
-    case "font-sans":
-    default:
-      return "var(--font-inter), sans-serif";
-  }
+  void fontKey;
+  return "Arial, Helvetica, sans-serif";
 }
 
 export function getLaunchButtonRadius(shape: ButtonShapeType): string {
