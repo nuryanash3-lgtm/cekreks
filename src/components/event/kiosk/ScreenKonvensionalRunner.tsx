@@ -162,6 +162,7 @@ export default function ScreenKonvensionalRunner({
   const [selectedCameraId, setSelectedCameraId] = useState<string>(
     () => config.cameraSourceId || 'default'
   );
+  const [activeDeviceId, setActiveDeviceId] = useState<string>('');
   const [isScanningDevices, setIsScanningDevices] = useState<boolean>(false);
   const [isFlashing, setIsFlashing] = useState<boolean>(false);
 
@@ -258,6 +259,131 @@ export default function ScreenKonvensionalRunner({
     setIsCameraReady(false);
   }, []);
 
+  const formatCameraError = useCallback((err: unknown): string => {
+    const name =
+      err && typeof err === 'object' && 'name' in err
+        ? String((err as { name?: unknown }).name || '')
+        : '';
+    const message = err instanceof Error ? err.message : '';
+
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      return 'Izin kamera ditolak browser. Aktifkan izin kamera di ikon gembok/kamera address bar.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'Tidak ada kamera terdeteksi di sistem (cek kabel USB / Iriun PC / Capture Card).';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      return 'Kamera sedang dipakai aplikasi lain (OBS/Zoom/tab lain) atau driver gagal dibuka.';
+    }
+    if (name === 'OverconstrainedError') {
+      return 'Perangkat kamera terpilih tidak tersedia atau resolusi tidak didukung.';
+    }
+    if (name === 'SecurityError') {
+      return 'Akses kamera diblokir. Wajib buka lewat https:// atau http://localhost.';
+    }
+    return message || 'Gagal mengakses kamera.';
+  }, []);
+
+  const acquireCameraStream = useCallback(
+    async (
+      sourceId: string
+    ): Promise<{ stream: MediaStream; usedFallback: boolean }> => {
+      const useExactDevice = Boolean(
+        sourceId && sourceId !== 'default' && !sourceId.startsWith('virt-')
+      );
+
+      const attempts: Array<{
+        constraints: MediaStreamConstraints;
+        isFallback: boolean;
+      }> = [];
+
+      if (useExactDevice) {
+        attempts.push(
+          {
+            constraints: {
+              video: {
+                deviceId: { exact: sourceId },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+              },
+              audio: false,
+            },
+            isFallback: false,
+          },
+          {
+            constraints: {
+              video: {
+                deviceId: { exact: sourceId },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+              },
+              audio: false,
+            },
+            isFallback: false,
+          },
+          {
+            constraints: {
+              video: { deviceId: { exact: sourceId } },
+              audio: false,
+            },
+            isFallback: false,
+          }
+        );
+      }
+
+      attempts.push(
+        {
+          constraints: {
+            video: { width: { ideal: 1920 }, height: { ideal: 1080 } },
+            audio: false,
+          },
+          isFallback: useExactDevice,
+        },
+        {
+          constraints: {
+            video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false,
+          },
+          isFallback: useExactDevice,
+        },
+        {
+          constraints: {
+            video: true,
+            audio: false,
+          },
+          isFallback: useExactDevice,
+        }
+      );
+
+      let lastError: unknown = null;
+      for (const attempt of attempts) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia(
+            attempt.constraints
+          );
+          return { stream, usedFallback: attempt.isFallback };
+        } catch (err) {
+          lastError = err;
+          const errName =
+            err && typeof err === 'object' && 'name' in err
+              ? String((err as { name?: unknown }).name || '')
+              : '';
+          // Jangan ulangi jika izin memang ditolak browser
+          if (
+            errName === 'NotAllowedError' ||
+            errName === 'PermissionDeniedError' ||
+            errName === 'SecurityError'
+          ) {
+            throw err;
+          }
+        }
+      }
+
+      throw lastError ?? new Error('Gagal mengakses kamera.');
+    },
+    []
+  );
+
   const refreshCameraDevices = useCallback(
     async (withNotify = false) => {
       if (
@@ -265,7 +391,9 @@ export default function ScreenKonvensionalRunner({
         !navigator.mediaDevices?.enumerateDevices
       ) {
         if (withNotify) {
-          showToast('Browser tidak mendukung deteksi perangkat kamera.');
+          showToast(
+            'Akses kamera tidak tersedia (wajib https:// atau http://localhost).'
+          );
         }
         return;
       }
@@ -275,17 +403,17 @@ export default function ScreenKonvensionalRunner({
       }
 
       try {
-        let devices = await navigator.mediaDevices.enumerateDevices();
-        let videoDevices = devices.filter(
-          (d) => d.kind === 'videoinput' && Boolean(d.deviceId)
-        );
+        let allDevices = await navigator.mediaDevices.enumerateDevices();
+        let rawVideoInputs = allDevices.filter((d) => d.kind === 'videoinput');
+        let selectableDevices = rawVideoInputs.filter((d) => Boolean(d.deviceId));
 
-        // Jika label perangkat masih kosong dan belum ada stream aktif, minta izin sebentar agar nama perangkat muncul
-        const labelsMissing =
-          videoDevices.length === 0 || videoDevices.every((d) => !d.label);
+        // Jika belum punya izin atau label/deviceId kosong dan tidak ada stream aktif, minta izin sebentar
+        const needsPermissionUnlock =
+          selectableDevices.length === 0 ||
+          selectableDevices.every((d) => !d.label);
         if (
           withNotify &&
-          labelsMissing &&
+          needsPermissionUnlock &&
           !mediaStreamRef.current &&
           navigator.mediaDevices?.getUserMedia
         ) {
@@ -295,16 +423,19 @@ export default function ScreenKonvensionalRunner({
               audio: false,
             });
             tempStream.getTracks().forEach((t) => t.stop());
-            devices = await navigator.mediaDevices.enumerateDevices();
-            videoDevices = devices.filter(
-              (d) => d.kind === 'videoinput' && Boolean(d.deviceId)
-            );
-          } catch {
-            // Izin ditolak atau tidak ada kamera — tetap lanjutkan membaca daftar yang tersedia
+            allDevices = await navigator.mediaDevices.enumerateDevices();
+            rawVideoInputs = allDevices.filter((d) => d.kind === 'videoinput');
+            selectableDevices = rawVideoInputs.filter((d) => Boolean(d.deviceId));
+          } catch (err) {
+            if (withNotify) {
+              setCameraError(formatCameraError(err));
+              showToast(formatCameraError(err));
+              return;
+            }
           }
         }
 
-        const mapped = videoDevices.map((d, idx) => ({
+        const mapped = selectableDevices.map((d, idx) => ({
           deviceId: d.deviceId,
           label: d.label || `Kamera ${idx + 1}`,
         }));
@@ -313,8 +444,14 @@ export default function ScreenKonvensionalRunner({
         if (withNotify) {
           if (mapped.length > 0) {
             showToast(`${mapped.length} perangkat kamera terdeteksi.`);
+          } else if (rawVideoInputs.length > 0) {
+            showToast(
+              'Kamera terdeteksi tapi izin browser belum diberikan. Klik Coba lagi.'
+            );
           } else {
-            showToast('Tidak ada perangkat kamera yang terdeteksi.');
+            showToast(
+              'Tidak ada kamera terdeteksi (cek USB / Iriun PC / Capture Card).'
+            );
           }
         }
       } catch {
@@ -327,7 +464,7 @@ export default function ScreenKonvensionalRunner({
         }
       }
     },
-    [showToast]
+    [formatCameraError, showToast]
   );
 
   useEffect(() => {
@@ -356,51 +493,46 @@ export default function ScreenKonvensionalRunner({
     setCameraError(null);
     if (!config.showLive) return;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Browser tidak mendukung akses kamera.');
+      setCameraError(
+        'Akses kamera diblokir browser (wajib buka lewat https:// atau http://localhost).'
+      );
       return;
     }
 
     try {
-      const sourceId = selectedCameraId;
-      const useExactDevice =
-        sourceId && sourceId !== 'default' && !sourceId.startsWith('virt-');
-      let stream: MediaStream;
-      let usedFallback = false;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: useExactDevice
-            ? { deviceId: { exact: sourceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-            : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-          audio: false,
-        });
-      } catch {
-        usedFallback = Boolean(useExactDevice);
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-          audio: false,
-        });
-      }
+      const { stream, usedFallback } = await acquireCameraStream(selectedCameraId);
       mediaStreamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        try {
+          await videoRef.current.play();
+        } catch {
+          // Abaikan interruption autoplay karena video sudah muted + playsInline
+        }
         setIsCameraReady(true);
       }
-      const actualDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
-      if (actualDeviceId && (usedFallback || !useExactDevice)) {
-        setSelectedCameraId(actualDeviceId);
+      const trackDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
+      if (trackDeviceId) {
+        setActiveDeviceId(trackDeviceId);
       }
       if (usedFallback) {
-        showToast('Kamera pilihan gagal diakses, beralih ke kamera default.');
+        showToast('Kamera pilihan gagal diakses, menampilkan kamera default.');
       }
       void refreshCameraDevices(false);
     } catch (err) {
-      setCameraError(
-        err instanceof Error ? err.message : 'Gagal mengakses kamera.'
-      );
+      setCameraError(formatCameraError(err));
       setIsCameraReady(false);
+      void refreshCameraDevices(false);
     }
-  }, [selectedCameraId, config.showLive, stopCamera, refreshCameraDevices, showToast]);
+  }, [
+    acquireCameraStream,
+    config.showLive,
+    formatCameraError,
+    refreshCameraDevices,
+    selectedCameraId,
+    showToast,
+    stopCamera,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -412,31 +544,17 @@ export default function ScreenKonvensionalRunner({
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
         await Promise.resolve();
         if (!cancelled) {
-          setCameraError('Browser tidak mendukung akses kamera.');
+          setCameraError(
+            'Akses kamera diblokir browser (wajib buka lewat https:// atau http://localhost).'
+          );
         }
         return;
       }
 
+      stopCamera();
+
       try {
-        const sourceId = selectedCameraId;
-        const useExactDevice =
-          sourceId && sourceId !== 'default' && !sourceId.startsWith('virt-');
-        let stream: MediaStream;
-        let usedFallback = false;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: useExactDevice
-              ? { deviceId: { exact: sourceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-              : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-            audio: false,
-          });
-        } catch {
-          usedFallback = Boolean(useExactDevice);
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-            audio: false,
-          });
-        }
+        const { stream, usedFallback } = await acquireCameraStream(selectedCameraId);
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -444,27 +562,29 @@ export default function ScreenKonvensionalRunner({
         mediaStreamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          await videoRef.current.play();
+          try {
+            await videoRef.current.play();
+          } catch {
+            // Abaikan interruption autoplay karena video sudah muted + playsInline
+          }
           if (!cancelled) {
             setCameraError(null);
             setIsCameraReady(true);
           }
         }
         if (!cancelled) {
-          const actualDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
-          if (actualDeviceId && (usedFallback || !useExactDevice)) {
-            setSelectedCameraId(actualDeviceId);
+          const trackDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
+          if (trackDeviceId) {
+            setActiveDeviceId(trackDeviceId);
           }
           if (usedFallback) {
-            showToast('Kamera pilihan gagal diakses, beralih ke kamera default.');
+            showToast('Kamera pilihan gagal diakses, menampilkan kamera default.');
           }
           void refreshCameraDevices(false);
         }
       } catch (err) {
         if (!cancelled) {
-          setCameraError(
-            err instanceof Error ? err.message : 'Gagal mengakses kamera.'
-          );
+          setCameraError(formatCameraError(err));
           setIsCameraReady(false);
           void refreshCameraDevices(false);
         }
@@ -481,12 +601,14 @@ export default function ScreenKonvensionalRunner({
       stopCamera();
     };
   }, [
-    selectedCameraId,
-    config.showLive,
+    acquireCameraStream,
     clearActionTimers,
-    stopCamera,
+    config.showLive,
+    formatCameraError,
     refreshCameraDevices,
+    selectedCameraId,
     showToast,
+    stopCamera,
   ]);
 
   const getSlotTargetAspect = useCallback(
@@ -513,27 +635,23 @@ export default function ScreenKonvensionalRunner({
       }
 
       const targetAspect = getSlotTargetAspect(slotNum);
-      const outW =
-        targetAspect >= 1 ? 1200 : Math.max(480, Math.round(1200 * targetAspect));
-      const outH =
-        targetAspect >= 1 ? Math.max(480, Math.round(1200 / targetAspect)) : 1200;
+      const hasLiveVideo = Boolean(
+        video && config.showLive && isCameraReady && video.readyState >= 2
+      );
 
-      canvas.width = outW;
-      canvas.height = outH;
+      let outMaxEdge = 1200;
+      let sx = 0;
+      let sy = 0;
+      let sw = 0;
+      let sh = 0;
 
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return '';
-
-      if (video && config.showLive && isCameraReady && video.readyState >= 2) {
-        const vidW = Math.max(1, video.videoWidth || 1280);
-        const vidH = Math.max(1, video.videoHeight || 720);
+      if (hasLiveVideo && video) {
+        const vidW = Math.max(1, video.videoWidth || 1920);
+        const vidH = Math.max(1, video.videoHeight || 1080);
         const vidAspect = vidW / vidH;
 
-        let sx = 0;
-        let sy = 0;
-        let sw = vidW;
-        let sh = vidH;
-
+        sw = vidW;
+        sh = vidH;
         if (vidAspect > targetAspect) {
           sw = vidH * targetAspect;
           sx = (vidW - sw) / 2;
@@ -541,7 +659,25 @@ export default function ScreenKonvensionalRunner({
           sh = vidW / targetAspect;
           sy = (vidH - sh) / 2;
         }
+        outMaxEdge = Math.min(1920, Math.max(1200, Math.round(Math.max(sw, sh))));
+      }
 
+      const outW =
+        targetAspect >= 1
+          ? outMaxEdge
+          : Math.max(480, Math.round(outMaxEdge * targetAspect));
+      const outH =
+        targetAspect >= 1
+          ? Math.max(480, Math.round(outMaxEdge / targetAspect))
+          : outMaxEdge;
+
+      canvas.width = outW;
+      canvas.height = outH;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+
+      if (hasLiveVideo && video) {
         ctx.save();
         ctx.filter = buildCameraFilterCss(config.cameraFilters);
         if (config.mirrorLive) {
@@ -554,7 +690,7 @@ export default function ScreenKonvensionalRunner({
         ctx.fillStyle = '#121212';
         ctx.fillRect(0, 0, outW, outH);
         ctx.fillStyle = '#e5e7eb';
-        ctx.font = 'bold 32px Inter, sans-serif';
+        ctx.font = 'bold 32px Arial, Helvetica, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(`SLOT ${slotNum} CAPTURE`, outW / 2, outH / 2);
@@ -1062,7 +1198,9 @@ export default function ScreenKonvensionalRunner({
               value={
                 cameraDevices.some((d) => d.deviceId === selectedCameraId)
                   ? selectedCameraId
-                  : cameraDevices[0]?.deviceId ?? 'default'
+                  : cameraDevices.some((d) => d.deviceId === activeDeviceId)
+                    ? activeDeviceId
+                    : cameraDevices[0]?.deviceId ?? 'default'
               }
               onChange={(e) => {
                 const nextId = e.target.value;
@@ -1180,13 +1318,13 @@ export default function ScreenKonvensionalRunner({
         ) : (
           <>
             {cameraError && config.showLive && (
-              <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-950/80 border border-amber-500/40 text-amber-200 text-xs">
-                <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
-                <span>Kamera tidak terdeteksi (mode demo aktif)</span>
+              <div className="max-w-lg flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-950/90 border border-amber-500/40 text-amber-200 text-xs text-left">
+                <TriangleAlert className="w-4 h-4 shrink-0 text-amber-300" />
+                <span>{cameraError}</span>
                 <button
                   type="button"
                   onClick={() => void startCamera()}
-                  className="underline font-semibold ml-1 cursor-pointer hover:text-white"
+                  className="underline font-semibold ml-1 shrink-0 cursor-pointer hover:text-white"
                 >
                   Coba lagi
                 </button>
