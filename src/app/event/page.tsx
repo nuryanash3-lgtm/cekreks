@@ -353,129 +353,147 @@ export default function EventDashboardPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="account-modal-title"
-            className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-[#101010] p-6 shadow-2xl"
+            className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/15 bg-[#101010] p-6 sm:p-7 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               aria-label="Tutup pengaturan akun"
               onClick={() => setIsAccountModalOpen(false)}
-              className="absolute right-5 top-5 text-gray-400 transition hover:text-white"
+              className="absolute right-5 top-5 text-gray-400 transition hover:text-white cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>
 
-            <div className="mb-6">
+            <div className="mb-5">
               <h2 id="account-modal-title" className="text-xl flex items-center font-extrabold">
                 <User2 className="mr-2 text-fuchsia-500" />
                 Account Settings
               </h2>
-              <p className="mt-2 text-xs leading-relaxed text-gray-400">
+              <p className="mt-1.5 text-xs leading-relaxed text-gray-400">
                 Update your account details and password. Email and phone number
                 cannot be changed.
               </p>
             </div>
 
-            <form onSubmit={handleAccountSave} className="space-y-4">
-              <div>
-                <label htmlFor="account-name" className="mb-1.5 block text-xs font-bold">
-                  Name
-                </label>
-                <input
-                  id="account-name"
-                  name="name"
-                  defaultValue={userProfile?.name ?? 'User'}
-                  className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-3 text-sm outline-none focus:border-fuchsia-500"
-                />
-              </div>
+            <form onSubmit={handleAccountSave}>
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                {/* Kolom Kiri: Profil Akun */}
+                <div className="space-y-4">
+                  <h3 className="border-b border-white/10 pb-2 text-sm font-bold text-gray-200">
+                    Account Details
+                  </h3>
 
-              <div>
-                <label htmlFor="company-name" className="mb-1.5 block text-xs font-bold">
-                  Company Name
-                </label>
-                <input
-                  id="company-name"
-                  name="companyName"
-                  defaultValue={userProfile?.companyName ?? 'CekreksID'}
-                  className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-3 text-sm outline-none focus:border-fuchsia-500"
-                />
-              </div>
+                  <div>
+                    <label htmlFor="account-name" className="mb-1.5 block text-xs font-bold">
+                      Name
+                    </label>
+                    <input
+                      id="account-name"
+                      name="name"
+                      defaultValue={userProfile?.name ?? 'User'}
+                      className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-2.5 text-sm outline-none focus:border-fuchsia-500"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="account-city" className="mb-1.5 block text-xs font-bold">
-                    Kota / Kabupaten
-                  </label>
-                  <input
-                    id="account-city"
-                    name="city"
-                    defaultValue={userProfile?.city ?? 'Bandung'}
-                    className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-3 text-sm outline-none focus:border-fuchsia-500"
-                  />
+                  <div>
+                    <label htmlFor="company-name" className="mb-1.5 block text-xs font-bold">
+                      Company Name
+                    </label>
+                    <input
+                      id="company-name"
+                      name="companyName"
+                      defaultValue={userProfile?.companyName ?? 'CekreksID'}
+                      className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-2.5 text-sm outline-none focus:border-fuchsia-500"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="account-city" className="mb-1.5 block text-xs font-bold">
+                        Kota / Kabupaten
+                      </label>
+                      <input
+                        id="account-city"
+                        name="city"
+                        defaultValue={userProfile?.city ?? 'Bandung'}
+                        className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-2.5 text-sm outline-none focus:border-fuchsia-500"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="account-country" className="mb-1.5 block text-xs font-bold">
+                        Country
+                      </label>
+                      <input
+                        id="account-country"
+                        name="country"
+                        defaultValue={userProfile?.country ?? 'Indonesia'}
+                        className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-2.5 text-sm outline-none focus:border-fuchsia-500"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="account-country" className="mb-1.5 block text-xs font-bold">
-                    Country
-                  </label>
-                  <input
-                    id="account-country"
-                    name="country"
-                    defaultValue={userProfile?.country ?? 'Indonesia'}
-                    className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-3 text-sm outline-none focus:border-fuchsia-500"
-                  />
+
+                {/* Kolom Kanan: Ganti Password */}
+                <div className="space-y-4 md:pl-6 md:pt-0">
+                  <h3 className="border-b border-white/10 pb-2 text-sm font-bold text-gray-200">
+                    Change Password
+                  </h3>
+
+                  <div>
+                    <label htmlFor="old-password" className="mb-1.5 block text-xs font-bold">
+                      Old Password
+                    </label>
+                    <input
+                      id="old-password"
+                      name="oldPassword"
+                      type="password"
+                      placeholder="Required if changing password"
+                      autoComplete="current-password"
+                      className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-2.5 text-sm outline-none focus:border-fuchsia-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="new-password" className="mb-1.5 block text-xs font-bold">
+                      New Password (Optional)
+                    </label>
+                    <input
+                      id="new-password"
+                      name="newPassword"
+                      type="password"
+                      placeholder="Leave blank to keep current password"
+                      autoComplete="new-password"
+                      className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-2.5 text-sm outline-none focus:border-fuchsia-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="confirm-password" className="mb-1.5 block text-xs font-bold">
+                      Confirm New Password
+                    </label>
+                    <input
+                      id="confirm-password"
+                      name="confirmPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-2.5 text-sm outline-none focus:border-fuchsia-500"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="border-t border-white/10 pt-4">
-                <h3 className="mb-4 text-sm font-bold">Change Password</h3>
-
-                <label htmlFor="old-password" className="mb-1.5 block text-xs font-bold">
-                  Old Password
-                </label>
-                <input
-                  id="old-password"
-                  name="oldPassword"
-                  type="password"
-                  placeholder="Required if changing password"
-                  autoComplete="current-password"
-                  className="mb-4 w-full rounded-xl border border-white/20 bg-black/50 px-3 py-3 text-sm outline-none focus:border-fuchsia-500"
-                />
-
-                <label htmlFor="new-password" className="mb-1.5 block text-xs font-bold">
-                  New Password (Optional)
-                </label>
-                <input
-                  id="new-password"
-                  name="newPassword"
-                  type="password"
-                  placeholder="Leave blank to keep current password"
-                  autoComplete="new-password"
-                  className="mb-4 w-full rounded-xl border border-white/20 bg-black/50 px-3 py-3 text-sm outline-none focus:border-fuchsia-500"
-                />
-
-                <label htmlFor="confirm-password" className="mb-1.5 block text-xs font-bold">
-                  Confirm New Password
-                </label>
-                <input
-                  id="confirm-password"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  className="w-full rounded-xl border border-white/20 bg-black/50 px-3 py-3 text-sm outline-none focus:border-fuchsia-500"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="mt-6 flex justify-end gap-3 border-t border-white/10 pt-4">
                 <button
                   type="button"
                   onClick={() => setIsAccountModalOpen(false)}
-                  className="rounded-full bg-zinc-800 px-5 py-2.5 text-xs font-bold hover:bg-zinc-700"
+                  className="rounded-full bg-zinc-800 px-5 py-2.5 text-xs font-bold hover:bg-zinc-700 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-full bg-fuchsia-600 px-5 py-2.5 text-xs font-bold hover:bg-fuchsia-500"
+                  className="rounded-full bg-fuchsia-600 px-5 py-2.5 text-xs font-bold hover:bg-fuchsia-500 cursor-pointer"
                 >
                   Save Changes
                 </button>
