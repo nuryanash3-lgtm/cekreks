@@ -173,19 +173,12 @@ export default function CanvasNodePreview({
                       onClick={() => setSelectedTplIdx(idx)}
                       className={`relative shrink-0 aspect-[2/3] ${
                         orientation === 'PORTRAIT' ? 'w-[76px]' : 'w-[62px]'
-                      } rounded-lg overflow-hidden border bg-[#0f0a1e] flex flex-col justify-between text-left transition-all cursor-pointer ${
+                      } rounded-lg overflow-hidden border bg-[#0e091a] flex flex-col justify-between text-left transition-all cursor-pointer ${
                         isSelected
                           ? 'border-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.65)] ring-1 ring-purple-400/70'
                           : 'border-white/15 hover:border-purple-400/60'
                       }`}
                     >
-                      {/* Sample photo backdrop */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={SAMPLE_CAMERA_PHOTO}
-                        alt="Sample Preview"
-                        className="absolute inset-0 w-full h-full object-cover opacity-75 pointer-events-none"
-                      />
                       {/* Overlay PNG Template */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img

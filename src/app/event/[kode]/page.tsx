@@ -2202,19 +2202,12 @@ export default function PhotoboothLaunchingPage() {
                               outputConfig.outputHeight || 1795
                             }`,
                           }}
-                          className={`relative w-[155px] sm:w-[190px] md:w-[215px] rounded-2xl overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-between border bg-[#0f0a1e] transition-all duration-200 text-left ${
+                          className={`relative w-[155px] sm:w-[190px] md:w-[215px] rounded-2xl overflow-hidden cursor-pointer shadow-2xl flex flex-col justify-between border bg-[#0e091a] transition-all duration-200 text-left ${
                             isSelected
                               ? 'neon-border-purple scale-[1.03]'
                               : 'border-white/15 hover:border-purple-400/70'
                           }`}
                         >
-                          {/* Sample photo backdrop agar frame PNG transparan terlihat jelas */}
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=600&q=80"
-                            alt="Sample Preview"
-                            className="absolute inset-0 w-full h-full object-cover opacity-75 pointer-events-none"
-                          />
                           {/* Overlay PNG Template */}
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
