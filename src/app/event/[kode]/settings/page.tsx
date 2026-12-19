@@ -69,6 +69,7 @@ export default function EventSettingsPage() {
   );
 
   const [previewDevice, setPreviewDevice] = useState<"mobile" | "tablet" | "monitor">("mobile");
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   // State lengkap Event Identity & UI (termasuk Launch Screen, Typography, Dimmer, Logo, Buttons)
   const [identityConfig, setIdentityConfig] = useState<EventIdentityConfig>({
@@ -461,9 +462,45 @@ export default function EventSettingsPage() {
 
       <div className="flex h-[calc(100vh-85px)] w-full bg-[#070312] text-white px-6 pb-6 gap-6 overflow-hidden">
         {/* 1. SIDEBAR KIRI (Menu Navigasi) */}
-        <aside className="w-72 flex flex-col bg-[#0b061a] border border-white/10 rounded-2xl p-4 shrink-0 h-full overflow-y-auto">
-          <div className="flex items-center space-x-2 text-gray-400 text-xs font-bold tracking-wider mb-4 px-2">
-            <span>BOOTH SETTINGS</span>
+        <aside
+          className={`${
+            isSidebarCollapsed ? "w-20" : "w-72"
+          } flex flex-col bg-[#0b061a] border border-white/10 rounded-2xl p-4 shrink-0 h-full overflow-y-auto overflow-x-hidden transition-[width] duration-[350ms] ease-[cubic-bezier(0.4,0,0.2,1)] whitespace-nowrap`}
+        >
+          <div
+            className={`flex items-center mb-4 min-h-8 transition-all duration-[350ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+              isSidebarCollapsed ? "justify-center px-0" : "justify-between px-2"
+            }`}
+          >
+            <span
+              className={`text-gray-400 text-xs font-bold tracking-wider uppercase whitespace-nowrap overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${
+                isSidebarCollapsed
+                  ? "opacity-0 w-0 pointer-events-none"
+                  : "opacity-100 w-auto"
+              }`}
+            >
+              BOOTH SETTINGS
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+              aria-label={isSidebarCollapsed ? "Buka Sidebar" : "Tutup Sidebar"}
+              aria-expanded={!isSidebarCollapsed}
+              title={isSidebarCollapsed ? "Buka Menu" : "Tutup Menu"}
+              className="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-white/[0.1] active:scale-95 flex items-center justify-center text-gray-300 hover:text-white transition-all duration-200 shrink-0 cursor-pointer"
+            >
+              <svg
+                className={`w-3 h-3 transition-transform duration-[350ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+                  isSidebarCollapsed ? "rotate-180" : ""
+                }`}
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M16 4l-10 8 10 8V4z" />
+              </svg>
+            </button>
           </div>
 
           <nav className="space-y-1">
@@ -473,18 +510,42 @@ export default function EventSettingsPage() {
               return (
                 <button
                   key={menu.id}
+                  type="button"
                   onClick={() => setActiveMenu(menu.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-semibold tracking-wider transition-all cursor-pointer ${
+                  title={menu.name}
+                  aria-label={menu.name}
+                  className={`w-full flex items-center py-3 rounded-xl text-xs font-semibold tracking-wider transition-all duration-200 cursor-pointer ${
+                    isSidebarCollapsed
+                      ? "justify-center px-0"
+                      : "justify-between px-3.5"
+                  } ${
                     isActive
                       ? "bg-gradient-to-r from-[#8b35ff] to-[#7b2cbf] text-white shadow-[0_0_15px_rgba(139,53,255,0.4)]"
                       : "text-gray-400 hover:text-white hover:bg-white/5"
                   }`}
                 >
-                  <div className="flex items-center space-x-3">
-                    <Icon className="w-4 h-4" />
-                    <span className="text-left">{menu.name}</span>
+                  <div className="flex items-center min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span
+                      className={`text-left overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${
+                        isSidebarCollapsed
+                          ? "opacity-0 w-0 ml-0 whitespace-nowrap pointer-events-none"
+                          : "opacity-100 ml-3"
+                      }`}
+                    >
+                      {menu.name}
+                    </span>
                   </div>
-                  <span>›</span>
+                  <span
+                    aria-hidden="true"
+                    className={`shrink-0 overflow-hidden transition-all duration-200 ${
+                      isSidebarCollapsed
+                        ? "opacity-0 w-0 ml-0 pointer-events-none"
+                        : "opacity-100 ml-2"
+                    }`}
+                  >
+                    ›
+                  </span>
                 </button>
               );
             })}
@@ -492,7 +553,7 @@ export default function EventSettingsPage() {
         </aside>
 
         {/* 2. KONTEN UTAMA TENGAH */}
-        <main className="flex-1 flex flex-col bg-[#0b061a] border border-white/10 rounded-2xl p-8 h-full overflow-hidden">
+        <main className="flex-1 min-w-0 flex flex-col bg-[#0b061a] border border-white/10 rounded-2xl p-8 h-full overflow-hidden">
           <div className="flex items-center justify-between mb-6 border-b border-white/10 pb-4 shrink-0">
             <h1 className="text-xl font-bold tracking-wider text-white">
               {getActiveTitle()}
