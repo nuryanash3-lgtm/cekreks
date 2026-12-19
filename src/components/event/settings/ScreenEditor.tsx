@@ -1301,10 +1301,7 @@ export default function ScreenEditor({
               >
                 <X className="w-4 h-4" />
               </button>
-              <h2
-                style={{ fontFamily: "var(--font-orbitron), sans-serif" }}
-                className="text-xl sm:text-2xl font-extrabold tracking-widest text-purple-200 uppercase drop-shadow-[0_0_14px_rgba(192,132,252,0.75)]"
-              >
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-widest text-purple-200 uppercase drop-shadow-[0_0_14px_rgba(192,132,252,0.75)]">
                 CHOOSE TEMPLATE
               </h2>
               <p className="text-xs text-gray-400 tracking-wider uppercase mt-1">
@@ -1421,7 +1418,7 @@ export default function ScreenEditor({
                           <Check className="w-3.5 h-3.5" />
                         </div>
                       )}
-                      <div className="absolute bottom-2 inset-x-0 text-center text-[9px] font-serif italic text-amber-200 drop-shadow">
+                      <div className="absolute bottom-2 inset-x-0 text-center text-[9px] italic text-amber-200 drop-shadow">
                         {tpl.footerLabel}
                       </div>
                     </div>

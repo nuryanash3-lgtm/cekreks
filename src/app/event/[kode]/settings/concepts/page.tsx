@@ -549,14 +549,9 @@ export default function ConceptsSettingsPage() {
   const currentTemplatesList = templateTab === 'global' ? globalTemplates : savedTemplates;
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[#070312] text-gray-200 font-sans relative overflow-x-hidden">
-      {/* Custom Styles untuk Font Orbitron & Background Hexagon */}
+    <div className="min-h-screen flex flex-col justify-between bg-[#070312] text-gray-200 relative overflow-x-hidden">
+      {/* Custom Styles untuk Background Hexagon */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@600;800;900&display=swap');
-        
-        .font-orbitron {
-          font-family: 'Orbitron', sans-serif;
-        }
         .bg-hexagon-pattern {
           background-color: #070312;
           background-image: 
@@ -642,7 +637,7 @@ export default function ConceptsSettingsPage() {
 
               {/* Bottom Info Label */}
               <div className="relative z-10 mt-auto p-4 flex flex-col">
-                <h4 className="font-bold text-white text-sm tracking-wide uppercase line-clamp-1 font-orbitron">
+                <h4 className="font-bold text-white text-sm tracking-wide uppercase line-clamp-1">
                   {concept.title}
                 </h4>
                 <span className="text-[10px] tracking-wider text-gray-400 font-semibold uppercase mt-0.5">
@@ -672,7 +667,7 @@ export default function ConceptsSettingsPage() {
                 />
               </svg>
             </div>
-            <span className="font-bold text-sm tracking-wider text-white font-orbitron group-hover:text-purple-300 transition">
+            <span className="font-bold text-sm tracking-wider text-white group-hover:text-purple-300 transition">
               ADD CONCEPT
             </span>
             <span className="text-[11px] text-gray-500 mt-1">Choose method</span>
@@ -687,7 +682,7 @@ export default function ConceptsSettingsPage() {
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-fuchsia-500 shadow-[0_0_8px_#d946ef]" />
-                <h3 className="text-base font-bold text-white font-orbitron tracking-wider">
+                <h3 className="text-base font-bold text-white tracking-wider">
                   ADD CONCEPT
                 </h3>
               </div>
@@ -723,7 +718,7 @@ export default function ConceptsSettingsPage() {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-white font-orbitron tracking-wider group-hover:text-purple-300 transition">
+                  <h4 className="text-xs font-bold text-white tracking-wider group-hover:text-purple-300 transition">
                     CREATE YOUR OWN CONCEPT
                   </h4>
                   <p className="text-[11px] text-gray-400 mt-1 leading-snug">
@@ -754,7 +749,7 @@ export default function ConceptsSettingsPage() {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-white font-orbitron tracking-wider group-hover:text-purple-300 transition">
+                  <h4 className="text-xs font-bold text-white tracking-wider group-hover:text-purple-300 transition">
                     CREATE BY AI IMAGE
                   </h4>
                   <p className="text-[11px] text-gray-400 mt-1 leading-snug">
@@ -785,7 +780,7 @@ export default function ConceptsSettingsPage() {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-white font-orbitron tracking-wider group-hover:text-purple-300 transition">
+                  <h4 className="text-xs font-bold text-white tracking-wider group-hover:text-purple-300 transition">
                     SELECT BY TEMPLATE
                   </h4>
                   <p className="text-[11px] text-gray-400 mt-1 leading-snug">
@@ -805,7 +800,7 @@ export default function ConceptsSettingsPage() {
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-fuchsia-500 shadow-[0_0_8px_#d946ef]" />
-                <h3 className="text-base font-bold text-white font-orbitron tracking-wider">
+                <h3 className="text-base font-bold text-white tracking-wider">
                   EDIT CONCEPT
                 </h3>
               </div>
@@ -821,21 +816,21 @@ export default function ConceptsSettingsPage() {
             <div className="space-y-5 text-left">
               {/* CONCEPT NAME */}
               <div>
-                <label className="block text-[10px] font-bold text-fuchsia-400 font-orbitron tracking-wider uppercase mb-2">
+                <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase mb-2">
                   CONCEPT NAME
                 </label>
                 <input
                   type="text"
                   value={conceptName}
                   onChange={(e) => setConceptName(e.target.value)}
-                  className="w-full bg-[#181a24] border border-zinc-800 rounded-xl px-4 py-3 text-sm font-orbitron tracking-wider text-white focus:outline-none focus:border-purple-500 transition"
+                  className="w-full bg-[#181a24] border border-zinc-800 rounded-xl px-4 py-3 text-sm tracking-wider text-white focus:outline-none focus:border-purple-500 transition"
                 />
               </div>
 
               {/* THUMBNAIL & REFERENCES */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
                 <div className="sm:col-span-4">
-                  <label className="block text-[10px] font-bold text-fuchsia-400 font-orbitron tracking-wider uppercase mb-2">
+                  <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase mb-2">
                     THUMBNAIL
                   </label>
                   <div
@@ -848,7 +843,7 @@ export default function ConceptsSettingsPage() {
                       alt="Thumbnail"
                       className="w-full h-full object-cover"
                     />
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs font-orbitron text-white">
+                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs text-white">
                       {isUploadingThumb ? (
                         <Loader2 className="w-5 h-5 animate-spin" />
                       ) : (
@@ -866,7 +861,7 @@ export default function ConceptsSettingsPage() {
                 </div>
 
                 <div className="sm:col-span-8">
-                  <label className="block text-[10px] font-bold text-fuchsia-400 font-orbitron tracking-wider uppercase mb-1">
+                  <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase mb-1">
                     REFERENCES (OPTIONAL)
                   </label>
                   <p className="text-[10px] text-gray-400 mb-2 leading-tight">
@@ -879,7 +874,7 @@ export default function ConceptsSettingsPage() {
                       onClick={() => !isUploadingRef && refInputRef.current?.click()}
                       className="w-20 h-24 rounded-xl border border-zinc-800 bg-[#181a24] flex flex-col items-center justify-center cursor-pointer hover:border-purple-500/50 transition relative overflow-hidden group"
                     >
-                      <span className="text-[8px] font-bold text-gray-500 font-orbitron absolute top-1 left-2 z-10">
+                      <span className="text-[8px] font-bold text-gray-500 absolute top-1 left-2 z-10">
                         REF 1
                       </span>
                       {isUploadingRef ? (
@@ -892,7 +887,7 @@ export default function ConceptsSettingsPage() {
                           className="absolute inset-0 w-full h-full object-cover"
                         />
                       ) : (
-                        <span className="text-[9px] font-bold text-gray-400 font-orbitron">
+                        <span className="text-[9px] font-bold text-gray-400">
                           UPLOAD
                         </span>
                       )}
@@ -918,7 +913,7 @@ export default function ConceptsSettingsPage() {
 
               {/* PROMPT INSTRUCTIONS */}
               <div>
-                <label className="block text-[10px] font-bold text-fuchsia-400 font-orbitron tracking-wider uppercase mb-2">
+                <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase mb-2">
                   PROMPT INSTRUCTIONS
                 </label>
                 <textarea
@@ -932,14 +927,14 @@ export default function ConceptsSettingsPage() {
                 <div className="flex items-center justify-between mt-2 gap-2 flex-wrap">
                   <button
                     type="button"
-                    className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-gray-300 text-[10px] font-bold px-3 py-1.5 rounded-lg font-orbitron flex items-center gap-1.5 transition"
+                    className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-gray-300 text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition"
                   >
                     EDIT THIS PROMPT CONCEPT
                   </button>
                   <button
                     type="button"
                     onClick={handleOptimizePrompt}
-                    className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-gray-300 hover:text-white text-[10px] font-bold px-3 py-1.5 rounded-lg font-orbitron flex items-center gap-1.5 transition"
+                    className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-gray-300 hover:text-white text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition"
                   >
                     <span className="text-purple-400">✦</span> OPTIMIZE
                   </button>
@@ -948,7 +943,7 @@ export default function ConceptsSettingsPage() {
 
               {/* AI MODEL OVERRIDE */}
               <div>
-                <label className="block text-[10px] font-bold text-fuchsia-400 font-orbitron tracking-wider uppercase mb-1">
+                <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase mb-1">
                   AI MODEL OVERRIDE
                 </label>
                 <select
@@ -971,14 +966,14 @@ export default function ConceptsSettingsPage() {
                 <button
                   type="button"
                   onClick={handleSaveEditedConcept}
-                  className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 rounded-xl text-xs font-orbitron tracking-wider flex items-center justify-center gap-2 transition shadow-lg shadow-blue-900/20"
+                  className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 rounded-xl text-xs tracking-wider flex items-center justify-center gap-2 transition shadow-lg shadow-blue-900/20"
                 >
                   SAVE TO MY CONCEPTS
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="w-full bg-zinc-800 hover:bg-zinc-700 text-gray-200 hover:text-white font-bold py-2.5 rounded-xl text-xs font-orbitron tracking-wider transition"
+                  className="w-full bg-zinc-800 hover:bg-zinc-700 text-gray-200 hover:text-white font-bold py-2.5 rounded-xl text-xs tracking-wider transition"
                 >
                   DONE EDITING
                 </button>
@@ -995,7 +990,7 @@ export default function ConceptsSettingsPage() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-fuchsia-500 shadow-[0_0_8px_#d946ef]" />
-                <h3 className="text-lg font-bold text-white font-orbitron tracking-wider">
+                <h3 className="text-lg font-bold text-white tracking-wider">
                   LOAD TEMPLATES
                 </h3>
               </div>
@@ -1009,7 +1004,7 @@ export default function ConceptsSettingsPage() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="grid grid-cols-2 bg-zinc-900/90 rounded-xl p-1 border border-zinc-800/80 text-xs font-bold tracking-wider font-orbitron mb-6">
+            <div className="grid grid-cols-2 bg-zinc-900/90 rounded-xl p-1 border border-zinc-800/80 text-xs font-bold tracking-wider mb-6">
               <button
                 type="button"
                 onClick={() => setTemplateTab('global')}
@@ -1055,7 +1050,7 @@ export default function ConceptsSettingsPage() {
                       />
                     </div>
                     <div className="w-full px-1 flex flex-col text-left mb-3">
-                      <h5 className="font-bold text-white text-[11px] font-orbitron tracking-wide truncate">
+                      <h5 className="font-bold text-white text-[11px] tracking-wide truncate">
                         {tpl.title}
                       </h5>
                       <span className="text-[9px] font-bold text-fuchsia-500 tracking-tight uppercase truncate mt-0.5">
@@ -1065,7 +1060,7 @@ export default function ConceptsSettingsPage() {
                     <button
                       type="button"
                       onClick={() => handleLoadTemplate(tpl)}
-                      className="w-full bg-[#232733] hover:bg-purple-600 text-gray-200 hover:text-white text-[10px] font-bold py-1.5 rounded-md font-orbitron tracking-wider transition border border-zinc-700/50 hover:border-purple-500"
+                      className="w-full bg-[#232733] hover:bg-purple-600 text-gray-200 hover:text-white text-[10px] font-bold py-1.5 rounded-md tracking-wider transition border border-zinc-700/50 hover:border-purple-500"
                     >
                       LOAD
                     </button>
@@ -1092,7 +1087,7 @@ export default function ConceptsSettingsPage() {
             clipRule="evenodd"
           />
         </svg>
-        <span className="text-xs font-semibold font-orbitron tracking-wider">
+        <span className="text-xs font-semibold tracking-wider">
           {toastMessage}
         </span>
       </div>

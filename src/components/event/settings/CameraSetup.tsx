@@ -377,7 +377,7 @@ export default function CameraSetup() {
   }
 
   return (
-    <div className="text-gray-200 h-screen overflow-hidden flex flex-col select-none font-sans">
+    <div className="text-gray-200 h-screen overflow-hidden flex flex-col select-none">
 
       {/* Flash Overlay */}
       <div

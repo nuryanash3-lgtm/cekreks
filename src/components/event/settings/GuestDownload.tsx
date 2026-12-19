@@ -230,7 +230,7 @@ export default function GuestDownload({
                   className="text-left px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-purple-500 text-xs font-mono text-purple-300 cursor-pointer"
                 >
                   {v.tag}
-                  <span className="block text-[10px] font-sans text-zinc-500">
+                  <span className="block text-[10px] [font-family:Arial,Helvetica,sans-serif] text-zinc-500">
                     {v.desc}
                   </span>
                 </button>

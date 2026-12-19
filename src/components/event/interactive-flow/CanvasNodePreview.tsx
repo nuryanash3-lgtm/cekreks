@@ -150,10 +150,10 @@ export default function CanvasNodePreview({
 
         {/* Header persis UI Kiosk */}
         <div className="relative z-10 text-center shrink-0">
-          <div className="font-cyber text-[9px] font-extrabold tracking-widest text-white uppercase drop-shadow-[0_0_8px_rgba(168,85,247,0.7)]">
+          <div className="text-[9px] font-extrabold tracking-widest text-white uppercase drop-shadow-[0_0_8px_rgba(168,85,247,0.7)]">
             CHOOSE TEMPLATE
           </div>
-          <div className="text-[6px] font-cyber tracking-widest text-purple-300/75 uppercase">
+          <div className="text-[6px] tracking-widest text-purple-300/75 uppercase">
             SELECT YOUR TEMPLATE SCREEN
           </div>
         </div>
@@ -173,19 +173,12 @@ export default function CanvasNodePreview({
                       onClick={() => setSelectedTplIdx(idx)}
                       className={`relative shrink-0 aspect-[2/3] ${
                         orientation === 'PORTRAIT' ? 'w-[76px]' : 'w-[62px]'
-                      } rounded-lg overflow-hidden border bg-[#0f0a1e] flex flex-col justify-between text-left transition-all cursor-pointer ${
+                      } rounded-lg overflow-hidden border bg-[#0e091a] flex flex-col justify-between text-left transition-all cursor-pointer ${
                         isSelected
                           ? 'border-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.65)] ring-1 ring-purple-400/70'
                           : 'border-white/15 hover:border-purple-400/60'
                       }`}
                     >
-                      {/* Sample photo backdrop */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={SAMPLE_CAMERA_PHOTO}
-                        alt="Sample Preview"
-                        className="absolute inset-0 w-full h-full object-cover opacity-75 pointer-events-none"
-                      />
                       {/* Overlay PNG Template */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -220,7 +213,7 @@ export default function CanvasNodePreview({
 
                       {/* Bottom Gradient Name & Dimensions */}
                       <div className="relative z-20 bg-gradient-to-t from-black/95 via-black/65 to-transparent pt-3 pb-1 px-1.5">
-                        <div className="font-cyber text-[5.5px] font-bold text-white truncate uppercase">
+                        <div className="text-[5.5px] font-bold text-white truncate uppercase">
                           {tpl.name}
                         </div>
                         {tpl.dimensions && (
@@ -261,7 +254,7 @@ export default function CanvasNodePreview({
           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/60 border border-white/15">
             <ArrowLeft className="w-2 h-2" /> BACK
           </span>
-          <span className="font-cyber font-bold text-purple-300 tracking-wider">
+          <span className="font-bold text-purple-300 tracking-wider">
             STRIKE A POSE
           </span>
           <span className="w-8" />
@@ -303,7 +296,7 @@ export default function CanvasNodePreview({
           <Sparkles className="w-5 h-5 animate-pulse" />
         </div>
         <div className="relative z-10 space-y-0.5">
-          <div className="font-cyber text-[10px] font-extrabold tracking-widest text-white uppercase">
+          <div className="text-[10px] font-extrabold tracking-widest text-white uppercase">
             AI PROCESSING
           </div>
           <div className="text-[7px] text-zinc-400 uppercase tracking-widest">
@@ -330,7 +323,7 @@ export default function CanvasNodePreview({
           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/60 border border-white/15">
             <ArrowLeft className="w-2 h-2" /> BACK
           </span>
-          <span className="font-cyber font-bold tracking-wider text-purple-300 flex items-center gap-1">
+          <span className="font-bold tracking-wider text-purple-300 flex items-center gap-1">
             <Images className="w-2.5 h-2.5" /> GALLERY
           </span>
           <span className="w-8" />
@@ -372,7 +365,7 @@ export default function CanvasNodePreview({
         style={{ opacity: ((identityConfig.backgroundDimmer ?? 40) / 100) * 0.85 }}
       />
       <div className="relative z-10 flex flex-col items-center gap-1.5">
-        <span className="font-cyber text-[10px] font-extrabold tracking-widest text-white uppercase">
+        <span className="text-[10px] font-extrabold tracking-widest text-white uppercase">
           {eventTitle || 'ARTBOOTH'}
         </span>
         <span className="text-[8px] text-zinc-300 tracking-wider uppercase">

@@ -179,7 +179,7 @@ export default function ConceptSelectionSidebar({
       <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <ImageIcon className="w-4 h-4 shrink-0" style={{ color: nodeColor }} />
-          <span className="font-cyber text-[11px] font-bold tracking-widest text-white uppercase truncate">
+          <span className="text-[11px] font-bold tracking-widest text-white uppercase truncate">
             {nodeLabel}
           </span>
         </div>
@@ -206,7 +206,7 @@ export default function ConceptSelectionSidebar({
       {/* Scrollable Settings Content */}
       <div className="flex-1 min-h-0 overflow-y-auto purple-scrollbar p-5 space-y-6">
         <div>
-          <h2 className="font-cyber text-xs font-extrabold tracking-wider uppercase text-white">
+          <h2 className="text-xs font-extrabold tracking-wider uppercase text-white">
             CONCEPT SELECTION SETTINGS
           </h2>
           <p className="mt-1 text-[11px] text-zinc-400 leading-relaxed">
@@ -750,7 +750,7 @@ export default function ConceptSelectionSidebar({
           <div className="pt-2 border-t border-white/10 space-y-2">
             <Link
               href={`/event/${encodeURIComponent(eventCode)}/settings/concepts`}
-              className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] hover:opacity-95 text-white font-cyber text-[10px] font-bold tracking-wider flex items-center justify-center gap-2 shadow-[0_0_16px_rgba(157,78,221,0.3)] transition"
+              className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] hover:opacity-95 text-white text-[10px] font-bold tracking-wider flex items-center justify-center gap-2 shadow-[0_0_16px_rgba(157,78,221,0.3)] transition"
             >
               <span>
                 Kelola Daftar Konsep

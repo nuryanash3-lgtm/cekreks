@@ -361,7 +361,7 @@ export function LaunchScreenPreviewFrame({
                         : "0 2px 6px rgba(0,0,0,0.8)",
                     }
                   : {
-                      fontFamily: "var(--font-inter), sans-serif",
+                      fontFamily: "Arial, Helvetica, sans-serif",
                       fontSize: `${previewTitleFontSize}px`,
                       color: "#ffffff",
                       opacity: 1,
@@ -387,7 +387,7 @@ export function LaunchScreenPreviewFrame({
                       textAlign: identityConfig.descAlign,
                     }
                   : {
-                      fontFamily: "var(--font-inter), sans-serif",
+                      fontFamily: "Arial, Helvetica, sans-serif",
                       fontSize: `${previewDescFontSize}px`,
                       color: "#e5e7eb",
                       opacity: 0.9,

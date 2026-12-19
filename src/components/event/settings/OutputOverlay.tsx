@@ -148,9 +148,6 @@ function createOverlayAlbumItem(
   };
 }
 
-const SAMPLE_PREVIEW_PHOTO =
-  "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=600&q=80";
-
 export default function OutputOverlay({
   eventCode = "",
   overlayUrl = "",
@@ -1022,7 +1019,7 @@ export default function OutputOverlay({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Kolom Kiri: Kartu Preview Template */}
           <div className="lg:col-span-4 flex justify-center lg:justify-start">
-            <div className="relative w-full max-w-[260px] aspect-[3/4] rounded-xl overflow-hidden border-2 border-purple-500/70 shadow-[0_0_25px_rgba(147,51,234,0.2)] bg-[#110a20] flex flex-col justify-between transition-all duration-300">
+            <div className="relative w-full max-w-[260px] aspect-[3/4] rounded-xl overflow-hidden border-2 border-purple-500/70 shadow-[0_0_25px_rgba(147,51,234,0.2)] bg-[#0e091a] flex flex-col justify-between transition-all duration-300">
               {/* Top Bar: Tombol Bintang Favorit & Badge */}
               <div className="p-3 z-20 flex justify-between items-start relative">
                 <button
@@ -1066,13 +1063,6 @@ export default function OutputOverlay({
               {/* Area Preview Tengah */}
               {previewItem ? (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  {/* Sample photo backdrop agar frame PNG transparan terlihat jelas */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={SAMPLE_PREVIEW_PHOTO}
-                    alt="Sample Booth Photo"
-                    className="absolute inset-0 w-full h-full object-cover opacity-75"
-                  />
                   {/* Layer Overlay PNG */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

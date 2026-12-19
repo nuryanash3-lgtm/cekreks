@@ -507,7 +507,7 @@ export default function DataMaintenance() {
   };
 
   return (
-    <div className="space-y-6 pb-4 font-sans text-gray-200">
+    <div className="space-y-6 pb-4 text-gray-200">
       <div className="w-full">
         {/* Header Section */}
         <div>
@@ -534,7 +534,7 @@ export default function DataMaintenance() {
                 </span>
                 <span className="text-xs text-gray-400 font-medium">Direct Shareable</span>
               </div>
-              <h2 className="font-display text-base sm:text-lg font-bold text-white tracking-wide uppercase mb-2">
+              <h2 className="text-base sm:text-lg font-bold text-white tracking-wide uppercase mb-2">
                 DATA MANAGEMENT &amp; STORAGE
               </h2>
               <p className="text-sm text-gray-400 leading-relaxed">
@@ -607,7 +607,7 @@ export default function DataMaintenance() {
 
         {/* Card 2: Danger Zone */}
         <div className="mt-6 bg-[#1c1316]/80 border border-red-900/40 rounded-2xl p-5 sm:p-6">
-          <h3 className="font-display text-sm sm:text-base font-bold text-red-400 tracking-wider uppercase mb-2">
+          <h3 className="text-sm sm:text-base font-bold text-red-400 tracking-wider uppercase mb-2">
             CLEAR EVENT GALLERY (DANGER ZONE)
           </h3>
           <p className="text-xs sm:text-sm text-gray-400 leading-relaxed mb-5">
@@ -645,7 +645,7 @@ export default function DataMaintenance() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-display font-bold text-sm sm:text-base text-white tracking-wide">JALANAN Files</span>
+                    <span className="font-bold text-sm sm:text-base text-white tracking-wide">JALANAN Files</span>
                     <span className="px-2 py-0.5 bg-[#23232e] text-gray-300 text-[11px] font-semibold rounded-md">{totalFiles} Files</span>
                   </div>
                   <div className="text-[11px] text-gray-400">

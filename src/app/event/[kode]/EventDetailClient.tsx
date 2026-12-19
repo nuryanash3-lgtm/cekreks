@@ -17,7 +17,7 @@ export default function EventDetailClient({ eventData, kode }: EventDetailClient
   const router = useRouter();
 
   return (
-    <div className="min-h-screen bg-[#07050d] text-white flex flex-col items-center justify-center p-6 relative font-sans">
+    <div className="min-h-screen bg-[#07050d] text-white flex flex-col items-center justify-center p-6 relative">
       
       {/* Tombol Kembali */}
       <button 

@@ -65,7 +65,7 @@ export function ModalOverlayEditor({
   };
 
   return (
-    <div className="overlay-editor-root fixed inset-0 z-50 bg-[#18181b] text-zinc-200 font-sans h-screen w-screen flex flex-col overflow-hidden select-none text-xs">
+    <div className="overlay-editor-root fixed inset-0 z-50 bg-[#18181b] text-zinc-200 h-screen w-screen flex flex-col overflow-hidden select-none text-xs">
       {/* ================= TOP TOOLBAR ================= */}
       <OverlayEditorToolbar
         templateName={editor.templateName}
