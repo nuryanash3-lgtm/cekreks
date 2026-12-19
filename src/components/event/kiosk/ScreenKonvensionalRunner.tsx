@@ -9,6 +9,7 @@ import {
   Infinity as InfinityIcon,
   Maximize,
   Minimize,
+  RefreshCw,
   RotateCcw,
   Settings,
   Sliders,
@@ -155,6 +156,13 @@ export default function ScreenKonvensionalRunner({
 
   const [isCameraReady, setIsCameraReady] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraDevices, setCameraDevices] = useState<
+    Array<{ deviceId: string; label: string }>
+  >([]);
+  const [selectedCameraId, setSelectedCameraId] = useState<string>(
+    () => config.cameraSourceId || 'default'
+  );
+  const [isScanningDevices, setIsScanningDevices] = useState<boolean>(false);
   const [isFlashing, setIsFlashing] = useState<boolean>(false);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
@@ -250,6 +258,99 @@ export default function ScreenKonvensionalRunner({
     setIsCameraReady(false);
   }, []);
 
+  const refreshCameraDevices = useCallback(
+    async (withNotify = false) => {
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices?.enumerateDevices
+      ) {
+        if (withNotify) {
+          showToast('Browser tidak mendukung deteksi perangkat kamera.');
+        }
+        return;
+      }
+
+      if (withNotify) {
+        setIsScanningDevices(true);
+      }
+
+      try {
+        let devices = await navigator.mediaDevices.enumerateDevices();
+        let videoDevices = devices.filter(
+          (d) => d.kind === 'videoinput' && Boolean(d.deviceId)
+        );
+
+        // Jika label perangkat masih kosong dan belum ada stream aktif, minta izin sebentar agar nama perangkat muncul
+        const labelsMissing =
+          videoDevices.length === 0 || videoDevices.every((d) => !d.label);
+        if (
+          withNotify &&
+          labelsMissing &&
+          !mediaStreamRef.current &&
+          navigator.mediaDevices?.getUserMedia
+        ) {
+          try {
+            const tempStream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false,
+            });
+            tempStream.getTracks().forEach((t) => t.stop());
+            devices = await navigator.mediaDevices.enumerateDevices();
+            videoDevices = devices.filter(
+              (d) => d.kind === 'videoinput' && Boolean(d.deviceId)
+            );
+          } catch {
+            // Izin ditolak atau tidak ada kamera — tetap lanjutkan membaca daftar yang tersedia
+          }
+        }
+
+        const mapped = videoDevices.map((d, idx) => ({
+          deviceId: d.deviceId,
+          label: d.label || `Kamera ${idx + 1}`,
+        }));
+        setCameraDevices(mapped);
+
+        if (withNotify) {
+          if (mapped.length > 0) {
+            showToast(`${mapped.length} perangkat kamera terdeteksi.`);
+          } else {
+            showToast('Tidak ada perangkat kamera yang terdeteksi.');
+          }
+        }
+      } catch {
+        if (withNotify) {
+          showToast('Gagal memindai perangkat kamera.');
+        }
+      } finally {
+        if (withNotify) {
+          setIsScanningDevices(false);
+        }
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.addEventListener
+    ) {
+      return;
+    }
+
+    const handleDeviceChange = () => {
+      void refreshCameraDevices(false);
+    };
+
+    navigator.mediaDevices.addEventListener('devicechange', handleDeviceChange);
+    return () => {
+      navigator.mediaDevices.removeEventListener(
+        'devicechange',
+        handleDeviceChange
+      );
+    };
+  }, [refreshCameraDevices]);
+
   const startCamera = useCallback(async () => {
     stopCamera();
     setCameraError(null);
@@ -260,10 +361,11 @@ export default function ScreenKonvensionalRunner({
     }
 
     try {
-      const sourceId = config.cameraSourceId;
+      const sourceId = selectedCameraId;
       const useExactDevice =
         sourceId && sourceId !== 'default' && !sourceId.startsWith('virt-');
       let stream: MediaStream;
+      let usedFallback = false;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: useExactDevice
@@ -272,6 +374,7 @@ export default function ScreenKonvensionalRunner({
           audio: false,
         });
       } catch {
+        usedFallback = Boolean(useExactDevice);
         stream = await navigator.mediaDevices.getUserMedia({
           video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
           audio: false,
@@ -283,13 +386,21 @@ export default function ScreenKonvensionalRunner({
         await videoRef.current.play();
         setIsCameraReady(true);
       }
+      const actualDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
+      if (actualDeviceId && (usedFallback || !useExactDevice)) {
+        setSelectedCameraId(actualDeviceId);
+      }
+      if (usedFallback) {
+        showToast('Kamera pilihan gagal diakses, beralih ke kamera default.');
+      }
+      void refreshCameraDevices(false);
     } catch (err) {
       setCameraError(
         err instanceof Error ? err.message : 'Gagal mengakses kamera.'
       );
       setIsCameraReady(false);
     }
-  }, [config.cameraSourceId, config.showLive, stopCamera]);
+  }, [selectedCameraId, config.showLive, stopCamera, refreshCameraDevices, showToast]);
 
   useEffect(() => {
     let cancelled = false;
@@ -307,10 +418,11 @@ export default function ScreenKonvensionalRunner({
       }
 
       try {
-        const sourceId = config.cameraSourceId;
+        const sourceId = selectedCameraId;
         const useExactDevice =
           sourceId && sourceId !== 'default' && !sourceId.startsWith('virt-');
         let stream: MediaStream;
+        let usedFallback = false;
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             video: useExactDevice
@@ -319,6 +431,7 @@ export default function ScreenKonvensionalRunner({
             audio: false,
           });
         } catch {
+          usedFallback = Boolean(useExactDevice);
           stream = await navigator.mediaDevices.getUserMedia({
             video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
             audio: false,
@@ -337,12 +450,23 @@ export default function ScreenKonvensionalRunner({
             setIsCameraReady(true);
           }
         }
+        if (!cancelled) {
+          const actualDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
+          if (actualDeviceId && (usedFallback || !useExactDevice)) {
+            setSelectedCameraId(actualDeviceId);
+          }
+          if (usedFallback) {
+            showToast('Kamera pilihan gagal diakses, beralih ke kamera default.');
+          }
+          void refreshCameraDevices(false);
+        }
       } catch (err) {
         if (!cancelled) {
           setCameraError(
             err instanceof Error ? err.message : 'Gagal mengakses kamera.'
           );
           setIsCameraReady(false);
+          void refreshCameraDevices(false);
         }
       }
     }
@@ -356,7 +480,14 @@ export default function ScreenKonvensionalRunner({
       }
       stopCamera();
     };
-  }, [config.cameraSourceId, config.showLive, clearActionTimers, stopCamera]);
+  }, [
+    selectedCameraId,
+    config.showLive,
+    clearActionTimers,
+    stopCamera,
+    refreshCameraDevices,
+    showToast,
+  ]);
 
   const getSlotTargetAspect = useCallback(
     (slotNum: number): number => {
@@ -911,8 +1042,68 @@ export default function ScreenKonvensionalRunner({
           </span>
         </div>
 
-        {/* Grup Tombol Kanan Atas: FULL SCREEN & SETTINGS */}
-        <div className="flex items-center gap-2.5">
+        {/* Grup Tombol Kanan Atas: PILIH KAMERA, FULL SCREEN & SETTINGS */}
+        <div className="flex items-center gap-2.5 flex-wrap justify-end">
+          <div className="flex items-center bg-[#080808] border border-[#262626] hover:border-[#404040] rounded-lg shadow-lg overflow-hidden transition">
+            <div className="flex items-center pl-2.5 shrink-0">
+              <Camera
+                className={`w-3.5 h-3.5 ${
+                  isCameraReady
+                    ? 'text-emerald-400'
+                    : cameraError
+                      ? 'text-rose-400'
+                      : 'text-neutral-300'
+                }`}
+              />
+            </div>
+            <select
+              aria-label="Pilih perangkat kamera"
+              title="Pilih perangkat kamera (Webcam, Iriun HP USB, Capture Card / DSLR)"
+              value={
+                cameraDevices.some((d) => d.deviceId === selectedCameraId)
+                  ? selectedCameraId
+                  : cameraDevices[0]?.deviceId ?? 'default'
+              }
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedCameraId(nextId);
+                const optLabel =
+                  e.target.options[e.target.selectedIndex]?.text || 'Kamera';
+                showToast(`Beralih ke: ${optLabel}`);
+              }}
+              disabled={!config.showLive}
+              className="bg-[#080808] hover:bg-[#1c1c1c] text-[11px] sm:text-xs font-semibold tracking-wide text-white pl-2 pr-2 py-2.5 max-w-[140px] sm:max-w-[190px] md:max-w-[230px] truncate focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {cameraDevices.length > 0 ? (
+                cameraDevices.map((dev) => (
+                  <option
+                    key={dev.deviceId}
+                    value={dev.deviceId}
+                    className="bg-[#121212] text-white"
+                  >
+                    {dev.label}
+                  </option>
+                ))
+              ) : (
+                <option value="default" className="bg-[#121212] text-white">
+                  Default Camera
+                </option>
+              )}
+            </select>
+            <button
+              type="button"
+              onClick={() => void refreshCameraDevices(true)}
+              disabled={isScanningDevices || !config.showLive}
+              title="Scan ulang perangkat kamera"
+              aria-label="Scan ulang perangkat kamera"
+              className="px-2.5 py-2.5 border-l border-[#262626] bg-[#080808] hover:bg-[#1c1c1c] text-neutral-300 hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isScanningDevices ? 'animate-spin' : ''}`}
+              />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => void handleFullscreenClick()}

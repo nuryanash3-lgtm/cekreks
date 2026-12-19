@@ -5,7 +5,6 @@ import {
   Wand2,
   Sparkles,
   CheckCircle2,
-  Grid,
   X,
   Trash2,
   Check,
@@ -164,9 +163,6 @@ export default function OutputOverlay({
   );
   const outputWidth = parsedOverlayDims.width;
   const outputHeight = parsedOverlayDims.height;
-
-  const [mosaicEnabled, setMosaicEnabled] = useState(false);
-  const [gridSize, setGridSize] = useState("10x10");
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isAdvancedEditorOpen, setIsAdvancedEditorOpen] = useState(false);
@@ -916,58 +912,6 @@ export default function OutputOverlay({
 
   return (
     <div className="space-y-6 text-white">
-      <div className="rounded-xl bg-[#130d22] border border-white/10 p-4 transition-all">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wide">
-              ENABLE MOSAIC PHOTO
-            </h3>
-            <p className="text-xs text-gray-400 mt-0.5">
-              Prints coordinates (e.g. A1, B3) on photos for a physical mosaic board.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setMosaicEnabled(!mosaicEnabled)}
-            className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-200 flex items-center cursor-pointer shrink-0 ${
-              mosaicEnabled ? "bg-[#8b35ff]" : "bg-gray-700"
-            }`}
-          >
-            <span
-              className={`w-5 h-5 rounded-full bg-white shadow transform transition-transform duration-200 ${
-                mosaicEnabled ? "translate-x-5" : "translate-x-0"
-              }`}
-            />
-          </button>
-        </div>
-
-        {mosaicEnabled && (
-          <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-purple-300">
-              <Grid className="w-4 h-4" />
-              <span>
-                Sample Coordinate Badge:{" "}
-                <strong className="text-white bg-purple-600/40 px-2 py-0.5 rounded">
-                  {gridSize === "10x10" ? "A1" : gridSize === "15x20" ? "B12" : "C19"}
-                </strong>
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="text-[11px] text-gray-400">Grid Size:</label>
-              <select
-                value={gridSize}
-                onChange={(e) => setGridSize(e.target.value)}
-                className="px-2.5 py-1 rounded-lg bg-[#09090b] border border-white/10 text-xs text-white focus:outline-none focus:border-purple-500"
-              >
-                <option value="10x10">10 x 10 (100 Tiles)</option>
-                <option value="15x20">15 x 20 (300 Tiles)</option>
-                <option value="20x25">20 x 25 (500 Tiles)</option>
-              </select>
-            </div>
-          </div>
-        )}
-      </div>
-
       {/* INFORMASI UKURAN TEMPLATE RESPONSIF */}
       <div className="pt-1 text-xs text-gray-300 space-y-1">
         <p>
