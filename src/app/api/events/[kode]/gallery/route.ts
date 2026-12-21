@@ -23,7 +23,7 @@ import {
   StorageReadOnlyError,
 } from "@/lib/media-storage";
 
-const MAX_BOOTH_IMAGE_BYTES = 6 * 1024 * 1024;
+const MAX_BOOTH_IMAGE_BYTES = 15 * 1024 * 1024;
 const DATA_IMAGE_REGEX = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([a-z0-9+/=]+)$/i;
 
 function generateSessionCode(eventCode: string): string {
