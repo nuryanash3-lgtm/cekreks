@@ -652,7 +652,7 @@ export interface GuestDownloadConfig {
 
 export const DEFAULT_GUEST_DOWNLOAD_CONFIG: GuestDownloadConfig = {
   headerText: "YOUR DIGITAL ART",
-  subText: "COROAI PHOTOBOOTH",
+  subText: "CEKREKS PHOTOBOOTH",
   welcomeEnabled: true,
   popupMessage: "Thank you for attending! You can now download your photos.",
   popupButtonText: "Agree & Continue",

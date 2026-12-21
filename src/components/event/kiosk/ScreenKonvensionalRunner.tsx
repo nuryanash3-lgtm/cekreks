@@ -7,14 +7,15 @@ import {
   Check,
   Images,
   Infinity as InfinityIcon,
+  Loader2,
   Maximize,
   Minimize,
-  RefreshCw,
   RotateCcw,
   Settings,
   Sliders,
   TriangleAlert,
   Upload,
+  Usb,
   Video,
   X,
 } from 'lucide-react';
@@ -28,6 +29,10 @@ import {
   getSlotAspectRatio,
 } from '@/lib/overlay-slot-detector';
 import { buildCameraFilterCss } from '@/lib/screen-konvensional-helpers';
+import { createUiThumbnailUrl } from '@/lib/camera/agent-client';
+import { useCameraController } from '@/lib/camera/use-camera-controller';
+import CombinedCameraDropdown from '@/components/event/kiosk/CombinedCameraDropdown';
+import DslrAgentModal from '@/components/event/kiosk/DslrAgentModal';
 
 interface ScreenKonvensionalRunnerProps {
   config: ScreenKonvensionalConfig;
@@ -40,7 +45,7 @@ interface ScreenKonvensionalRunnerProps {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   onBack?: () => void;
-  onComplete: (shots: string[], primaryPhoto: string) => void;
+  onComplete: (shots: string[], primaryPhoto: string, agentPhotoIds?: string[]) => void;
 }
 
 const DEFAULT_FALLBACK_SLOTS: OverlayPhotoSlot[] = [
@@ -154,17 +159,10 @@ export default function ScreenKonvensionalRunner({
   const [totalDuration, setTotalDuration] = useState<number>(initialDuration);
   const [remainingTime, setRemainingTime] = useState<number>(initialDuration);
 
-  const [isCameraReady, setIsCameraReady] = useState<boolean>(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const [cameraDevices, setCameraDevices] = useState<
-    Array<{ deviceId: string; label: string }>
-  >([]);
-  const [selectedCameraId, setSelectedCameraId] = useState<string>(
-    () => config.cameraSourceId || 'default'
-  );
-  const [activeDeviceId, setActiveDeviceId] = useState<string>('');
-  const [isScanningDevices, setIsScanningDevices] = useState<boolean>(false);
   const [isFlashing, setIsFlashing] = useState<boolean>(false);
+  const [isCapturing, setIsCapturing] = useState<boolean>(false);
+  const [dslrCaptureError, setDslrCaptureError] = useState<string | null>(null);
+  const [isDslrModalOpen, setIsDslrModalOpen] = useState<boolean>(false);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [tempDuration, setTempDuration] = useState<number>(initialDuration);
@@ -173,8 +171,7 @@ export default function ScreenKonvensionalRunner({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const dslrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -189,6 +186,17 @@ export default function ScreenKonvensionalRunner({
   const lastTimestampRef = useRef<number | null>(null);
   const wasRunningBeforeSettingsRef = useRef<boolean>(false);
   const slotPhotosRef = useRef<Record<number, string>>({});
+  const fullSlotPhotosRef = useRef<Record<number, string>>({});
+  const agentPhotoIdsRef = useRef<Record<number, string>>({});
+  const isCapturingRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -248,369 +256,6 @@ export default function ScreenKonvensionalRunner({
     [soundEnabled]
   );
 
-  const stopCamera = useCallback(() => {
-    if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
-      mediaStreamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    setIsCameraReady(false);
-  }, []);
-
-  const formatCameraError = useCallback((err: unknown): string => {
-    const name =
-      err && typeof err === 'object' && 'name' in err
-        ? String((err as { name?: unknown }).name || '')
-        : '';
-    const message = err instanceof Error ? err.message : '';
-
-    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-      return 'Izin kamera ditolak browser. Aktifkan izin kamera di ikon gembok/kamera address bar.';
-    }
-    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-      return 'Tidak ada kamera terdeteksi di sistem (cek kabel USB / Iriun PC / Capture Card).';
-    }
-    if (name === 'NotReadableError' || name === 'TrackStartError') {
-      return 'Kamera sedang dipakai aplikasi lain (OBS/Zoom/tab lain) atau driver gagal dibuka.';
-    }
-    if (name === 'OverconstrainedError') {
-      return 'Perangkat kamera terpilih tidak tersedia atau resolusi tidak didukung.';
-    }
-    if (name === 'SecurityError') {
-      return 'Akses kamera diblokir. Wajib buka lewat https:// atau http://localhost.';
-    }
-    return message || 'Gagal mengakses kamera.';
-  }, []);
-
-  const acquireCameraStream = useCallback(
-    async (
-      sourceId: string
-    ): Promise<{ stream: MediaStream; usedFallback: boolean }> => {
-      const useExactDevice = Boolean(
-        sourceId && sourceId !== 'default' && !sourceId.startsWith('virt-')
-      );
-
-      const attempts: Array<{
-        constraints: MediaStreamConstraints;
-        isFallback: boolean;
-      }> = [];
-
-      if (useExactDevice) {
-        attempts.push(
-          {
-            constraints: {
-              video: {
-                deviceId: { exact: sourceId },
-                width: { ideal: 1920 },
-                height: { ideal: 1080 },
-              },
-              audio: false,
-            },
-            isFallback: false,
-          },
-          {
-            constraints: {
-              video: {
-                deviceId: { exact: sourceId },
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
-              },
-              audio: false,
-            },
-            isFallback: false,
-          },
-          {
-            constraints: {
-              video: { deviceId: { exact: sourceId } },
-              audio: false,
-            },
-            isFallback: false,
-          }
-        );
-      }
-
-      attempts.push(
-        {
-          constraints: {
-            video: { width: { ideal: 1920 }, height: { ideal: 1080 } },
-            audio: false,
-          },
-          isFallback: useExactDevice,
-        },
-        {
-          constraints: {
-            video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-            audio: false,
-          },
-          isFallback: useExactDevice,
-        },
-        {
-          constraints: {
-            video: true,
-            audio: false,
-          },
-          isFallback: useExactDevice,
-        }
-      );
-
-      let lastError: unknown = null;
-      for (const attempt of attempts) {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia(
-            attempt.constraints
-          );
-          return { stream, usedFallback: attempt.isFallback };
-        } catch (err) {
-          lastError = err;
-          const errName =
-            err && typeof err === 'object' && 'name' in err
-              ? String((err as { name?: unknown }).name || '')
-              : '';
-          // Jangan ulangi jika izin memang ditolak browser
-          if (
-            errName === 'NotAllowedError' ||
-            errName === 'PermissionDeniedError' ||
-            errName === 'SecurityError'
-          ) {
-            throw err;
-          }
-        }
-      }
-
-      throw lastError ?? new Error('Gagal mengakses kamera.');
-    },
-    []
-  );
-
-  const refreshCameraDevices = useCallback(
-    async (withNotify = false) => {
-      if (
-        typeof navigator === 'undefined' ||
-        !navigator.mediaDevices?.enumerateDevices
-      ) {
-        if (withNotify) {
-          showToast(
-            'Akses kamera tidak tersedia (wajib https:// atau http://localhost).'
-          );
-        }
-        return;
-      }
-
-      if (withNotify) {
-        setIsScanningDevices(true);
-      }
-
-      try {
-        let allDevices = await navigator.mediaDevices.enumerateDevices();
-        let rawVideoInputs = allDevices.filter((d) => d.kind === 'videoinput');
-        let selectableDevices = rawVideoInputs.filter((d) => Boolean(d.deviceId));
-
-        // Jika belum punya izin atau label/deviceId kosong dan tidak ada stream aktif, minta izin sebentar
-        const needsPermissionUnlock =
-          selectableDevices.length === 0 ||
-          selectableDevices.every((d) => !d.label);
-        if (
-          withNotify &&
-          needsPermissionUnlock &&
-          !mediaStreamRef.current &&
-          navigator.mediaDevices?.getUserMedia
-        ) {
-          try {
-            const tempStream = await navigator.mediaDevices.getUserMedia({
-              video: true,
-              audio: false,
-            });
-            tempStream.getTracks().forEach((t) => t.stop());
-            allDevices = await navigator.mediaDevices.enumerateDevices();
-            rawVideoInputs = allDevices.filter((d) => d.kind === 'videoinput');
-            selectableDevices = rawVideoInputs.filter((d) => Boolean(d.deviceId));
-          } catch (err) {
-            if (withNotify) {
-              setCameraError(formatCameraError(err));
-              showToast(formatCameraError(err));
-              return;
-            }
-          }
-        }
-
-        const mapped = selectableDevices.map((d, idx) => ({
-          deviceId: d.deviceId,
-          label: d.label || `Kamera ${idx + 1}`,
-        }));
-        setCameraDevices(mapped);
-
-        if (withNotify) {
-          if (mapped.length > 0) {
-            showToast(`${mapped.length} perangkat kamera terdeteksi.`);
-          } else if (rawVideoInputs.length > 0) {
-            showToast(
-              'Kamera terdeteksi tapi izin browser belum diberikan. Klik Coba lagi.'
-            );
-          } else {
-            showToast(
-              'Tidak ada kamera terdeteksi (cek USB / Iriun PC / Capture Card).'
-            );
-          }
-        }
-      } catch {
-        if (withNotify) {
-          showToast('Gagal memindai perangkat kamera.');
-        }
-      } finally {
-        if (withNotify) {
-          setIsScanningDevices(false);
-        }
-      }
-    },
-    [formatCameraError, showToast]
-  );
-
-  useEffect(() => {
-    if (
-      typeof navigator === 'undefined' ||
-      !navigator.mediaDevices?.addEventListener
-    ) {
-      return;
-    }
-
-    const handleDeviceChange = () => {
-      void refreshCameraDevices(false);
-    };
-
-    navigator.mediaDevices.addEventListener('devicechange', handleDeviceChange);
-    return () => {
-      navigator.mediaDevices.removeEventListener(
-        'devicechange',
-        handleDeviceChange
-      );
-    };
-  }, [refreshCameraDevices]);
-
-  const startCamera = useCallback(async () => {
-    stopCamera();
-    setCameraError(null);
-    if (!config.showLive) return;
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError(
-        'Akses kamera diblokir browser (wajib buka lewat https:// atau http://localhost).'
-      );
-      return;
-    }
-
-    try {
-      const { stream, usedFallback } = await acquireCameraStream(selectedCameraId);
-      mediaStreamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        try {
-          await videoRef.current.play();
-        } catch {
-          // Abaikan interruption autoplay karena video sudah muted + playsInline
-        }
-        setIsCameraReady(true);
-      }
-      const trackDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
-      if (trackDeviceId) {
-        setActiveDeviceId(trackDeviceId);
-      }
-      if (usedFallback) {
-        showToast('Kamera pilihan gagal diakses, menampilkan kamera default.');
-      }
-      void refreshCameraDevices(false);
-    } catch (err) {
-      setCameraError(formatCameraError(err));
-      setIsCameraReady(false);
-      void refreshCameraDevices(false);
-    }
-  }, [
-    acquireCameraStream,
-    config.showLive,
-    formatCameraError,
-    refreshCameraDevices,
-    selectedCameraId,
-    showToast,
-    stopCamera,
-  ]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function initCamera() {
-      if (!config.showLive) {
-        return;
-      }
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        await Promise.resolve();
-        if (!cancelled) {
-          setCameraError(
-            'Akses kamera diblokir browser (wajib buka lewat https:// atau http://localhost).'
-          );
-        }
-        return;
-      }
-
-      stopCamera();
-
-      try {
-        const { stream, usedFallback } = await acquireCameraStream(selectedCameraId);
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        mediaStreamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          try {
-            await videoRef.current.play();
-          } catch {
-            // Abaikan interruption autoplay karena video sudah muted + playsInline
-          }
-          if (!cancelled) {
-            setCameraError(null);
-            setIsCameraReady(true);
-          }
-        }
-        if (!cancelled) {
-          const trackDeviceId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
-          if (trackDeviceId) {
-            setActiveDeviceId(trackDeviceId);
-          }
-          if (usedFallback) {
-            showToast('Kamera pilihan gagal diakses, menampilkan kamera default.');
-          }
-          void refreshCameraDevices(false);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setCameraError(formatCameraError(err));
-          setIsCameraReady(false);
-          void refreshCameraDevices(false);
-        }
-      }
-    }
-
-    void initCamera();
-    return () => {
-      cancelled = true;
-      clearActionTimers();
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-      stopCamera();
-    };
-  }, [
-    acquireCameraStream,
-    clearActionTimers,
-    config.showLive,
-    formatCameraError,
-    refreshCameraDevices,
-    selectedCameraId,
-    showToast,
-    stopCamera,
-  ]);
-
   const getSlotTargetAspect = useCallback(
     (slotNum: number): number => {
       if (!hasTemplateSlots) {
@@ -623,91 +268,57 @@ export default function ScreenKonvensionalRunner({
     [effectiveSlots, fallbackAspectRatio, hasTemplateSlots, outputHeight, outputWidth]
   );
 
-  const captureSingleFrame = useCallback(
-    (slotNum: number): string => {
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
-      if (!canvas) return '';
-
-      if (config.flashWhite || config.whiteScreenFlash) {
-        setIsFlashing(true);
-        setTimeout(() => setIsFlashing(false), 360);
-      }
-
-      const targetAspect = getSlotTargetAspect(slotNum);
-      const hasLiveVideo = Boolean(
-        video && config.showLive && isCameraReady && video.readyState >= 2
-      );
-
-      let outMaxEdge = 1200;
-      let sx = 0;
-      let sy = 0;
-      let sw = 0;
-      let sh = 0;
-
-      if (hasLiveVideo && video) {
-        const vidW = Math.max(1, video.videoWidth || 1920);
-        const vidH = Math.max(1, video.videoHeight || 1080);
-        const vidAspect = vidW / vidH;
-
-        sw = vidW;
-        sh = vidH;
-        if (vidAspect > targetAspect) {
-          sw = vidH * targetAspect;
-          sx = (vidW - sw) / 2;
-        } else {
-          sh = vidW / targetAspect;
-          sy = (vidH - sh) / 2;
-        }
-        outMaxEdge = Math.min(1920, Math.max(1200, Math.round(Math.max(sw, sh))));
-      }
-
-      const outW =
-        targetAspect >= 1
-          ? outMaxEdge
-          : Math.max(480, Math.round(outMaxEdge * targetAspect));
-      const outH =
-        targetAspect >= 1
-          ? Math.max(480, Math.round(outMaxEdge / targetAspect))
-          : outMaxEdge;
-
-      canvas.width = outW;
-      canvas.height = outH;
-
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return '';
-
-      if (hasLiveVideo && video) {
-        ctx.save();
-        ctx.filter = buildCameraFilterCss(config.cameraFilters);
-        if (config.mirrorLive) {
-          ctx.translate(outW, 0);
-          ctx.scale(-1, 1);
-        }
-        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = '#121212';
-        ctx.fillRect(0, 0, outW, outH);
-        ctx.fillStyle = '#e5e7eb';
-        ctx.font = 'bold 32px Arial, Helvetica, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`SLOT ${slotNum} CAPTURE`, outW / 2, outH / 2);
-      }
-
-      return canvas.toDataURL('image/png');
-    },
-    [
-      config.cameraFilters,
-      config.flashWhite,
-      config.mirrorLive,
-      config.showLive,
-      config.whiteScreenFlash,
-      getSlotTargetAspect,
-      isCameraReady,
-    ]
+  const cameraFilterCss = useMemo(
+    () => buildCameraFilterCss(config.cameraFilters),
+    [config.cameraFilters]
   );
+
+  const parsedRotationDeg =
+    config.rotation === '90'
+      ? 90
+      : config.rotation === '180'
+        ? 180
+        : config.rotation === '270'
+          ? 270
+          : 0;
+
+  const getActiveTargetAspect = useCallback(
+    () => getSlotTargetAspect(activeSlot),
+    [activeSlot, getSlotTargetAspect]
+  );
+
+  const camera = useCameraController({
+    enabled: Boolean(config.showLive) && !isMissingTemplateSlots,
+    initialWebcamId: config.cameraSourceId,
+    videoRef,
+    canvasRef: dslrCanvasRef,
+    mirror: Boolean(config.mirrorLive),
+    filterCss: cameraFilterCss,
+    rotationDeg: parsedRotationDeg,
+    cropLive: Boolean(config.cropLive),
+    getTargetAspect: getActiveTargetAspect,
+    onNotify: showToast,
+  });
+
+  useEffect(() => {
+    return () => {
+      clearActionTimers();
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, [clearActionTimers]);
+
+  const triggerShutterFlash = useCallback(() => {
+    if (config.flashWhite || config.whiteScreenFlash) {
+      setIsFlashing(true);
+      setTimeout(() => {
+        if (isMountedRef.current) {
+          setIsFlashing(false);
+        }
+      }, 360);
+    }
+  }, [config.flashWhite, config.whiteScreenFlash]);
 
   const getSlotDuration = useCallback(
     (slot: number, modeOverride?: CaptureMode, customOverride?: number | null) => {
@@ -749,56 +360,111 @@ export default function ScreenKonvensionalRunner({
   const finishWithShots = useCallback(
     (photosMap: Record<number, string>) => {
       const ordered = Array.from({ length: totalSlots }, (_, idx) => idx + 1)
-        .map((n) => photosMap[n])
+        .map((n) => fullSlotPhotosRef.current[n] || photosMap[n])
         .filter((u): u is string => Boolean(u));
+      const orderedAgentIds = Array.from({ length: totalSlots }, (_, idx) => idx + 1)
+        .map((n) => agentPhotoIdsRef.current[n])
+        .filter((id): id is string => Boolean(id));
       if (ordered.length > 0) {
-        onComplete(ordered, ordered[0]);
+        onComplete(ordered, ordered[0], orderedAgentIds);
       }
     },
     [onComplete, totalSlots]
   );
 
   const handleSlotComplete = useCallback(
-    (completedSlot: number) => {
+    async (completedSlot: number) => {
+      if (isCapturingRef.current) return;
+      isCapturingRef.current = true;
+      setIsCapturing(true);
+      setDslrCaptureError(null);
       setIsRunning(false);
+      setStatusLabel('Memproses foto...');
       playBeep(880, 0.25, 'triangle');
+      triggerShutterFlash();
 
-      const shotUrl = captureSingleFrame(completedSlot);
-      if (shotUrl) {
-        const nextPhotos = { ...slotPhotosRef.current, [completedSlot]: shotUrl };
+      try {
+        const result = await camera.captureFromActiveSource();
+        if (!isMountedRef.current) {
+          isCapturingRef.current = false;
+          return;
+        }
+
+        const prevFullUrl = fullSlotPhotosRef.current[completedSlot];
+        if (prevFullUrl && prevFullUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(prevFullUrl);
+        }
+
+        // Keep original full-resolution Blob URL for final composition & result
+        const fullUrl = URL.createObjectURL(result.blob);
+        fullSlotPhotosRef.current = {
+          ...fullSlotPhotosRef.current,
+          [completedSlot]: fullUrl,
+        };
+        if (result.photoId) {
+          agentPhotoIdsRef.current = {
+            ...agentPhotoIdsRef.current,
+            [completedSlot]: result.photoId,
+          };
+        }
+
+        // Use resized lightweight thumbnail for UI strip display
+        const thumbUrl =
+          result.source === 'dslr'
+            ? await createUiThumbnailUrl(result.blob, 640)
+            : fullUrl;
+
+        const nextPhotos = { ...slotPhotosRef.current, [completedSlot]: thumbUrl };
         slotPhotosRef.current = nextPhotos;
         setSlotPhotos(nextPhotos);
-      }
 
-      showToast(`Slot ${completedSlot} dari ${totalSlots} Selesai!`);
+        isCapturingRef.current = false;
+        setIsCapturing(false);
+        showToast(`Slot ${completedSlot} dari ${totalSlots} Selesai!`);
 
-      if (autoNext && completedSlot < totalSlots) {
-        setStatusLabel('NEXT...');
-        nextSlotTimerRef.current = setTimeout(() => {
-          selectSlot(completedSlot + 1, { autoStart: true });
-        }, 900);
-      } else {
-        setStatusLabel('DONE');
-        if (autoNext && completedSlot >= totalSlots) {
-          const previewMs = Math.max(
-            1200,
-            (config.photoSettings.preview || 2) * 1000
-          );
-          autoCompleteTimerRef.current = setTimeout(() => {
-            finishWithShots(slotPhotosRef.current);
-          }, previewMs);
+        if (autoNext && completedSlot < totalSlots) {
+          setStatusLabel('NEXT...');
+          nextSlotTimerRef.current = setTimeout(() => {
+            selectSlot(completedSlot + 1, { autoStart: true });
+          }, 900);
+        } else {
+          setStatusLabel('DONE');
+          if (autoNext && completedSlot >= totalSlots) {
+            const previewMs = Math.max(
+              1200,
+              (config.photoSettings.preview || 2) * 1000
+            );
+            autoCompleteTimerRef.current = setTimeout(() => {
+              finishWithShots(slotPhotosRef.current);
+            }, previewMs);
+          }
         }
+      } catch (err) {
+        if (!isMountedRef.current) {
+          isCapturingRef.current = false;
+          return;
+        }
+        isCapturingRef.current = false;
+        setIsCapturing(false);
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengambil foto dari kamera.';
+        setDslrCaptureError(message);
+        setStatusLabel('CAPTURE GAGAL');
+        showToast(message);
       }
     },
     [
       autoNext,
-      captureSingleFrame,
+      camera,
       config.photoSettings.preview,
       finishWithShots,
       playBeep,
       selectSlot,
       showToast,
       totalSlots,
+      triggerShutterFlash,
     ]
   );
 
@@ -832,7 +498,7 @@ export default function ScreenKonvensionalRunner({
 
       if (nextRemaining <= 0) {
         rafRef.current = null;
-        handleSlotComplete(activeSlot);
+        void handleSlotComplete(activeSlot);
         return;
       }
 
@@ -849,6 +515,7 @@ export default function ScreenKonvensionalRunner({
   }, [isRunning, isCancelled, isMissingTemplateSlots, activeSlot, handleSlotComplete, playBeep]);
 
   const handleTimerCircleClick = useCallback(() => {
+    if (isCapturingRef.current) return;
     if (autoCompleteTimerRef.current) {
       clearTimeout(autoCompleteTimerRef.current);
       autoCompleteTimerRef.current = null;
@@ -870,6 +537,7 @@ export default function ScreenKonvensionalRunner({
   }, [activeSlot, isCancelled, isRunning, selectSlot, showToast]);
 
   const handleCancelOrRestart = () => {
+    if (isCapturingRef.current) return;
     if (!isCancelled && remainingTime > 0 && (isRunning || statusLabel === 'PAUSED')) {
       clearActionTimers();
       setIsCancelled(true);
@@ -883,6 +551,7 @@ export default function ScreenKonvensionalRunner({
   };
 
   const handleOpenSettings = () => {
+    if (isCapturingRef.current) return;
     wasRunningBeforeSettingsRef.current = isRunning;
     setIsRunning(false);
     setTempDuration(durationOverride ?? totalDuration);
@@ -916,8 +585,16 @@ export default function ScreenKonvensionalRunner({
   };
 
   const handleResetAllSlots = () => {
+    Object.values(fullSlotPhotosRef.current).forEach((url) => {
+      if (url.startsWith('blob:')) {
+        URL.revokeObjectURL(url);
+      }
+    });
+    fullSlotPhotosRef.current = {};
+    agentPhotoIdsRef.current = {};
     slotPhotosRef.current = {};
     setSlotPhotos({});
+    setDslrCaptureError(null);
     setIsSettingsOpen(false);
     selectSlot(1, { autoStart: true });
     showToast('Semua slot telah di-reset ke awal');
@@ -963,7 +640,7 @@ export default function ScreenKonvensionalRunner({
   // Keyboard shortcuts (Space = Pause/Resume, 1..N = Select Slot)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isSettingsOpen) return;
+      if (isSettingsOpen || isCapturingRef.current) return;
       if (e.code === 'Space') {
         e.preventDefault();
         handleTimerCircleClick();
@@ -1007,11 +684,6 @@ export default function ScreenKonvensionalRunner({
   const isCancelStateRestart =
     isCancelled || remainingTime <= 0 || (!isRunning && statusLabel === 'DONE');
 
-  const cameraFilterCss = useMemo(
-    () => buildCameraFilterCss(config.cameraFilters),
-    [config.cameraFilters]
-  );
-
   // Compact shoot strip at the bottom/top/right so it does not obstruct the live camera viewfinder
   const isRightThumbPos = config.thumbPos === 'right';
   const slotCardsSection =
@@ -1040,7 +712,9 @@ export default function ScreenKonvensionalRunner({
             <button
               key={slotNum}
               type="button"
+              disabled={isCapturing}
               onClick={() => {
+                if (isCapturingRef.current) return;
                 selectSlot(slotNum, { autoStart: true });
                 showToast(`Beralih ke Slot ${slotNum}`);
               }}
@@ -1049,7 +723,7 @@ export default function ScreenKonvensionalRunner({
                 height: `${thumbHeight}px`,
               }}
               title={`Slot ${slotNum} (${formatSlotAspectLabel(slotAspect)})`}
-              className={`shrink-0 rounded-md flex flex-col items-center justify-center relative cursor-pointer group overflow-hidden border transition-all duration-200 ${
+              className={`shrink-0 rounded-md flex flex-col items-center justify-center relative cursor-pointer group overflow-hidden border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
                 isActive
                   ? 'border-white ring-2 ring-purple-400/80 bg-[#52525b] scale-105 shadow-[0_0_16px_rgba(168,85,247,0.45)]'
                   : isCompleted
@@ -1101,7 +775,19 @@ export default function ScreenKonvensionalRunner({
             style={{ filter: cameraFilterCss }}
             className={`w-full h-full ${config.cropLive ? 'object-cover' : 'object-contain'} ${
               config.mirrorLive ? '-scale-x-100' : ''
-            } ${rotationClass} ${isCameraReady && !cameraError ? 'opacity-100' : 'opacity-0'} transition-opacity duration-300`}
+            } ${rotationClass} ${
+              camera.selectedKind === 'webcam' &&
+              camera.isCameraReady &&
+              !camera.cameraError
+                ? 'opacity-100'
+                : 'opacity-0'
+            } transition-opacity duration-300`}
+          />
+          <canvas
+            ref={dslrCanvasRef}
+            className={`absolute inset-0 w-full h-full ${
+              camera.selectedKind === 'dslr' ? 'block' : 'hidden'
+            }`}
           />
         </div>
       )}
@@ -1122,8 +808,6 @@ export default function ScreenKonvensionalRunner({
         </div>
       )}
 
-      <canvas ref={canvasRef} className="hidden" />
-
       {/* Flash Screen White */}
       <div
         className={`absolute inset-0 bg-white z-50 pointer-events-none transition-opacity duration-300 ${
@@ -1137,12 +821,13 @@ export default function ScreenKonvensionalRunner({
           {onBack && (
             <button
               type="button"
+              disabled={isCapturing}
               onClick={() => {
                 clearActionTimers();
                 onBack();
               }}
               title="Kembali ke layar sebelumnya"
-              className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-semibold tracking-wider uppercase text-neutral-300 hover:text-white shadow-lg cursor-pointer transition active:scale-95"
+              className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-semibold tracking-wider uppercase text-neutral-300 hover:text-white shadow-lg cursor-pointer transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">BACK</span>
@@ -1152,9 +837,10 @@ export default function ScreenKonvensionalRunner({
           {config.cancelBtn && (
             <button
               type="button"
+              disabled={isCapturing}
               onClick={handleCancelOrRestart}
               title="Batalkan atau Reset Hitung Mundur"
-              className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold tracking-wider uppercase text-white shadow-lg cursor-pointer transition active:scale-95"
+              className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold tracking-wider uppercase text-white shadow-lg cursor-pointer transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isCancelStateRestart ? (
                 <RotateCcw className="w-4 h-4 text-neutral-300" />
@@ -1180,67 +866,27 @@ export default function ScreenKonvensionalRunner({
 
         {/* Grup Tombol Kanan Atas: PILIH KAMERA, FULL SCREEN & SETTINGS */}
         <div className="flex items-center gap-2.5 flex-wrap justify-end">
-          <div className="flex items-center bg-[#080808] border border-[#262626] hover:border-[#404040] rounded-lg shadow-lg overflow-hidden transition">
-            <div className="flex items-center pl-2.5 shrink-0">
-              <Camera
-                className={`w-3.5 h-3.5 ${
-                  isCameraReady
-                    ? 'text-emerald-400'
-                    : cameraError
-                      ? 'text-rose-400'
-                      : 'text-neutral-300'
-                }`}
-              />
-            </div>
-            <select
-              aria-label="Pilih perangkat kamera"
-              title="Pilih perangkat kamera (Webcam, Iriun HP USB, Capture Card / DSLR)"
-              value={
-                cameraDevices.some((d) => d.deviceId === selectedCameraId)
-                  ? selectedCameraId
-                  : cameraDevices.some((d) => d.deviceId === activeDeviceId)
-                    ? activeDeviceId
-                    : cameraDevices[0]?.deviceId ?? 'default'
-              }
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setSelectedCameraId(nextId);
-                const optLabel =
-                  e.target.options[e.target.selectedIndex]?.text || 'Kamera';
-                showToast(`Beralih ke: ${optLabel}`);
-              }}
-              disabled={!config.showLive}
-              className="bg-[#080808] hover:bg-[#1c1c1c] text-[11px] sm:text-xs font-semibold tracking-wide text-white pl-2 pr-2 py-2.5 max-w-[140px] sm:max-w-[190px] md:max-w-[230px] truncate focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {cameraDevices.length > 0 ? (
-                cameraDevices.map((dev) => (
-                  <option
-                    key={dev.deviceId}
-                    value={dev.deviceId}
-                    className="bg-[#121212] text-white"
-                  >
-                    {dev.label}
-                  </option>
-                ))
-              ) : (
-                <option value="default" className="bg-[#121212] text-white">
-                  Default Camera
-                </option>
-              )}
-            </select>
-            <button
-              type="button"
-              onClick={() => void refreshCameraDevices(true)}
-              disabled={isScanningDevices || !config.showLive}
-              title="Scan ulang perangkat kamera"
-              aria-label="Scan ulang perangkat kamera"
-              className="px-2.5 py-2.5 border-l border-[#262626] bg-[#080808] hover:bg-[#1c1c1c] text-neutral-300 hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${isScanningDevices ? 'animate-spin' : ''}`}
-              />
-            </button>
-          </div>
+          <CombinedCameraDropdown
+            webcamSources={camera.webcamSources}
+            dslrSources={camera.dslrSources}
+            selectedSourceId={camera.selectedSourceId}
+            selectedSourceLabel={camera.selectedSourceLabel}
+            activeWebcamDeviceId={camera.activeWebcamDeviceId}
+            agentOnline={camera.agentOnline}
+            statusBadge={camera.statusBadge}
+            isCameraReady={camera.isCameraReady}
+            cameraError={camera.cameraError}
+            isScanning={camera.isScanningDevices}
+            disabled={!config.showLive || isCapturing}
+            onSelectSource={(id) => {
+              setDslrCaptureError(null);
+              camera.selectCameraSource(id);
+              const found = camera.allSources.find((s) => s.id === id);
+              showToast(`Beralih ke: ${found?.label ?? 'Kamera'}`);
+            }}
+            onRefresh={() => void camera.refreshDevices(true)}
+            onOpenDslrModal={() => setIsDslrModalOpen(true)}
+          />
 
           <button
             type="button"
@@ -1263,9 +909,10 @@ export default function ScreenKonvensionalRunner({
 
           <button
             type="button"
+            disabled={isCapturing}
             onClick={handleOpenSettings}
             title="Pengaturan Preview"
-            className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center justify-center p-2.5 rounded-lg text-white shadow-lg cursor-pointer transition active:scale-95"
+            className="bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] hover:border-[#404040] flex items-center justify-center p-2.5 rounded-lg text-white shadow-lg cursor-pointer transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Settings
               className={`w-4 h-4 text-neutral-300 transition-transform duration-300 ${
@@ -1317,14 +964,40 @@ export default function ScreenKonvensionalRunner({
           </div>
         ) : (
           <>
-            {cameraError && config.showLive && (
+            {camera.cameraError && config.showLive && (
               <div className="max-w-lg flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-950/90 border border-amber-500/40 text-amber-200 text-xs text-left">
                 <TriangleAlert className="w-4 h-4 shrink-0 text-amber-300" />
-                <span>{cameraError}</span>
+                <span>{camera.cameraError}</span>
                 <button
                   type="button"
-                  onClick={() => void startCamera()}
+                  onClick={() => void camera.startPreview()}
                   className="underline font-semibold ml-1 shrink-0 cursor-pointer hover:text-white"
+                >
+                  Coba lagi
+                </button>
+              </div>
+            )}
+
+            {camera.selectedKind === 'dslr' &&
+              !camera.isCameraReady &&
+              !camera.cameraError &&
+              config.showLive && (
+                <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/75 border border-white/15 text-xs text-neutral-200">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                  <span>Menghubungkan kamera…</span>
+                </div>
+              )}
+
+            {dslrCaptureError && !isCapturing && (
+              <div className="max-w-md w-full flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-950/95 border border-rose-500/50 text-rose-100 text-xs shadow-xl">
+                <div className="flex items-center gap-2 text-left">
+                  <TriangleAlert className="w-4 h-4 shrink-0 text-rose-400" />
+                  <span>{dslrCaptureError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSlotComplete(activeSlot)}
+                  className="shrink-0 px-4 py-2 rounded-lg bg-white hover:bg-neutral-200 text-black font-bold uppercase tracking-wider cursor-pointer transition"
                 >
                   Coba lagi
                 </button>
@@ -1373,38 +1046,51 @@ export default function ScreenKonvensionalRunner({
               </svg>
 
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span
-                  style={{ color: config.countdownColor || '#ffffff' }}
-                  className="text-6xl sm:text-7xl font-normal tracking-tight transition-transform duration-200 group-hover:scale-105"
-                >
-                  {displaySecond}
-                </span>
-                {statusLabel && (
-                  <span className="text-[11px] uppercase tracking-widest text-neutral-300 mt-1">
-                    {statusLabel}
-                  </span>
+                {isCapturing ? (
+                  <div className="flex flex-col items-center justify-center gap-2 px-4 py-2 rounded-xl bg-black/75 border border-white/15 backdrop-blur-sm">
+                    <Loader2 className="w-8 h-8 animate-spin text-white" />
+                    <span className="text-xs font-semibold tracking-widest uppercase text-white">
+                      Memproses foto...
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <span
+                      style={{ color: config.countdownColor || '#ffffff' }}
+                      className="text-6xl sm:text-7xl font-normal tracking-tight transition-transform duration-200 group-hover:scale-105"
+                    >
+                      {displaySecond}
+                    </span>
+                    {statusLabel && (
+                      <span className="text-[11px] uppercase tracking-widest text-neutral-300 mt-1">
+                        {statusLabel}
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
             </div>
 
             {/* Tombol Lanjut / Ulangi jika ada foto yang sudah diambil */}
-            {capturedList.length > 0 && (!isRunning || allSlotsDone) && (
+            {capturedList.length > 0 && !isCapturing && (!isRunning || allSlotsDone) && (
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
+                  disabled={isCapturing}
                   onClick={handleResetAllSlots}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] text-xs font-semibold tracking-wider uppercase text-neutral-200 cursor-pointer transition"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#080808] hover:bg-[#1c1c1c] border border-[#262626] text-xs font-semibold tracking-wider uppercase text-neutral-200 cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>ULANGI</span>
                 </button>
                 <button
                   type="button"
+                  disabled={isCapturing}
                   onClick={() => {
                     clearActionTimers();
                     finishWithShots(slotPhotos);
                   }}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-white hover:bg-neutral-200 text-black text-xs font-bold tracking-wider uppercase cursor-pointer transition shadow-lg"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-white hover:bg-neutral-200 text-black text-xs font-bold tracking-wider uppercase cursor-pointer transition shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Check className="w-4 h-4" />
                   <span>LANJUT KE HASIL ({capturedList.length}/{totalSlots})</span>
@@ -1419,13 +1105,15 @@ export default function ScreenKonvensionalRunner({
       <footer className="pb-1 sm:pb-2 z-20 flex flex-col items-center gap-3">
         {shouldWaitForStartButton &&
           !isRunning &&
+          !isCapturing &&
           !isCancelled &&
           capturedList.length === 0 &&
           !isMissingTemplateSlots && (
             <button
               type="button"
+              disabled={isCapturing}
               onClick={handleTimerCircleClick}
-              className="px-10 py-3 rounded-xl bg-[#a818ff] hover:bg-[#b538ff] active:scale-95 text-[#fef08a] font-normal text-xl tracking-[0.14em] uppercase shadow-[0_0_24px_rgba(168,24,255,0.65)] transition-all cursor-pointer"
+              className="px-10 py-3 rounded-xl bg-[#a818ff] hover:bg-[#b538ff] active:scale-95 text-[#fef08a] font-normal text-xl tracking-[0.14em] uppercase shadow-[0_0_24px_rgba(168,24,255,0.65)] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               START
             </button>
@@ -1580,6 +1268,21 @@ export default function ScreenKonvensionalRunner({
                 </button>
               </div>
 
+              {/* Pengaturan Koneksi DSLR (Cekreks Agent) */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSettingsOpen(false);
+                    setIsDslrModalOpen(true);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-purple-950/50 hover:bg-purple-900/60 border border-purple-500/40 text-xs font-semibold uppercase tracking-wider text-purple-200 cursor-pointer transition"
+                >
+                  <Usb className="w-4 h-4" />
+                  <span>Pengaturan Cekreks Agent (DSLR)</span>
+                </button>
+              </div>
+
               {/* Upload Foto Fallback */}
               <div className="pt-1">
                 <label className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold uppercase tracking-wider text-neutral-200 cursor-pointer transition">
@@ -1615,6 +1318,21 @@ export default function ScreenKonvensionalRunner({
           </div>
         </div>
       )}
+
+      {/* ================= MODAL KONEKSI DSLR AGENT ================= */}
+      <DslrAgentModal
+        isOpen={isDslrModalOpen}
+        onClose={() => setIsDslrModalOpen(false)}
+        agentConfig={camera.agentConfig}
+        agentHealth={camera.agentHealth}
+        agentOnline={camera.agentOnline}
+        agentError={camera.agentError}
+        isConnecting={camera.isConnectingAgent}
+        lnaPermission={camera.lnaPermission}
+        browserSupport={camera.browserSupport}
+        onConnect={camera.connectAgent}
+        onToggleAutoCleanup={camera.updateAutoCleanup}
+      />
 
       {/* ================= TOAST NOTIFICATION ================= */}
       {toastMessage && (

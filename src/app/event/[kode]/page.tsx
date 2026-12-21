@@ -64,11 +64,19 @@ import {
 import ScreenKonvensionalRunner from '@/components/event/kiosk/ScreenKonvensionalRunner';
 import ResultScreenView from '@/components/event/kiosk/ResultScreenView';
 import GalleryScreenView from '@/components/event/kiosk/GalleryScreenView';
+import CombinedCameraDropdown from '@/components/event/kiosk/CombinedCameraDropdown';
+import DslrAgentModal from '@/components/event/kiosk/DslrAgentModal';
 import {
   compositeOutputImage,
   type EventGalleryApiResponse,
   type GalleryPhotoItem,
 } from '@/lib/booth-composite';
+import {
+  blobToDataUrl,
+  deleteAgentPhoto,
+} from '@/lib/camera/agent-client';
+import { loadAgentConnectionConfig } from '@/lib/camera/types';
+import { useCameraController } from '@/lib/camera/use-camera-controller';
 
 // --- TYPES & INTERFACES ---
 export interface ConceptItem {
@@ -177,11 +185,13 @@ export default function PhotoboothLaunchingPage() {
   const [isConfirmingTemplate, setIsConfirmingTemplate] = useState<boolean>(false);
 
   // --- STATE KAMERA & CAPTURE ---
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const [isCameraReady, setIsCameraReady] = useState<boolean>(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isFlashing, setIsFlashing] = useState<boolean>(false);
+  const [isCapturingPhoto, setIsCapturingPhoto] = useState<boolean>(false);
+  const [dslrCaptureError, setDslrCaptureError] = useState<string | null>(null);
+  const [isDslrModalOpen, setIsDslrModalOpen] = useState<boolean>(false);
   const [capturedImageData, setCapturedImageData] = useState<string | null>(null);
+  const [pendingAgentPhotoIds, setPendingAgentPhotoIds] = useState<string[]>([]);
 
   // --- STATE AI PROCESSING & RESULT ---
   const [pendingSourceImage, setPendingSourceImage] = useState<string | null>(null);
@@ -201,8 +211,7 @@ export default function PhotoboothLaunchingPage() {
 
   // --- REFS ---
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const dslrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const countdownTimerRef = useRef<NodeJS.Timeout | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const settingsMenuRef = useRef<HTMLDivElement | null>(null);
@@ -533,119 +542,31 @@ export default function PhotoboothLaunchingPage() {
     setCountdown(null);
   }, [clearCountdownInterval]);
 
-  const releaseMediaTracks = useCallback(() => {
-    if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-      mediaStreamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-  }, []);
-
-  const stopCamera = useCallback(() => {
-    releaseMediaTracks();
-    setIsCameraReady(false);
-  }, [releaseMediaTracks]);
-
-  const startCamera = useCallback(async () => {
-    stopCamera();
-    setCameraError(null);
-
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Browser does not support webcam access.');
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-        audio: false,
-      });
-      mediaStreamRef.current = stream;
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-        setIsCameraReady(true);
-      }
-    } catch (err: unknown) {
-      console.warn('Camera Access Failed:', err);
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Failed to access camera or permission denied.';
-      setCameraError(message);
-      setIsCameraReady(false);
-    }
-  }, [stopCamera]);
-
-  // --- EFEK LIFECYCLE KAMERA UNTUK CAMERA_CAPTURE ---
   const isCameraCaptureActive =
     !isGalleryOverlayOpen && activeNode?.type === 'CAMERA_CAPTURE';
 
+  const captureCamera = useCameraController({
+    enabled: isCameraCaptureActive && !capturedImageData,
+    initialWebcamId: screenConfig.cameraSourceId,
+    videoRef,
+    canvasRef: dslrCanvasRef,
+    mirror: true,
+    cropLive: true,
+  });
+
+  const stopCamera = useCallback(() => {
+    captureCamera.stopPreview();
+  }, [captureCamera]);
+
+  // --- EFEK LIFECYCLE TIMER UNTUK CAMERA_CAPTURE ---
   useEffect(() => {
     if (!isCameraCaptureActive) {
-      releaseMediaTracks();
       clearCountdownInterval();
-      return;
     }
-
-    let cancelled = false;
-
-    async function initCamera() {
-      releaseMediaTracks();
-
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        await Promise.resolve();
-        if (!cancelled) {
-          setCameraError('Browser does not support webcam access.');
-        }
-        return;
-      }
-
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-          audio: false,
-        });
-
-        if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-
-        mediaStreamRef.current = stream;
-
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-          if (!cancelled) {
-            setCameraError(null);
-            setIsCameraReady(true);
-          }
-        }
-      } catch (err: unknown) {
-        console.warn('Camera Access Failed:', err);
-        if (!cancelled) {
-          const message =
-            err instanceof Error
-              ? err.message
-              : 'Failed to access camera or permission denied.';
-          setCameraError(message);
-          setIsCameraReady(false);
-        }
-      }
-    }
-
-    void initCamera();
-
     return () => {
-      cancelled = true;
-      releaseMediaTracks();
       clearCountdownInterval();
     };
-  }, [isCameraCaptureActive, releaseMediaTracks, clearCountdownInterval]);
+  }, [isCameraCaptureActive, clearCountdownInterval]);
 
   // --- FLOW NAVIGATION HELPERS ---
   const resetFlowToStart = useCallback(() => {
@@ -655,8 +576,9 @@ export default function PhotoboothLaunchingPage() {
     setIsConceptExiting(false);
     stopCamera();
     clearCountdownTimer();
-    setCameraError(null);
+    setDslrCaptureError(null);
     setCapturedImageData(null);
+    setPendingAgentPhotoIds([]);
     setPendingSourceImage(null);
     setOriginalCapturePhotoUrl(null);
     setResultPhotoUrl(null);
@@ -688,7 +610,7 @@ export default function PhotoboothLaunchingPage() {
       if (activeNode?.type === 'CAMERA_CAPTURE') {
         stopCamera();
         clearCountdownTimer();
-        setCameraError(null);
+        setDslrCaptureError(null);
       }
 
       let resolvedTarget = flowNodes.find((n) => n.id === targetNodeId) ?? null;
@@ -780,44 +702,31 @@ export default function PhotoboothLaunchingPage() {
   };
 
   // --- HANDLER CAPTURE & SNAPSHOT ---
-  const takePhoto = useCallback(() => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
+  const takePhoto = useCallback(async () => {
+    setIsCapturingPhoto(true);
+    setDslrCaptureError(null);
     setIsFlashing(true);
     setTimeout(() => setIsFlashing(false), 400);
 
-    const width = video?.videoWidth || 640;
-    const height = video?.videoHeight || 480;
-    canvas.width = width;
-    canvas.height = height;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    if (video && isCameraReady && video.readyState >= 2) {
-      ctx.save();
-      ctx.translate(width, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(video, 0, 0, width, height);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#a855f7';
-      ctx.font = 'bold 28px Arial, Helvetica, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('DEMO SNAPSHOT', width / 2, height / 2);
+    try {
+      const result = await captureCamera.captureFromActiveSource();
+      const objectUrl = URL.createObjectURL(result.blob);
+      setCapturedImageData(objectUrl);
+      setPendingAgentPhotoIds(result.photoId ? [result.photoId] : []);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengambil foto dari kamera.';
+      setDslrCaptureError(msg);
+    } finally {
+      setIsCapturingPhoto(false);
     }
-
-    const dataUrl = canvas.toDataURL('image/png');
-    setCapturedImageData(dataUrl);
-  }, [isCameraReady]);
+  }, [captureCamera]);
 
   const triggerCaptureSequence = () => {
-    if (countdown !== null) return;
+    if (countdown !== null || isCapturingPhoto) return;
+    setDslrCaptureError(null);
     let count = 3;
     setCountdown(count);
 
@@ -827,7 +736,7 @@ export default function PhotoboothLaunchingPage() {
         setCountdown(count);
       } else {
         clearCountdownTimer();
-        takePhoto();
+        void takePhoto();
       }
     }, 1000);
   };
@@ -897,6 +806,7 @@ export default function PhotoboothLaunchingPage() {
       sessionId?: string | null;
       renderDurationMs?: number;
       includeOverlay?: boolean;
+      agentPhotoIds?: string[];
     }): Promise<GalleryPhotoItem | null> => {
       if (!kode) return null;
       const {
@@ -908,6 +818,7 @@ export default function PhotoboothLaunchingPage() {
         sessionId = null,
         renderDurationMs,
         includeOverlay = true,
+        agentPhotoIds,
       } = params;
 
       let uploadableResult = resultImageUrl;
@@ -923,6 +834,16 @@ export default function PhotoboothLaunchingPage() {
         });
       } catch (err) {
         console.warn('Composite before DB save fell back to raw image:', err);
+      }
+
+      let resolvedOriginalImage = originalImageUrl;
+      if (resolvedOriginalImage && resolvedOriginalImage.startsWith('blob:')) {
+        try {
+          const blob = await fetch(resolvedOriginalImage).then((r) => r.blob());
+          resolvedOriginalImage = await blobToDataUrl(blob);
+        } catch {
+          resolvedOriginalImage = null;
+        }
       }
 
       const tempId = sessionId || `temp-${Date.now()}`;
@@ -960,8 +881,8 @@ export default function PhotoboothLaunchingPage() {
               aiModelUsed: conceptTitle,
               ...(typeof renderDurationMs === 'number' ? { renderDurationMs } : {}),
               resultImage: uploadableResult,
-              ...(!sessionId && originalImageUrl
-                ? { originalImage: originalImageUrl }
+              ...(!sessionId && resolvedOriginalImage
+                ? { originalImage: resolvedOriginalImage }
                 : {}),
             }),
           }
@@ -974,6 +895,17 @@ export default function PhotoboothLaunchingPage() {
         if (!res.ok || !data?.ok || !data.item) {
           console.error('Gagal menyimpan hasil foto ke database:', data?.error);
           return null;
+        }
+
+        if (agentPhotoIds && agentPhotoIds.length > 0) {
+          const cfg = loadAgentConnectionConfig();
+          if (cfg.autoCleanupPhotos && cfg.token) {
+            void Promise.all(
+              agentPhotoIds.map((id) =>
+                deleteAgentPhoto(cfg.agentUrl, cfg.token, id)
+              )
+            );
+          }
         }
 
         const savedItem = data.item;
@@ -1039,6 +971,7 @@ export default function PhotoboothLaunchingPage() {
         conceptId: activeConcept.id,
         conceptTitle: activeConcept.title,
         renderDurationMs: Date.now() - startedAt,
+        agentPhotoIds: pendingAgentPhotoIds,
       });
 
       await new Promise((resolve) => setTimeout(resolve, 250));
@@ -1067,6 +1000,7 @@ export default function PhotoboothLaunchingPage() {
     activeNodeId,
     pendingSourceImage,
     originalCapturePhotoUrl,
+    pendingAgentPhotoIds,
     activeConcept,
     applyConceptFilterToCanvas,
     saveBoothResultToDb,
@@ -1106,6 +1040,7 @@ export default function PhotoboothLaunchingPage() {
       originalImageUrl: sourceImage,
       conceptId: activeConcept.id,
       conceptTitle: activeConcept.title,
+      agentPhotoIds: pendingAgentPhotoIds,
     });
 
     if (nextNode) {
@@ -1115,7 +1050,11 @@ export default function PhotoboothLaunchingPage() {
     }
   };
 
-  const handleKonvensionalComplete = (shots: string[], primaryPhoto: string) => {
+  const handleKonvensionalComplete = (
+    shots: string[],
+    primaryPhoto: string,
+    agentPhotoIds?: string[]
+  ) => {
     const nextNode = activeNodeId
       ? resolveNextExecutableNode(activeNodeId, flowNodes, flowEdges)
       : null;
@@ -1126,6 +1065,7 @@ export default function PhotoboothLaunchingPage() {
     setSavedResultCloudUrl(null);
     setResultCapturedShots(shots);
     setResultPhotoUrl(primaryPhoto);
+    setPendingAgentPhotoIds(agentPhotoIds ?? []);
 
     if (nextNode?.type === 'AI_PROCESSING') {
       setPendingSourceImage(primaryPhoto);
@@ -1138,6 +1078,7 @@ export default function PhotoboothLaunchingPage() {
       shots,
       originalImageUrl: primaryPhoto,
       conceptTitle: `KONVENSIONAL (${screenConfig.activeMode.toUpperCase()})`,
+      agentPhotoIds,
     });
 
     if (nextNode) {
@@ -2342,13 +2283,34 @@ export default function PhotoboothLaunchingPage() {
         ) : activeNode.type === 'CAMERA_CAPTURE' ? (
           /* 3. CAMERA / CAPTURE SCREEN (STRIKE A POSE) */
           <section className="w-full max-w-4xl flex flex-col items-center justify-center text-center space-y-4 transition-all duration-500">
-            <div className="space-y-1">
-              <h2 className="text-xl md:text-2xl font-bold font-tech tracking-wider neon-text-purple uppercase">
-                STRIKE A POSE
-              </h2>
-              <p className="text-[11px] font-tech text-purple-300/80 tracking-widest uppercase">
-                CONCEPT: {activeConcept.title}
-              </p>
+            <div className="w-full max-w-2xl flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="space-y-0.5 text-center sm:text-left">
+                <h2 className="text-xl md:text-2xl font-bold font-tech tracking-wider neon-text-purple uppercase">
+                  STRIKE A POSE
+                </h2>
+                <p className="text-[11px] font-tech text-purple-300/80 tracking-widest uppercase">
+                  CONCEPT: {activeConcept.title}
+                </p>
+              </div>
+              <CombinedCameraDropdown
+                webcamSources={captureCamera.webcamSources}
+                dslrSources={captureCamera.dslrSources}
+                selectedSourceId={captureCamera.selectedSourceId}
+                selectedSourceLabel={captureCamera.selectedSourceLabel}
+                activeWebcamDeviceId={captureCamera.activeWebcamDeviceId}
+                agentOnline={captureCamera.agentOnline}
+                statusBadge={captureCamera.statusBadge}
+                isCameraReady={captureCamera.isCameraReady}
+                cameraError={captureCamera.cameraError}
+                isScanning={captureCamera.isScanningDevices}
+                disabled={isCapturingPhoto || countdown !== null}
+                onSelectSource={(id) => {
+                  setDslrCaptureError(null);
+                  captureCamera.selectCameraSource(id);
+                }}
+                onRefresh={() => void captureCamera.refreshDevices(true)}
+                onOpenDslrModal={() => setIsDslrModalOpen(true)}
+              />
             </div>
 
             <div className="relative w-full max-w-2xl aspect-[4/3] sm:aspect-[16/10] bg-black rounded-2xl neon-border-purple overflow-hidden flex items-center justify-center">
@@ -2358,33 +2320,65 @@ export default function PhotoboothLaunchingPage() {
                 playsInline
                 muted
                 className={`w-full h-full object-cover -scale-x-100 ${
-                  isCameraReady && !cameraError ? 'block' : 'hidden'
+                  captureCamera.selectedKind === 'webcam' &&
+                  captureCamera.isCameraReady &&
+                  !captureCamera.cameraError
+                    ? 'block'
+                    : 'hidden'
                 }`}
               />
-              <canvas ref={canvasRef} className="hidden" />
+              <canvas
+                ref={dslrCanvasRef}
+                className={`w-full h-full ${
+                  captureCamera.selectedKind === 'dslr' ? 'block' : 'hidden'
+                }`}
+              />
 
-              {(!isCameraReady || cameraError) && (
+              {(!captureCamera.isCameraReady || captureCamera.cameraError) && (
                 <div className="flex flex-col items-center justify-center p-6 text-center space-y-4 z-10">
                   <div className="w-14 h-14 rounded-xl bg-red-900/30 border border-red-500/50 flex items-center justify-center text-red-500">
                     <TriangleAlert className="w-7 h-7" />
                   </div>
                   <div>
                     <h3 className="font-tech font-bold text-lg text-white tracking-wider uppercase">
-                      {cameraError ? 'CAMERA ERROR' : 'INITIALIZING CAMERA...'}
+                      {captureCamera.cameraError
+                        ? 'CAMERA ERROR'
+                        : captureCamera.selectedKind === 'dslr'
+                          ? 'MENGHUBUNGKAN KAMERA...'
+                          : 'INITIALIZING CAMERA...'}
                     </h3>
                     <p className="text-xs text-gray-400 mt-1 max-w-sm">
-                      {cameraError || 'Please allow camera access in your browser.'}
+                      {captureCamera.cameraError ||
+                        (captureCamera.selectedKind === 'dslr'
+                          ? 'Menghubungkan live view DSLR via Cekreks Agent...'
+                          : 'Please allow camera access in your browser.')}
                     </p>
                   </div>
-                  {cameraError && (
+                  {captureCamera.cameraError && (
                     <button
                       type="button"
-                      onClick={startCamera}
+                      onClick={() => void captureCamera.startPreview()}
                       className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-tech text-xs tracking-wider uppercase rounded-md font-bold transition cursor-pointer"
                     >
                       RETRY CAMERA
                     </button>
                   )}
+                </div>
+              )}
+
+              {dslrCaptureError && !isCapturingPhoto && !capturedImageData && (
+                <div className="absolute top-4 left-4 right-4 z-30 flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-950/95 border border-rose-500/50 text-xs text-rose-100 shadow-xl">
+                  <div className="flex items-center gap-2 text-left">
+                    <TriangleAlert className="w-4 h-4 shrink-0 text-rose-400" />
+                    <span>{dslrCaptureError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void takePhoto()}
+                    className="shrink-0 px-3.5 py-1.5 rounded-lg bg-white hover:bg-neutral-200 text-black font-bold uppercase tracking-wider cursor-pointer transition"
+                  >
+                    Coba lagi
+                  </button>
                 </div>
               )}
 
@@ -2399,6 +2393,15 @@ export default function PhotoboothLaunchingPage() {
                     className="font-tech text-8xl font-black text-purple-400 animate-ping"
                   >
                     {countdown}
+                  </span>
+                </div>
+              )}
+
+              {isCapturingPhoto && (
+                <div className="absolute inset-0 bg-black/70 z-30 flex flex-col items-center justify-center gap-3 backdrop-blur-sm">
+                  <Loader2 className="w-10 h-10 animate-spin text-purple-400" />
+                  <span className="font-tech text-xs font-bold tracking-widest uppercase text-white">
+                    Memproses foto...
                   </span>
                 </div>
               )}
@@ -2439,8 +2442,8 @@ export default function PhotoboothLaunchingPage() {
                     <button
                       type="button"
                       onClick={triggerCaptureSequence}
-                      disabled={countdown !== null}
-                      className="flex items-center space-x-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 px-5 py-2.5 rounded-lg font-tech text-xs tracking-wider uppercase font-bold transition cursor-pointer"
+                      disabled={countdown !== null || isCapturingPhoto}
+                      className="flex items-center space-x-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed px-5 py-2.5 rounded-lg font-tech text-xs tracking-wider uppercase font-bold transition cursor-pointer"
                     >
                       <Camera className="w-4 h-4" />
                       <div className="text-left">
@@ -2467,6 +2470,20 @@ export default function PhotoboothLaunchingPage() {
                 </div>
               )}
             </div>
+
+            <DslrAgentModal
+              isOpen={isDslrModalOpen}
+              onClose={() => setIsDslrModalOpen(false)}
+              agentConfig={captureCamera.agentConfig}
+              agentHealth={captureCamera.agentHealth}
+              agentOnline={captureCamera.agentOnline}
+              agentError={captureCamera.agentError}
+              isConnecting={captureCamera.isConnectingAgent}
+              lnaPermission={captureCamera.lnaPermission}
+              browserSupport={captureCamera.browserSupport}
+              onConnect={captureCamera.connectAgent}
+              onToggleAutoCleanup={captureCamera.updateAutoCleanup}
+            />
           </section>
         ) : activeNode.type === 'SCREEN_KONVENSIONAL' ? (
           /* 4. SCREEN KONVENSIONAL NODE (Dari Menu Screen Konvensional) */
