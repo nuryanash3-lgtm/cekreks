@@ -17,13 +17,16 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_GUEST_DOWNLOAD_CONFIG,
+  DEFAULT_PRINT_SETTINGS_CONFIG,
   type EventOutputConfig,
   type GuestDownloadConfig,
+  type PrintSettingsConfig,
 } from '@/lib/event-settings-types';
 import {
   compositeOutputImage,
   formatDownloadFilename,
 } from '@/lib/booth-composite';
+import { executeBoothPrint } from '@/lib/printer-client';
 import QrCodeImage from '@/components/event/kiosk/QrCodeImage';
 
 interface ResultScreenViewProps {
@@ -36,6 +39,7 @@ interface ResultScreenViewProps {
   conceptTitle?: string;
   outputConfig: EventOutputConfig;
   guestConfig?: GuestDownloadConfig;
+  printConfig?: PrintSettingsConfig;
   autoResetSeconds?: number | null;
   regenCount?: number;
   onRegenerate?: () => Promise<void> | void;
@@ -53,6 +57,7 @@ export default function ResultScreenView({
   conceptTitle,
   outputConfig,
   guestConfig = DEFAULT_GUEST_DOWNLOAD_CONFIG,
+  printConfig = DEFAULT_PRINT_SETTINGS_CONFIG,
   autoResetSeconds = null,
   regenCount = 0,
   onRegenerate,
@@ -74,7 +79,9 @@ export default function ResultScreenView({
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(
     autoResetSeconds && autoResetSeconds > 0 ? autoResetSeconds : null
   );
+  const [sessionPrintCount, setSessionPrintCount] = useState(0);
   const autoSavedUrlRef = useRef<string | null>(null);
+  const autoPrintedUrlRef = useRef<string | null>(null);
   const onFinishSessionRef = useRef(onFinishSession);
 
   useEffect(() => {
@@ -223,51 +230,126 @@ export default function ResultScreenView({
     }
   };
 
+  const runPrintJob = useCallback(
+    async ({
+      isAuto,
+      currentSessionPrints,
+      onAutoReturn,
+    }: {
+      isAuto: boolean;
+      currentSessionPrints: number;
+      onAutoReturn: () => void;
+    }) => {
+      if (!activeAiUrl || !printConfig.enablePrinting) {
+        if (!isAuto && !printConfig.enablePrinting) {
+          showNotice('Fitur cetak dinonaktifkan di Print Settings.');
+        }
+        return;
+      }
+
+      setIsPrinting(true);
+      try {
+        const shouldPrintOrig =
+          !isAuto &&
+          isShowingOriginal &&
+          guestConfig.printOriginalPhoto &&
+          Boolean(originalPhotoUrl);
+        const sourceToPrint = shouldPrintOrig
+          ? (originalPhotoUrl as string)
+          : activeAiUrl;
+
+        showNotice(
+          isAuto
+            ? 'Print Automatically aktif: menyiapkan cetak...'
+            : shouldPrintOrig
+              ? 'Menyiapkan cetak FOTO ORIGINAL...'
+              : 'Menyiapkan cetak HASIL AI PHOTO...'
+        );
+
+        const printableUrl = await compositeOutputImage({
+          eventCode,
+          sourceUrl: sourceToPrint,
+          shots: !shouldPrintOrig ? shots : undefined,
+          outputConfig,
+          format: 'PNG',
+          includeOverlay: !shouldPrintOrig,
+        });
+
+        const result = await executeBoothPrint({
+          eventCode,
+          eventTitle,
+          imageDataUrl: printableUrl,
+          printConfig,
+          copies: 1,
+          sessionPrintCount: currentSessionPrints,
+        });
+
+        if (result.ok) {
+          setSessionPrintCount((prev) => prev + (result.copies ?? 1));
+          showNotice(
+            isAuto ? `Auto-Print: ${result.message}` : result.message
+          );
+          if (guestConfig.autoReturnAfterPrint) {
+            setTimeout(() => {
+              onAutoReturn();
+            }, 1200);
+          }
+        } else {
+          showNotice(result.message);
+        }
+      } catch (err) {
+        console.error('Print failed:', err);
+        showNotice('Gagal mencetak foto. Periksa koneksi printer.');
+      } finally {
+        setIsPrinting(false);
+      }
+    },
+    [
+      activeAiUrl,
+      eventCode,
+      eventTitle,
+      guestConfig.autoReturnAfterPrint,
+      guestConfig.printOriginalPhoto,
+      isShowingOriginal,
+      originalPhotoUrl,
+      outputConfig,
+      printConfig,
+      shots,
+      showNotice,
+    ]
+  );
+
+  // Print Automatically when Your Photo Result screen appears
+  useEffect(() => {
+    if (!printConfig.enablePrinting || !printConfig.printAuto || !activeAiUrl) {
+      return;
+    }
+    if (autoPrintedUrlRef.current === activeAiUrl) {
+      return;
+    }
+    autoPrintedUrlRef.current = activeAiUrl;
+    const timer = setTimeout(() => {
+      void runPrintJob({
+        isAuto: true,
+        currentSessionPrints: 0,
+        onAutoReturn: () => onFinishSessionRef.current(),
+      });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [
+    activeAiUrl,
+    printConfig.enablePrinting,
+    printConfig.printAuto,
+    runPrintJob,
+  ]);
+
   const handlePrintClick = async () => {
     if (isPrinting) return;
-    setIsPrinting(true);
-    try {
-      const shouldPrintOrig =
-        isShowingOriginal &&
-        guestConfig.printOriginalPhoto &&
-        Boolean(originalPhotoUrl);
-      const sourceToPrint = shouldPrintOrig
-        ? (originalPhotoUrl as string)
-        : activeAiUrl;
-
-      const printableUrl = await compositeOutputImage({
-        eventCode,
-        sourceUrl: sourceToPrint,
-        shots: !shouldPrintOrig ? shots : undefined,
-        outputConfig,
-        format: 'PNG',
-        includeOverlay: !shouldPrintOrig,
-      });
-
-      const printWin = window.open('', '_blank', 'width=800,height=900');
-      if (printWin) {
-        printWin.document.write(
-          `<html><head><title>Print Photo</title><style>body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#000;}img{max-width:100%;max-height:100vh;object-fit:contain;}</style></head><body><img src="${printableUrl}" onload="window.print();window.close();" /></body></html>`
-        );
-        printWin.document.close();
-      } else {
-        window.print();
-      }
-
-      showNotice(
-        shouldPrintOrig
-          ? 'Mencetak FOTO ORIGINAL...'
-          : 'Mencetak HASIL AI PHOTO...'
-      );
-
-      if (guestConfig.autoReturnAfterPrint) {
-        setTimeout(() => {
-          onFinishSession();
-        }, 1200);
-      }
-    } finally {
-      setIsPrinting(false);
-    }
+    await runPrintJob({
+      isAuto: false,
+      currentSessionPrints: sessionPrintCount,
+      onAutoReturn: onFinishSession,
+    });
   };
 
   const handleGenerateVideoClick = () => {
@@ -318,6 +400,8 @@ export default function ResultScreenView({
           disabled: isRegenerating,
         }
       : null,
+    printConfig.enablePrinting &&
+    printConfig.showButton &&
     guestConfig.showPrintBtn
       ? {
           id: 'print',

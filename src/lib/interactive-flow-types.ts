@@ -311,6 +311,92 @@ export function resolveNextExecutableNode(
   return null;
 }
 
+export interface FlowConnectionReport {
+  hasUnconnectedNodes: boolean;
+  isolatedNodes: FlowNode[];
+  disconnectedNodes: FlowNode[];
+  unconnectedNodes: FlowNode[];
+}
+
+/**
+ * Checks whether all nodes in the interactive flow graph are connected by cables
+ * into a single continuous flow (when there are 2 or more nodes).
+ */
+export function analyzeFlowConnections(
+  nodes: FlowNode[],
+  edges: FlowEdge[]
+): FlowConnectionReport {
+  if (nodes.length <= 1) {
+    return {
+      hasUnconnectedNodes: false,
+      isolatedNodes: [],
+      disconnectedNodes: [],
+      unconnectedNodes: [],
+    };
+  }
+
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const adjacency = new Map<string, Set<string>>();
+  for (const id of nodeIds) {
+    adjacency.set(id, new Set());
+  }
+
+  for (const edge of edges) {
+    if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target) || edge.source === edge.target) {
+      continue;
+    }
+    adjacency.get(edge.source)?.add(edge.target);
+    adjacency.get(edge.target)?.add(edge.source);
+  }
+
+  const isolatedNodes = nodes.filter(
+    (node) => (adjacency.get(node.id)?.size ?? 0) === 0
+  );
+  const isolatedIds = new Set(isolatedNodes.map((n) => n.id));
+
+  // Anchor connectivity check on the root/start node (preferring LAUNCH_SCREEN or a connected node)
+  const incomingTargets = new Set(
+    edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target)).map((e) => e.target)
+  );
+  const anchorNode =
+    nodes.find((n) => n.type === "LAUNCH_SCREEN" && !isolatedIds.has(n.id)) ??
+    nodes.find((n) => !incomingTargets.has(n.id) && !isolatedIds.has(n.id)) ??
+    nodes.find((n) => !isolatedIds.has(n.id)) ??
+    nodes[0];
+
+  const reachableFromAnchor = new Set<string>();
+  if (anchorNode && !isolatedIds.has(anchorNode.id)) {
+    const queue: string[] = [anchorNode.id];
+    reachableFromAnchor.add(anchorNode.id);
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      for (const neighbor of adjacency.get(curr) ?? []) {
+        if (!reachableFromAnchor.has(neighbor)) {
+          reachableFromAnchor.add(neighbor);
+          queue.push(neighbor);
+        }
+      }
+    }
+  }
+
+  const disconnectedNodes = nodes.filter(
+    (node) => !isolatedIds.has(node.id) && !reachableFromAnchor.has(node.id)
+  );
+
+  const unconnectedSet = new Set([
+    ...isolatedNodes.map((n) => n.id),
+    ...disconnectedNodes.map((n) => n.id),
+  ]);
+  const unconnectedNodes = nodes.filter((n) => unconnectedSet.has(n.id));
+
+  return {
+    hasUnconnectedNodes: unconnectedNodes.length > 0,
+    isolatedNodes,
+    disconnectedNodes,
+    unconnectedNodes,
+  };
+}
+
 export type ConceptSelectorStyle = "carousel" | "grid";
 export type ConceptAspectRatio = "2:3" | "3:4" | "1:1" | "9:16";
 export type ConceptCornerRounding = "sharp" | "round" | "smooth" | "pill";

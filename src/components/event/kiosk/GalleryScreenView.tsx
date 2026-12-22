@@ -16,8 +16,10 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_GUEST_DOWNLOAD_CONFIG,
+  DEFAULT_PRINT_SETTINGS_CONFIG,
   type EventOutputConfig,
   type GuestDownloadConfig,
+  type PrintSettingsConfig,
 } from '@/lib/event-settings-types';
 import {
   compositeOutputImage,
@@ -25,6 +27,7 @@ import {
   triggerImageFileDownload,
   type GalleryPhotoItem,
 } from '@/lib/booth-composite';
+import { executeBoothPrint } from '@/lib/printer-client';
 import QrCodeImage from '@/components/event/kiosk/QrCodeImage';
 
 interface GalleryScreenViewProps {
@@ -34,6 +37,7 @@ interface GalleryScreenViewProps {
   isLoading?: boolean;
   outputConfig: EventOutputConfig;
   guestConfig?: GuestDownloadConfig;
+  printConfig?: PrintSettingsConfig;
   onNewPhoto: () => void;
   onRegeneratePhoto?: (photo: GalleryPhotoItem) => Promise<GalleryPhotoItem | null>;
   onDeletePhoto?: (photo: GalleryPhotoItem) => Promise<boolean>;
@@ -53,6 +57,7 @@ export default function GalleryScreenView({
   isLoading = false,
   outputConfig,
   guestConfig = DEFAULT_GUEST_DOWNLOAD_CONFIG,
+  printConfig = DEFAULT_PRINT_SETTINGS_CONFIG,
   onNewPhoto,
   onRegeneratePhoto,
   onDeletePhoto,
@@ -258,22 +263,17 @@ export default function GalleryScreenView({
         // Fallback to direct image URL if CORS blocks canvas readback
       }
 
-      const printWin = window.open('', '_blank', 'width=800,height=900');
-      if (printWin) {
-        printWin.document.write(
-          `<html><head><title>Print Photo</title><style>body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#000;}img{max-width:100%;max-height:100vh;object-fit:contain;}</style></head><body><img src="${printableUrl}" onload="window.print();window.close();" /></body></html>`
-        );
-        printWin.document.close();
-      } else {
-        window.print();
-      }
+      const result = await executeBoothPrint({
+        eventCode,
+        eventTitle,
+        imageDataUrl: printableUrl,
+        printConfig,
+        copies: 1,
+      });
 
-      showToast(
-        shouldPrintOrig
-          ? 'Mencetak Foto Original!'
-          : 'Foto sedang dicetak (4R Glossy Paper)!',
-        'success'
-      );
+      showToast(result.message, result.ok ? 'success' : 'info');
+    } catch {
+      showToast('Gagal mencetak foto.', 'info');
     } finally {
       setIsPrinting(false);
     }
@@ -670,7 +670,9 @@ export default function GalleryScreenView({
                 )}
 
                 {/* 5. PRINT BUTTON (Bright Royal Blue) */}
-                {guestConfig.showPrintBtn && (
+                {printConfig.enablePrinting &&
+                  printConfig.showButton &&
+                  guestConfig.showPrintBtn && (
                   <button
                     type="button"
                     onClick={() => void handlePreviewPrint()}
