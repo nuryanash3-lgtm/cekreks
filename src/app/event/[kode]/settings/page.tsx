@@ -30,11 +30,13 @@ import { useRegisterSettingsSave } from "@/components/event/EventSettingsContext
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
   DEFAULT_GUEST_DOWNLOAD_CONFIG,
+  DEFAULT_PRINT_SETTINGS_CONFIG,
   DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
   type EventIdentityConfig,
   type EventSettingsApiResponse,
   type GuestDownloadConfig,
   type OutputOverlayTemplateItem,
+  type PrintSettingsConfig,
   type ScreenKonvensionalConfig,
 } from "@/lib/event-settings-types";
 
@@ -91,6 +93,15 @@ export default function EventSettingsPage() {
   // State lengkap Guest Download Page & Result Screen
   const [guestConfig, setGuestConfig] = useState<GuestDownloadConfig>({
     ...DEFAULT_GUEST_DOWNLOAD_CONFIG,
+  });
+
+  // State lengkap Print Settings
+  const [printConfig, setPrintConfig] = useState<PrintSettingsConfig>({
+    ...DEFAULT_PRINT_SETTINGS_CONFIG,
+    printers: {
+      main: { ...DEFAULT_PRINT_SETTINGS_CONFIG.printers.main },
+      secondary: { ...DEFAULT_PRINT_SETTINGS_CONFIG.printers.secondary },
+    },
   });
 
   // State Overlay PNG
@@ -325,6 +336,9 @@ export default function EventSettingsPage() {
         if (data.settings?.guestDownloadConfig) {
           setGuestConfig(data.settings.guestDownloadConfig);
         }
+        if (data.settings?.printConfig) {
+          setPrintConfig(data.settings.printConfig);
+        }
       } catch (error) {
         if (!cancelled) {
           console.error("Gagal memuat detail event:", error);
@@ -367,6 +381,7 @@ export default function EventSettingsPage() {
         },
         screenEditorConfig: screenConfig,
         guestDownloadConfig: guestConfig,
+        printConfig,
       }),
     });
 
@@ -400,6 +415,9 @@ export default function EventSettingsPage() {
     if (data.settings?.guestDownloadConfig) {
       setGuestConfig(data.settings.guestDownloadConfig);
     }
+    if (data.settings?.printConfig) {
+      setPrintConfig(data.settings.printConfig);
+    }
 
     return { ok: true, message: "Pengaturan Event & Screen berhasil disimpan!" };
   }, [
@@ -412,6 +430,7 @@ export default function EventSettingsPage() {
     customOverlays,
     screenConfig,
     guestConfig,
+    printConfig,
   ]);
 
   useRegisterSettingsSave(handleSaveSettings);
@@ -676,7 +695,14 @@ export default function EventSettingsPage() {
                 onToast={showScreenToast}
               />
             )}
-            {activeMenu === "print" && <PrintSettings />}
+            {activeMenu === "print" && (
+              <PrintSettings
+                eventCode={kode}
+                eventTitle={eventName}
+                config={printConfig}
+                setConfig={setPrintConfig}
+              />
+            )}
             {activeMenu === "guest" && (
               <GuestDownload
                 eventCode={kode}

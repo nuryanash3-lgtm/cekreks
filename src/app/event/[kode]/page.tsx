@@ -22,11 +22,14 @@ import {
   Loader2,
   Check,
   Layers,
+  Unplug,
+  RefreshCw,
 } from 'lucide-react';
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
   DEFAULT_EVENT_OUTPUT_CONFIG,
   DEFAULT_GUEST_DOWNLOAD_CONFIG,
+  DEFAULT_PRINT_SETTINGS_CONFIG,
   DEFAULT_SCREEN_KONVENSIONAL_CONFIG,
   type EventConceptsApiResponse,
   type EventIdentityConfig,
@@ -36,6 +39,7 @@ import {
   type LogoPositionType,
   type OutputOverlayTemplateItem,
   type OverlayPhotoSlot,
+  type PrintSettingsConfig,
   type ScreenKonvensionalConfig,
 } from '@/lib/event-settings-types';
 import {
@@ -49,6 +53,7 @@ import {
   type FlowEdge,
   type FlowNode,
   type InteractiveFlowApiResponse,
+  analyzeFlowConnections,
   normalizeConceptSelectionSettings,
   resolveNextExecutableNode,
   resolveStartNode,
@@ -153,6 +158,9 @@ export default function PhotoboothLaunchingPage() {
   );
   const [guestConfig, setGuestConfig] = useState<GuestDownloadConfig>(
     DEFAULT_GUEST_DOWNLOAD_CONFIG
+  );
+  const [printConfig, setPrintConfig] = useState<PrintSettingsConfig>(
+    DEFAULT_PRINT_SETTINGS_CONFIG
   );
   const [bgMediaError, setBgMediaError] = useState<boolean>(false);
 
@@ -336,6 +344,13 @@ export default function PhotoboothLaunchingPage() {
   const activeNode =
     flowNodes.find((n) => n.id === activeNodeId) ?? null;
 
+  const flowConnectionReport = useMemo(
+    () => analyzeFlowConnections(flowNodes, flowEdges),
+    [flowNodes, flowEdges]
+  );
+  const hasUnconnectedFlowNodes =
+    !isLoadingKiosk && flowConnectionReport.hasUnconnectedNodes;
+
   useEffect(() => {
     if (!kode) {
       return;
@@ -405,6 +420,9 @@ export default function PhotoboothLaunchingPage() {
           }
           if (settingsData.settings?.guestDownloadConfig) {
             setGuestConfig(settingsData.settings.guestDownloadConfig);
+          }
+          if (settingsData.settings?.printConfig) {
+            setPrintConfig(settingsData.settings.printConfig);
           }
         }
 
@@ -543,7 +561,9 @@ export default function PhotoboothLaunchingPage() {
   }, [clearCountdownInterval]);
 
   const isCameraCaptureActive =
-    !isGalleryOverlayOpen && activeNode?.type === 'CAMERA_CAPTURE';
+    !hasUnconnectedFlowNodes &&
+    !isGalleryOverlayOpen &&
+    activeNode?.type === 'CAMERA_CAPTURE';
 
   const captureCamera = useCameraController({
     enabled: isCameraCaptureActive && !capturedImageData,
@@ -933,7 +953,9 @@ export default function PhotoboothLaunchingPage() {
 
   // --- AI PROCESSING NODE EFFECT (Loading Bar + Persentase Default) ---
   const isAiProcessingActive =
-    !isGalleryOverlayOpen && activeNode?.type === 'AI_PROCESSING';
+    !hasUnconnectedFlowNodes &&
+    !isGalleryOverlayOpen &&
+    activeNode?.type === 'AI_PROCESSING';
 
   useEffect(() => {
     if (!isAiProcessingActive || !activeNodeId) return;
@@ -1097,8 +1119,11 @@ export default function PhotoboothLaunchingPage() {
       : null;
 
   const isOnLaunchScreen =
-    !isGalleryOverlayOpen && activeNode?.type === 'LAUNCH_SCREEN';
-  const showBackButton = isGalleryOverlayOpen || nodeHistory.length > 0;
+    !hasUnconnectedFlowNodes &&
+    !isGalleryOverlayOpen &&
+    activeNode?.type === 'LAUNCH_SCREEN';
+  const showBackButton =
+    !hasUnconnectedFlowNodes && (isGalleryOverlayOpen || nodeHistory.length > 0);
 
   const renderLaunchLogo = (slot: LogoPositionType) => {
     if (
@@ -1220,11 +1245,17 @@ export default function PhotoboothLaunchingPage() {
         : 'justify-center';
 
   const isOnConceptSelection =
-    !isGalleryOverlayOpen && activeNode?.type === 'CONCEPT_SELECTION';
+    !hasUnconnectedFlowNodes &&
+    !isGalleryOverlayOpen &&
+    activeNode?.type === 'CONCEPT_SELECTION';
   const isOnScreenKonvensional =
-    !isGalleryOverlayOpen && activeNode?.type === 'SCREEN_KONVENSIONAL';
+    !hasUnconnectedFlowNodes &&
+    !isGalleryOverlayOpen &&
+    activeNode?.type === 'SCREEN_KONVENSIONAL';
   const isOnResultScreen =
-    !isGalleryOverlayOpen && activeNode?.type === 'RESULT_SCREEN';
+    !hasUnconnectedFlowNodes &&
+    !isGalleryOverlayOpen &&
+    activeNode?.type === 'RESULT_SCREEN';
 
   const conceptNodeSettings: ConceptSelectionNodeSettings =
     activeNode?.type === 'CONCEPT_SELECTION'
@@ -1745,6 +1776,89 @@ export default function PhotoboothLaunchingPage() {
               MEMUAT INTERACTIVE FLOW...
             </span>
           </div>
+        ) : hasUnconnectedFlowNodes ? (
+          /* ALERT PAGE: ADA NODE DI INTERACTIVE FLOW YANG KABELNYA BELUM TERHUBUNG */
+          <section
+            role="alert"
+            aria-live="assertive"
+            className="max-w-xl w-full bg-[#0d0b14]/95 border border-amber-500/50 rounded-3xl p-7 sm:p-9 text-center space-y-6 shadow-[0_0_60px_rgba(245,158,11,0.18)]"
+          >
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.25)]">
+              <Unplug className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[10px] font-tech font-bold tracking-widest uppercase">
+                <TriangleAlert className="w-3.5 h-3.5" />
+                <span>Peringatan Interactive Flow</span>
+              </div>
+              <h1 className="font-tech text-xl sm:text-2xl font-extrabold tracking-wider uppercase text-white">
+                ADA NODE YANG KABELNYA BELUM TERHUBUNG
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-md mx-auto">
+                Kiosk belum dapat dijalankan karena terdapat node di{' '}
+                <strong className="text-white">Interactive Flow</strong> yang belum
+                tersambung kabelnya. Silakan hubungkan seluruh node terlebih dahulu.
+              </p>
+            </div>
+
+            <div className="bg-black/50 border border-white/10 rounded-2xl p-4 text-left space-y-2.5 max-h-56 overflow-y-auto">
+              <p className="text-[10px] font-tech font-bold tracking-widest uppercase text-amber-300">
+                Node Bermasalah ({flowConnectionReport.unconnectedNodes.length})
+              </p>
+              <div className="space-y-2">
+                {flowConnectionReport.unconnectedNodes.map((node) => {
+                  const isIsolated = flowConnectionReport.isolatedNodes.some(
+                    (n) => n.id === node.id
+                  );
+                  return (
+                    <div
+                      key={node.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#151221] border border-amber-500/25"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: node.color }}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white truncate">
+                            {node.label}
+                          </div>
+                          <div className="text-[10px] text-zinc-400 uppercase tracking-wider truncate">
+                            {node.subtitle}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-[10px] font-bold text-amber-300">
+                        {isIsolated ? 'Kabel belum terhubung' : 'Terputus dari alur'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+              {kode && (
+                <Link
+                  href={`/event/${encodeURIComponent(kode)}/settings/interactive-flow`}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl neon-btn-purple text-white text-xs font-tech font-bold uppercase tracking-wider"
+                >
+                  <GitBranch className="w-4 h-4" />
+                  <span>Buka Interactive Flow</span>
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-200 text-xs font-tech font-bold uppercase tracking-wider transition cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>Cek Ulang</span>
+              </button>
+            </div>
+          </section>
         ) : isGalleryOverlayOpen || activeNode?.type === 'GALLERY_SCREEN' ? (
           /* GALLERY SCREEN (Interactive Preview + DB Persisted) */
           <GalleryScreenView
@@ -1754,6 +1868,7 @@ export default function PhotoboothLaunchingPage() {
             isLoading={isLoadingGallery}
             outputConfig={outputConfig}
             guestConfig={guestConfig}
+            printConfig={printConfig}
             onNewPhoto={() => {
               if (activeNode?.type === 'GALLERY_SCREEN') {
                 advanceFromCurrentNode();
@@ -2554,6 +2669,7 @@ export default function PhotoboothLaunchingPage() {
             conceptTitle={activeConcept.title}
             outputConfig={effectiveOutputConfig}
             guestConfig={guestConfig}
+            printConfig={printConfig}
             autoResetSeconds={
               launchConfig.autoReset ? launchConfig.autoResetSeconds : null
             }

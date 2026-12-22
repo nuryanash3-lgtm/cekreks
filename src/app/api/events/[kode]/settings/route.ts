@@ -11,7 +11,9 @@ import {
   normalizeGuestDownloadConfig,
   normalizeIdentityConfig,
   normalizeOutputConfig,
+  normalizePrintSettingsConfig,
   normalizeScreenKonvensionalConfig,
+  type PrintSettingsConfig,
   type ScreenKonvensionalConfig,
 } from "@/lib/event-settings-types";
 import { getSession } from "@/lib/session";
@@ -163,6 +165,7 @@ export async function GET(
         guestDownloadConfig: normalizeGuestDownloadConfig(
           settingsRow?.guestDownloadConfig
         ),
+        printConfig: normalizePrintSettingsConfig(settingsRow?.printConfig),
       },
     });
   } catch (error) {
@@ -238,6 +241,7 @@ export async function PATCH(
       outputConfig?: unknown;
       screenEditorConfig?: unknown;
       guestDownloadConfig?: unknown;
+      printConfig?: unknown;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -424,12 +428,28 @@ export async function PATCH(
       }
     }
 
+    let normalizedPrintConfig: PrintSettingsConfig | null = null;
+    if (body.printConfig !== undefined) {
+      if (
+        !body.printConfig ||
+        typeof body.printConfig !== "object" ||
+        Array.isArray(body.printConfig)
+      ) {
+        return NextResponse.json<EventSettingsApiResponse>(
+          { ok: false, error: "Konfigurasi Print Settings tidak valid." },
+          { status: 400 }
+        );
+      }
+      normalizedPrintConfig = normalizePrintSettingsConfig(body.printConfig);
+    }
+
     if (
       Object.keys(eventUpdates).length === 0 &&
       !normalizedIdentity &&
       !normalizedOutput &&
       !normalizedScreen &&
-      !normalizedGuestDownload
+      !normalizedGuestDownload &&
+      !normalizedPrintConfig
     ) {
       return NextResponse.json<EventSettingsApiResponse>(
         { ok: false, error: "Tidak ada perubahan yang diberikan." },
@@ -490,7 +510,13 @@ export async function PATCH(
       }
 
       let savedSettingsRow = existingRow;
-      if (finalIdentity || finalOutput || normalizedScreen || normalizedGuestDownload) {
+      if (
+        finalIdentity ||
+        finalOutput ||
+        normalizedScreen ||
+        normalizedGuestDownload ||
+        normalizedPrintConfig
+      ) {
         const now = new Date();
         const insertValues: {
           eventId: string;
@@ -498,6 +524,7 @@ export async function PATCH(
           outputConfig?: Record<string, unknown>;
           screenEditorConfig?: Record<string, unknown>;
           guestDownloadConfig?: Record<string, unknown>;
+          printConfig?: Record<string, unknown>;
           updatedAt: Date;
         } = {
           eventId: event.id,
@@ -508,6 +535,7 @@ export async function PATCH(
           outputConfig?: Record<string, unknown>;
           screenEditorConfig?: Record<string, unknown>;
           guestDownloadConfig?: Record<string, unknown>;
+          printConfig?: Record<string, unknown>;
           updatedAt: Date;
         } = {
           updatedAt: now,
@@ -533,6 +561,11 @@ export async function PATCH(
           insertValues.guestDownloadConfig = guestRecord;
           updateSet.guestDownloadConfig = guestRecord;
         }
+        if (normalizedPrintConfig) {
+          const printRecord = normalizedPrintConfig as unknown as Record<string, unknown>;
+          insertValues.printConfig = printRecord;
+          updateSet.printConfig = printRecord;
+        }
 
         const [upserted] = await tx
           .insert(eventSettings)
@@ -553,6 +586,9 @@ export async function PATCH(
       const savedGuestDownload = normalizeGuestDownloadConfig(
         savedSettingsRow?.guestDownloadConfig
       );
+      const savedPrintConfig = normalizePrintSettingsConfig(
+        savedSettingsRow?.printConfig
+      );
 
       await tx.insert(activityLogs).values({
         userId: session.sub,
@@ -567,6 +603,8 @@ export async function PATCH(
           backgroundType: savedIdentity.backgroundType,
           aspectRatio: savedOutput.aspectRatio,
           activeCaptureMode: savedScreen.activeMode,
+          enablePrinting: savedPrintConfig.enablePrinting,
+          printAuto: savedPrintConfig.printAuto,
         },
       });
 
@@ -576,6 +614,7 @@ export async function PATCH(
         savedOutput,
         savedScreen,
         savedGuestDownload,
+        savedPrintConfig,
       };
     });
 
@@ -593,6 +632,7 @@ export async function PATCH(
         outputConfig: result.savedOutput,
         screenEditorConfig: result.savedScreen,
         guestDownloadConfig: result.savedGuestDownload,
+        printConfig: result.savedPrintConfig,
       },
     });
   } catch (error) {

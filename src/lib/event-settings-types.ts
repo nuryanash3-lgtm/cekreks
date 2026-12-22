@@ -606,8 +606,81 @@ export interface EventSettingsApiResponse {
     outputConfig: EventOutputConfig;
     screenEditorConfig?: ScreenKonvensionalConfig;
     guestDownloadConfig?: GuestDownloadConfig;
+    printConfig?: PrintSettingsConfig;
   };
 }
+
+export type PrinterOrientation = "AUTO" | "PORTRAIT" | "LANDSCAPE";
+export type PrintSharpeningLevel = "None" | "Low" | "Medium" | "High";
+
+export interface PrinterDeviceConfig {
+  name: string;
+  paper: string;
+  finish: string;
+  orientation: PrinterOrientation;
+  fineTuningEnabled: boolean;
+  brightness: number;
+  fade: number;
+  scale: number;
+  yOffset: number;
+  xOffset: number;
+}
+
+export interface PrintSettingsConfig {
+  enablePrinting: boolean;
+  printAuto: boolean;
+  showButton: boolean;
+  bothPrinters: boolean;
+  autorotate: boolean;
+  limitPrints: boolean;
+  perEvent: number;
+  perSession: number;
+  maxCopies: number;
+  sharpening: PrintSharpeningLevel;
+  printers: {
+    main: PrinterDeviceConfig;
+    secondary: PrinterDeviceConfig;
+  };
+}
+
+export const DEFAULT_PRINT_SETTINGS_CONFIG: PrintSettingsConfig = {
+  enablePrinting: true,
+  printAuto: false,
+  showButton: true,
+  bothPrinters: false,
+  autorotate: true,
+  limitPrints: true,
+  perEvent: 5000,
+  perSession: 1,
+  maxCopies: 6,
+  sharpening: "Low",
+  printers: {
+    main: {
+      name: "HiTi P525L",
+      paper: "4x6 (10x15 cm)",
+      finish: "Glossy",
+      orientation: "AUTO",
+      fineTuningEnabled: true,
+      brightness: 0,
+      fade: 0,
+      scale: 0,
+      yOffset: 0,
+      xOffset: 0,
+    },
+    secondary: {
+      name: "Canon PIXMA G500",
+      paper: "4x6 (10x15 cm)",
+      finish: "Glossy",
+      orientation: "AUTO",
+      fineTuningEnabled: false,
+      brightness: 0,
+      fade: 0,
+      scale: 0,
+      yOffset: 0,
+      xOffset: 0,
+    },
+  },
+};
 
 export type ResultBoxSize = 75 | 85 | 95 | 100;
 export type ResultActionPlacement = "inside" | "below";
@@ -1391,5 +1464,89 @@ export function normalizeGuestDownloadConfig(
       ["JPG", "PNG", "WEBP"] as const,
       def.autoSaveFormat
     ),
+  };
+}
+
+function normalizeDecimalRange(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, num)) * 100) / 100;
+}
+
+function normalizePrinterDeviceConfig(
+  raw: unknown,
+  def: PrinterDeviceConfig
+): PrinterDeviceConfig {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ...def };
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    name: normalizeStr(obj.name, def.name, 140),
+    paper: normalizeStr(obj.paper, def.paper, 60),
+    finish: normalizeStr(obj.finish, def.finish, 40),
+    orientation: normalizeChoice(
+      obj.orientation,
+      ["AUTO", "PORTRAIT", "LANDSCAPE"] as const,
+      def.orientation
+    ),
+    fineTuningEnabled: normalizeBool(
+      obj.fineTuningEnabled,
+      def.fineTuningEnabled
+    ),
+    brightness: normalizeRange(obj.brightness, -50, 50, def.brightness),
+    fade: normalizeRange(obj.fade, 0, 50, def.fade),
+    scale: normalizeDecimalRange(obj.scale, -25, 25, def.scale),
+    yOffset: normalizeDecimalRange(obj.yOffset, -50, 50, def.yOffset),
+    xOffset: normalizeDecimalRange(obj.xOffset, -50, 50, def.xOffset),
+  };
+}
+
+export function normalizePrintSettingsConfig(
+  raw: unknown
+): PrintSettingsConfig {
+  const def = DEFAULT_PRINT_SETTINGS_CONFIG;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {
+      ...def,
+      printers: {
+        main: { ...def.printers.main },
+        secondary: { ...def.printers.secondary },
+      },
+    };
+  }
+  const obj = raw as Record<string, unknown>;
+  const rawPrinters =
+    obj.printers && typeof obj.printers === "object" && !Array.isArray(obj.printers)
+      ? (obj.printers as Record<string, unknown>)
+      : {};
+
+  return {
+    enablePrinting: normalizeBool(obj.enablePrinting, def.enablePrinting),
+    printAuto: normalizeBool(obj.printAuto, def.printAuto),
+    showButton: normalizeBool(obj.showButton, def.showButton),
+    bothPrinters: normalizeBool(obj.bothPrinters, def.bothPrinters),
+    autorotate: normalizeBool(obj.autorotate, def.autorotate),
+    limitPrints: normalizeBool(obj.limitPrints, def.limitPrints),
+    perEvent: normalizeRange(obj.perEvent, 0, 100000, def.perEvent),
+    perSession: normalizeRange(obj.perSession, 1, 50, def.perSession),
+    maxCopies: normalizeRange(obj.maxCopies, 1, 50, def.maxCopies),
+    sharpening: normalizeChoice(
+      obj.sharpening,
+      ["None", "Low", "Medium", "High"] as const,
+      def.sharpening
+    ),
+    printers: {
+      main: normalizePrinterDeviceConfig(rawPrinters.main, def.printers.main),
+      secondary: normalizePrinterDeviceConfig(
+        rawPrinters.secondary,
+        def.printers.secondary
+      ),
+    },
   };
 }
