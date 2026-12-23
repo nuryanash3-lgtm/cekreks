@@ -156,7 +156,10 @@ export default function GuestDownload({
   };
 
   const resetToDefaults = () => {
-    setConfig({ ...DEFAULT_GUEST_DOWNLOAD_CONFIG });
+    setConfig((prev) => ({
+      ...DEFAULT_GUEST_DOWNLOAD_CONFIG,
+      ...(prev.driveShare ? { driveShare: prev.driveShare } : {}),
+    }));
     showToast("Pengaturan Result Screen & Guest Download dikembalikan ke default");
   };
 

@@ -20,8 +20,12 @@ export function proxy(request: NextRequest) {
 
   // 1. Proteksi endpoint API
   if (pathname.startsWith("/api/")) {
-    // Endpoint autentikasi & chatbot publik landing page tetap dapat diakses
-    if (pathname.startsWith("/api/auth/") || pathname === "/api/chat") {
+    // Endpoint autentikasi, chatbot publik, dan public drive share tetap dapat diakses
+    if (
+      pathname.startsWith("/api/auth/") ||
+      pathname === "/api/chat" ||
+      pathname.startsWith("/api/drive/")
+    ) {
       return NextResponse.next();
     }
 

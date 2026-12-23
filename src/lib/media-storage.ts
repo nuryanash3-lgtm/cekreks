@@ -517,6 +517,81 @@ export async function deleteEventMediaFile(
 }
 
 /**
+ * Returns true if the given storageKey or fileUrl points to storage managed
+ * by this app for the event (R2 object key, R2 URL, or legacy local upload).
+ */
+export function isManagedEventMedia(params: {
+  eventCode: string;
+  storageKey?: string | null;
+  fileUrl: string;
+}): boolean {
+  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
+  const expectedPrefix = `uploads/events/${normalizedCode}/`;
+  const trimmedKey = (params.storageKey ?? "").trim();
+  const trimmedUrl = params.fileUrl.trim();
+
+  if (trimmedKey.startsWith("external:") || trimmedUrl.startsWith("data:")) {
+    return false;
+  }
+  if (trimmedKey.startsWith(expectedPrefix)) {
+    return true;
+  }
+  if (trimmedUrl.startsWith(`/${expectedPrefix}`)) {
+    return true;
+  }
+  try {
+    resolveR2ObjectKeyFromUrl(normalizedCode, trimmedUrl);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads an event media object from Cloudflare R2 by storageKey or fileUrl.
+ */
+export async function readEventMediaByKeyOrUrl(params: {
+  eventCode: string;
+  storageKey?: string | null;
+  fileUrl: string;
+}): Promise<{ buffer: Uint8Array; contentType: string }> {
+  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
+  const expectedPrefix = `uploads/events/${normalizedCode}/`;
+  const trimmedKey = (params.storageKey ?? "").trim();
+
+  if (trimmedKey.startsWith(expectedPrefix)) {
+    const fileName = trimmedKey.slice(expectedPrefix.length);
+    if (
+      !fileName ||
+      fileName.includes("..") ||
+      fileName.includes("/") ||
+      fileName.includes("\\")
+    ) {
+      throw new Error("Nama file media tidak valid.");
+    }
+
+    const config = getR2Config();
+    const client = getR2Client(config);
+    const output = await client.send(
+      new GetObjectCommand({
+        Bucket: config.bucket,
+        Key: trimmedKey,
+      })
+    );
+    if (!output.Body) {
+      throw new Error("Objek media kosong di R2.");
+    }
+    const buffer = await output.Body.transformToByteArray();
+    return {
+      buffer,
+      contentType: output.ContentType || "application/octet-stream",
+    };
+  }
+
+  return readEventMediaFromR2(normalizedCode, params.fileUrl);
+}
+
+/**
  * Deletes an event media object from Cloudflare R2 by its persisted storageKey
  * (or falls back to URL-based resolution / legacy local storage deletion).
  */
