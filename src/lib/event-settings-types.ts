@@ -687,6 +687,20 @@ export type ResultActionPlacement = "inside" | "below";
 export type ResultInsidePosition = "bottom" | "right" | "top";
 export type AutoSaveFormat = "JPG" | "PNG" | "WEBP";
 
+export interface DriveShareConfig {
+  enabled: boolean;
+  allowBulkZip: boolean;
+  showOriginalCaptures: boolean;
+  hideGuestLeads: boolean;
+}
+
+export const DEFAULT_DRIVE_SHARE_CONFIG: DriveShareConfig = {
+  enabled: true,
+  allowBulkZip: true,
+  showOriginalCaptures: true,
+  hideGuestLeads: false,
+};
+
 export interface GuestDownloadConfig {
   headerText: string;
   subText: string;
@@ -721,6 +735,7 @@ export interface GuestDownloadConfig {
   showQrCode: boolean;
   autoSaveToPc: boolean;
   autoSaveFormat: AutoSaveFormat;
+  driveShare?: DriveShareConfig;
 }
 
 export const DEFAULT_GUEST_DOWNLOAD_CONFIG: GuestDownloadConfig = {
@@ -756,6 +771,7 @@ export const DEFAULT_GUEST_DOWNLOAD_CONFIG: GuestDownloadConfig = {
   showQrCode: true,
   autoSaveToPc: true,
   autoSaveFormat: "JPG",
+  driveShare: { ...DEFAULT_DRIVE_SHARE_CONFIG },
 };
 
 export interface UploadedEventMediaResponse {
@@ -1351,12 +1367,29 @@ export function normalizeScreenKonvensionalConfig(
   };
 }
 
+export function normalizeDriveShareConfig(raw: unknown): DriveShareConfig {
+  const def = DEFAULT_DRIVE_SHARE_CONFIG;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ...def };
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    enabled: normalizeBool(obj.enabled, def.enabled),
+    allowBulkZip: normalizeBool(obj.allowBulkZip, def.allowBulkZip),
+    showOriginalCaptures: normalizeBool(
+      obj.showOriginalCaptures,
+      def.showOriginalCaptures
+    ),
+    hideGuestLeads: normalizeBool(obj.hideGuestLeads, def.hideGuestLeads),
+  };
+}
+
 export function normalizeGuestDownloadConfig(
   raw: unknown
 ): GuestDownloadConfig {
   const def = DEFAULT_GUEST_DOWNLOAD_CONFIG;
   if (!raw || typeof raw !== "object") {
-    return { ...def };
+    return { ...def, driveShare: { ...DEFAULT_DRIVE_SHARE_CONFIG } };
   }
 
   const obj = raw as Record<string, unknown>;
@@ -1464,6 +1497,7 @@ export function normalizeGuestDownloadConfig(
       ["JPG", "PNG", "WEBP"] as const,
       def.autoSaveFormat
     ),
+    driveShare: normalizeDriveShareConfig(obj.driveShare),
   };
 }
 

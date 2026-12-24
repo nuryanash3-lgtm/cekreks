@@ -710,7 +710,20 @@ export default function EventSettingsPage() {
                 setConfig={setGuestConfig}
               />
             )}
-            {activeMenu === "data" && <DataMaintenance />}
+            {activeMenu === "data" && (
+              <DataMaintenance
+                eventCode={kode}
+                eventTitle={eventName}
+                printConfig={printConfig}
+                driveShareConfig={guestConfig.driveShare}
+                onDriveShareChange={(nextDriveShare) => {
+                  setGuestConfig((prev) => ({
+                    ...prev,
+                    driveShare: nextDriveShare,
+                  }));
+                }}
+              />
+            )}
           </div>
         </main>
 
