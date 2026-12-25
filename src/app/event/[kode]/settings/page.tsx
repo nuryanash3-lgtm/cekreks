@@ -78,6 +78,13 @@ export default function EventSettingsPage() {
     ...DEFAULT_EVENT_IDENTITY_CONFIG,
     customBackgrounds: [],
   });
+  const [savedSecurityPin, setSavedSecurityPin] = useState<{
+    enabled: boolean;
+    pin: string;
+  }>({
+    enabled: DEFAULT_EVENT_IDENTITY_CONFIG.securityPinEnabled,
+    pin: DEFAULT_EVENT_IDENTITY_CONFIG.securityPin,
+  });
 
   // State lengkap Screen Konvensional
   const [screenConfig, setScreenConfig] = useState<ScreenKonvensionalConfig>({
@@ -318,6 +325,10 @@ export default function EventSettingsPage() {
 
         if (data.settings?.identityConfig) {
           setIdentityConfig(data.settings.identityConfig);
+          setSavedSecurityPin({
+            enabled: data.settings.identityConfig.securityPinEnabled,
+            pin: data.settings.identityConfig.securityPin,
+          });
         }
         if (data.settings?.outputConfig) {
           const outCfg = data.settings.outputConfig;
@@ -397,6 +408,10 @@ export default function EventSettingsPage() {
     setEventDesc(data.event.description ?? "");
     if (data.settings?.identityConfig) {
       setIdentityConfig(data.settings.identityConfig);
+      setSavedSecurityPin({
+        enabled: data.settings.identityConfig.securityPinEnabled,
+        pin: data.settings.identityConfig.securityPin,
+      });
     }
     if (data.settings?.outputConfig) {
       const savedOut = data.settings.outputConfig;
@@ -720,6 +735,17 @@ export default function EventSettingsPage() {
                   setGuestConfig((prev) => ({
                     ...prev,
                     driveShare: nextDriveShare,
+                  }));
+                }}
+                securityPinEnabled={identityConfig.securityPinEnabled}
+                securityPin={identityConfig.securityPin}
+                savedSecurityPinEnabled={savedSecurityPin.enabled}
+                savedSecurityPin={savedSecurityPin.pin}
+                onSecurityPinChange={({ enabled, pin }) => {
+                  setIdentityConfig((prev) => ({
+                    ...prev,
+                    securityPinEnabled: enabled,
+                    securityPin: pin,
                   }));
                 }}
               />
