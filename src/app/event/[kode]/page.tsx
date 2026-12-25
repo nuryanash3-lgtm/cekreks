@@ -24,6 +24,11 @@ import {
   Layers,
   Unplug,
   RefreshCw,
+  LockKeyhole,
+  ShieldCheck,
+  Eye,
+  EyeOff,
+  Delete,
 } from 'lucide-react';
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
@@ -163,6 +168,12 @@ export default function PhotoboothLaunchingPage() {
     DEFAULT_PRINT_SETTINGS_CONFIG
   );
   const [bgMediaError, setBgMediaError] = useState<boolean>(false);
+  const [securityPinRequired, setSecurityPinRequired] = useState<boolean>(false);
+  const [isPinUnlocked, setIsPinUnlocked] = useState<boolean>(false);
+  const [pinInput, setPinInput] = useState<string>('');
+  const [showPinInput, setShowPinInput] = useState<boolean>(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [isVerifyingPin, setIsVerifyingPin] = useState<boolean>(false);
 
   // --- STATE INTERACTIVE FLOW RUNNER ---
   const [flowNodes, setFlowNodes] = useState<FlowNode[]>(DEFAULT_FLOW_NODES);
@@ -350,6 +361,8 @@ export default function PhotoboothLaunchingPage() {
   );
   const hasUnconnectedFlowNodes =
     !isLoadingKiosk && flowConnectionReport.hasUnconnectedNodes;
+  const isLockedByPin =
+    !isLoadingKiosk && securityPinRequired && !isPinUnlocked;
 
   useEffect(() => {
     if (!kode) {
@@ -407,11 +420,22 @@ export default function PhotoboothLaunchingPage() {
           setEventTitle('Event tidak ditemukan');
           setEventDescription(null);
           setIdentityConfig(null);
+          setSecurityPinRequired(false);
+          setIsPinUnlocked(true);
         } else {
           setEventTitle(settingsData.event.title);
           setEventDescription(settingsData.event.description ?? null);
           setBgMediaError(false);
           setIdentityConfig(settingsData.settings?.identityConfig ?? null);
+          const requiresPin = Boolean(
+            settingsData.securityPinRequired ??
+              (settingsData.settings?.identityConfig?.securityPinEnabled &&
+                Boolean(settingsData.settings?.identityConfig?.securityPin))
+          );
+          setSecurityPinRequired(requiresPin);
+          setIsPinUnlocked(!requiresPin);
+          setPinInput('');
+          setPinError(null);
           if (settingsData.settings?.outputConfig) {
             setOutputConfig(settingsData.settings.outputConfig);
           }
@@ -561,6 +585,7 @@ export default function PhotoboothLaunchingPage() {
   }, [clearCountdownInterval]);
 
   const isCameraCaptureActive =
+    !isLockedByPin &&
     !hasUnconnectedFlowNodes &&
     !isGalleryOverlayOpen &&
     activeNode?.type === 'CAMERA_CAPTURE';
@@ -953,6 +978,7 @@ export default function PhotoboothLaunchingPage() {
 
   // --- AI PROCESSING NODE EFFECT (Loading Bar + Persentase Default) ---
   const isAiProcessingActive =
+    !isLockedByPin &&
     !hasUnconnectedFlowNodes &&
     !isGalleryOverlayOpen &&
     activeNode?.type === 'AI_PROCESSING';
@@ -1119,11 +1145,14 @@ export default function PhotoboothLaunchingPage() {
       : null;
 
   const isOnLaunchScreen =
+    !isLockedByPin &&
     !hasUnconnectedFlowNodes &&
     !isGalleryOverlayOpen &&
     activeNode?.type === 'LAUNCH_SCREEN';
   const showBackButton =
-    !hasUnconnectedFlowNodes && (isGalleryOverlayOpen || nodeHistory.length > 0);
+    !isLockedByPin &&
+    !hasUnconnectedFlowNodes &&
+    (isGalleryOverlayOpen || nodeHistory.length > 0);
 
   const renderLaunchLogo = (slot: LogoPositionType) => {
     if (
@@ -1245,17 +1274,63 @@ export default function PhotoboothLaunchingPage() {
         : 'justify-center';
 
   const isOnConceptSelection =
+    !isLockedByPin &&
     !hasUnconnectedFlowNodes &&
     !isGalleryOverlayOpen &&
     activeNode?.type === 'CONCEPT_SELECTION';
   const isOnScreenKonvensional =
+    !isLockedByPin &&
     !hasUnconnectedFlowNodes &&
     !isGalleryOverlayOpen &&
     activeNode?.type === 'SCREEN_KONVENSIONAL';
   const isOnResultScreen =
+    !isLockedByPin &&
     !hasUnconnectedFlowNodes &&
     !isGalleryOverlayOpen &&
     activeNode?.type === 'RESULT_SCREEN';
+
+  const handleVerifySecurityPin = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!kode || isVerifyingPin) return;
+
+    const trimmedPin = pinInput.trim();
+    if (!trimmedPin) {
+      setPinError('Masukkan kode Security PIN terlebih dahulu.');
+      return;
+    }
+
+    setPinError(null);
+    setIsVerifyingPin(true);
+    try {
+      const res = await fetch(
+        `/api/events/${encodeURIComponent(kode)}/verify-pin`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: trimmedPin }),
+        }
+      );
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok) {
+        setPinError(
+          data?.error || 'Kode Security PIN salah. Silakan coba lagi.'
+        );
+        return;
+      }
+
+      setIsPinUnlocked(true);
+      setPinInput('');
+      setPinError(null);
+    } catch {
+      setPinError('Gagal memverifikasi Security PIN. Periksa koneksi Anda.');
+    } finally {
+      setIsVerifyingPin(false);
+    }
+  };
 
   const conceptNodeSettings: ConceptSelectionNodeSettings =
     activeNode?.type === 'CONCEPT_SELECTION'
@@ -1624,8 +1699,8 @@ export default function PhotoboothLaunchingPage() {
         }
       `}</style>
 
-      {/* TOP HEADER NAVBAR (Disembunyikan saat Preview Foto Galeri terbuka atau Screen Konvensional full-viewport aktif) */}
-      {isOnScreenKonvensional ? null : !isGalleryPreviewOpen ? (
+      {/* TOP HEADER NAVBAR (Disembunyikan saat Security PIN terkunci, Preview Foto Galeri terbuka, atau Screen Konvensional full-viewport aktif) */}
+      {isLockedByPin || isOnScreenKonvensional ? null : !isGalleryPreviewOpen ? (
         <header className="relative w-full px-6 py-4 flex justify-between items-center z-50">
         {showBackButton ? (
           <button
@@ -1776,6 +1851,152 @@ export default function PhotoboothLaunchingPage() {
               MEMUAT INTERACTIVE FLOW...
             </span>
           </div>
+        ) : isLockedByPin ? (
+          /* SECURITY PIN GATE SEBELUM MASUK LAUNCH SCREEN */
+          <section
+            aria-label="Security PIN Verification"
+            className="w-full max-w-md bg-[#0d0b14]/95 backdrop-blur-xl border border-purple-500/35 rounded-3xl p-7 sm:p-8 shadow-[0_0_60px_rgba(168,85,247,0.22)] space-y-6"
+          >
+            <div className="flex flex-col items-center text-center space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-purple-600/20 border border-purple-500/40 flex items-center justify-center text-purple-300 shadow-[0_0_25px_rgba(168,85,247,0.3)]">
+                <LockKeyhole className="w-7 h-7" />
+              </div>
+              <div className="space-y-1">
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/30 text-[10px] font-mono font-bold tracking-widest uppercase text-purple-300">
+                  {kode} • {eventTitle}
+                </span>
+                <h1 className="font-tech text-xl sm:text-2xl font-extrabold tracking-wider text-white uppercase pt-1">
+                  SECURITY PIN
+                </h1>
+                <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">
+                  Masukkan kode Security PIN untuk membuka event dan masuk ke Launch Screen.
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => void handleVerifySecurityPin(e)}
+              className="space-y-4"
+            >
+              <div className="relative flex items-center">
+                <input
+                  type={showPinInput ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  autoFocus
+                  maxLength={12}
+                  value={pinInput}
+                  disabled={isVerifyingPin}
+                  onChange={(e) => {
+                    setPinInput(e.target.value.replace(/\s+/g, '').slice(0, 12));
+                    if (pinError) setPinError(null);
+                  }}
+                  placeholder="Masukkan Security PIN"
+                  aria-label="Security PIN"
+                  className={`w-full bg-[#131020] border rounded-xl pl-4 pr-11 py-3.5 text-center text-lg font-mono tracking-[0.35em] text-white placeholder:tracking-normal placeholder:text-sm placeholder:text-gray-500 outline-none transition-colors ${
+                    pinError
+                      ? 'border-rose-500/70 focus:border-rose-400'
+                      : 'border-white/15 focus:border-purple-500'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPinInput((prev) => !prev)}
+                  aria-label={showPinInput ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
+                  className="absolute right-3 p-1.5 text-gray-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  {showPinInput ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              {pinError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300 text-center font-medium"
+                >
+                  {pinError}
+                </div>
+              )}
+
+              {/* Touch-friendly Numeric Keypad */}
+              <div className="grid grid-cols-3 gap-2.5 pt-1">
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                  <button
+                    key={digit}
+                    type="button"
+                    disabled={isVerifyingPin}
+                    onClick={() => {
+                      setPinInput((prev) =>
+                        prev.length < 12 ? `${prev}${digit}` : prev
+                      );
+                      if (pinError) setPinError(null);
+                    }}
+                    className="py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] active:scale-95 border border-white/10 text-base font-mono font-bold text-white transition cursor-pointer disabled:opacity-50"
+                  >
+                    {digit}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={isVerifyingPin || !pinInput}
+                  onClick={() => {
+                    setPinInput('');
+                    setPinError(null);
+                  }}
+                  className="py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] active:scale-95 border border-white/10 text-xs font-tech font-bold uppercase tracking-wider text-gray-300 transition cursor-pointer disabled:opacity-40"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  disabled={isVerifyingPin}
+                  onClick={() => {
+                    setPinInput((prev) =>
+                      prev.length < 12 ? `${prev}0` : prev
+                    );
+                    if (pinError) setPinError(null);
+                  }}
+                  className="py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] active:scale-95 border border-white/10 text-base font-mono font-bold text-white transition cursor-pointer disabled:opacity-50"
+                >
+                  0
+                </button>
+                <button
+                  type="button"
+                  disabled={isVerifyingPin || !pinInput}
+                  aria-label="Hapus digit terakhir"
+                  onClick={() => {
+                    setPinInput((prev) => prev.slice(0, -1));
+                    if (pinError) setPinError(null);
+                  }}
+                  className="py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] active:scale-95 border border-white/10 flex items-center justify-center text-gray-300 transition cursor-pointer disabled:opacity-40"
+                >
+                  <Delete className="w-4 h-4" />
+                </button>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isVerifyingPin || !pinInput.trim()}
+                className="w-full py-3.5 px-6 rounded-xl neon-btn-purple text-white font-tech text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {isVerifyingPin ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>MEMVERIFIKASI...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>BUKA LAUNCH SCREEN</span>
+                  </>
+                )}
+              </button>
+            </form>
+          </section>
         ) : hasUnconnectedFlowNodes ? (
           /* ALERT PAGE: ADA NODE DI INTERACTIVE FLOW YANG KABELNYA BELUM TERHUBUNG */
           <section

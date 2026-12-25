@@ -12,6 +12,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  EyeOff,
   FileSpreadsheet,
   FileText,
   Folder,
@@ -25,13 +26,16 @@ import {
   Maximize2,
   Printer,
   RefreshCw,
+  Save,
   Search,
   Settings,
   Share2,
+  ShieldCheck,
   Trash2,
   Video,
   X,
 } from "lucide-react";
+import { useEventSettingsSave } from "@/components/event/EventSettingsContext";
 import {
   buildGuestLeadsCsv,
   type DataMediaFileItem,
@@ -57,6 +61,11 @@ interface DataMaintenanceProps {
   printConfig?: PrintSettingsConfig;
   driveShareConfig?: DriveShareConfig;
   onDriveShareChange?: (next: DriveShareConfig) => void;
+  securityPinEnabled?: boolean;
+  securityPin?: string;
+  savedSecurityPinEnabled?: boolean;
+  savedSecurityPin?: string;
+  onSecurityPinChange?: (next: { enabled: boolean; pin: string }) => void;
 }
 
 export default function DataMaintenance({
@@ -65,7 +74,13 @@ export default function DataMaintenance({
   printConfig = DEFAULT_PRINT_SETTINGS_CONFIG,
   driveShareConfig,
   onDriveShareChange,
+  securityPinEnabled = false,
+  securityPin = "",
+  savedSecurityPinEnabled = false,
+  savedSecurityPin = "",
+  onSecurityPinChange,
 }: DataMaintenanceProps) {
+  const saveCtx = useEventSettingsSave();
   const [files, setFiles] = useState<DataMediaFileItem[]>([]);
   const [sessions, setSessions] = useState<DataSessionLeadItem[]>([]);
   const [concepts, setConcepts] = useState<string[]>([]);
@@ -95,6 +110,8 @@ export default function DataMaintenance({
   const [isDataModalOpen, setIsDataModalOpen] = useState<boolean>(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
   const [previewFile, setPreviewFile] = useState<DataMediaFileItem | null>(null);
+  const [showSecurityPin, setShowSecurityPin] = useState<boolean>(false);
+  const pinInputRef = useRef<HTMLInputElement | null>(null);
 
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
@@ -124,6 +141,30 @@ export default function DataMaintenance({
   const displayEventCode = (eventCode || "EVENT").toUpperCase();
   const displayEventTitle =
     eventTitle.trim() || loadedEventTitle.trim() || displayEventCode;
+  const isPinActive = securityPinEnabled && securityPin.trim().length > 0;
+  const isPinDirty =
+    securityPinEnabled !== savedSecurityPinEnabled ||
+    securityPin !== savedSecurityPin;
+  const isSavingSettings = saveCtx?.isSaving ?? false;
+
+  const handleToggleSecurityPin = () => {
+    const nextEnabled = !securityPinEnabled;
+    onSecurityPinChange?.({ enabled: nextEnabled, pin: securityPin });
+    if (nextEnabled && !securityPin.trim()) {
+      setTimeout(() => pinInputRef.current?.focus(), 0);
+    }
+  };
+
+  const handlePinValueChange = (raw: string) => {
+    const cleanPin = raw.replace(/\s+/g, "").slice(0, 12);
+    const nextEnabled =
+      !securityPin && cleanPin
+        ? true
+        : securityPin && !cleanPin
+          ? false
+          : securityPinEnabled;
+    onSecurityPinChange?.({ enabled: nextEnabled, pin: cleanPin });
+  };
 
   const showToast = useCallback(
     (message: string, type: "success" | "error" | "info" = "info") => {
@@ -781,6 +822,127 @@ export default function DataMaintenance({
               <Share2 className="w-4 h-4 text-purple-400" />
               <span>SHARE DRIVE ACCESS</span>
             </button>
+          </div>
+        </div>
+
+        {/* Options Card: Security Pin */}
+        <div className="mt-6 rounded-2xl border border-[#2d244a] bg-[#161129]/90 overflow-hidden shadow-lg">
+          <div className="px-5 sm:px-6 py-3.5 bg-[#1e1738]/90 border-b border-[#2d244a] flex items-center justify-between gap-3">
+            <h3 className="text-sm sm:text-base font-bold text-white tracking-wide">
+              Options
+            </h3>
+            <div className="flex items-center gap-2">
+              {isPinDirty && (
+                <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-[10px] font-semibold text-amber-300 uppercase tracking-wider">
+                  Unsaved
+                </span>
+              )}
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                  isPinActive
+                    ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
+                    : securityPinEnabled && !securityPin.trim()
+                      ? "bg-amber-500/15 border-amber-500/35 text-amber-300"
+                      : "bg-white/5 border-white/10 text-gray-400"
+                }`}
+              >
+                <ShieldCheck className="w-3 h-3" />
+                {isPinActive
+                  ? "Active"
+                  : securityPinEnabled && !securityPin.trim()
+                    ? "PIN Required"
+                    : "Inactive"}
+              </span>
+            </div>
+          </div>
+
+          <div className="px-5 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-white">
+                Security Pin
+              </div>
+              <p className="text-xs sm:text-sm text-gray-400 mt-1 leading-relaxed">
+                Enter a pin that will be required before opening the Launch Screen.
+              </p>
+              {securityPinEnabled && !securityPin.trim() && (
+                <p className="text-[11px] text-amber-300 mt-1.5">
+                  Masukkan kode PIN terlebih dahulu agar penguncian Launch Screen aktif.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={securityPinEnabled}
+                aria-label="Enable Security Pin"
+                title={securityPinEnabled ? "Nonaktifkan Security Pin" : "Aktifkan Security Pin"}
+                onClick={handleToggleSecurityPin}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${
+                  securityPinEnabled
+                    ? "bg-gradient-to-r from-[#8b35ff] to-[#7b2cbf] shadow-[0_0_12px_rgba(139,53,255,0.45)]"
+                    : "bg-[#2a2738]"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    securityPinEnabled ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+
+              <div className="relative flex items-center">
+                <input
+                  ref={pinInputRef}
+                  type={showSecurityPin ? "text" : "password"}
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  maxLength={12}
+                  value={securityPin}
+                  onChange={(e) => handlePinValueChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && saveCtx) {
+                      e.preventDefault();
+                      void saveCtx.triggerSave();
+                    }
+                  }}
+                  placeholder="123456"
+                  aria-label="Security Pin"
+                  className={`w-40 sm:w-44 bg-[#100c1f] border border-[#362c59] focus:border-purple-500 rounded-xl pl-3.5 pr-10 py-2 text-sm font-mono tracking-widest text-white placeholder-gray-500 outline-none transition-all ${
+                    !securityPinEnabled ? "opacity-60" : ""
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSecurityPin((prev) => !prev)}
+                  aria-label={showSecurityPin ? "Hide Security Pin" : "Show Security Pin"}
+                  className="absolute right-2.5 p-1 text-gray-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  {showSecurityPin ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              {isPinDirty && saveCtx && (
+                <button
+                  type="button"
+                  disabled={isSavingSettings}
+                  onClick={() => void saveCtx.triggerSave()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#8b35ff] to-[#7b2cbf] hover:opacity-90 disabled:opacity-60 text-white text-xs font-bold tracking-wider uppercase shadow-[0_0_14px_rgba(139,53,255,0.4)] transition-all cursor-pointer"
+                >
+                  {isSavingSettings ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isSavingSettings ? "Saving..." : "Save"}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

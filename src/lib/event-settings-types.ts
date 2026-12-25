@@ -155,6 +155,10 @@ export interface EventIdentityConfig {
   secondaryBg: string;
   secondaryText: string;
   secondaryOpacity: number;
+
+  // Security PIN Gate before Launch Screen
+  securityPinEnabled: boolean;
+  securityPin: string;
 }
 
 export const DEFAULT_EVENT_IDENTITY_CONFIG: EventIdentityConfig = {
@@ -212,6 +216,9 @@ export const DEFAULT_EVENT_IDENTITY_CONFIG: EventIdentityConfig = {
   secondaryBg: "#121216",
   secondaryText: "#ffffff",
   secondaryOpacity: 80,
+
+  securityPinEnabled: false,
+  securityPin: "",
 };
 
 export type CaptureMode = "photo" | "gif" | "boomerang" | "video";
@@ -594,6 +601,7 @@ export interface EventConceptsApiResponse {
 export interface EventSettingsApiResponse {
   ok: boolean;
   error?: string;
+  securityPinRequired?: boolean;
   event?: {
     id: string;
     code: string;
@@ -1140,6 +1148,14 @@ export function normalizeIdentityConfig(raw: unknown): EventIdentityConfig {
       100,
       DEFAULT_EVENT_IDENTITY_CONFIG.secondaryOpacity
     ),
+    securityPinEnabled: normalizeBool(
+      obj.securityPinEnabled,
+      DEFAULT_EVENT_IDENTITY_CONFIG.securityPinEnabled
+    ),
+    securityPin:
+      typeof obj.securityPin === "string"
+        ? obj.securityPin.trim().slice(0, 12)
+        : DEFAULT_EVENT_IDENTITY_CONFIG.securityPin,
   };
 }
 

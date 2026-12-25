@@ -147,8 +147,19 @@ export async function GET(
       .where(eq(eventSettings.eventId, event.id))
       .limit(1);
 
+    const canReadPinSecret =
+      session.role === "admin" ||
+      (session.role === "user" && event.ownerId === session.sub);
+    const savedIdentity = normalizeIdentityConfig(settingsRow?.identityConfig);
+    const securityPinRequired =
+      savedIdentity.securityPinEnabled && savedIdentity.securityPin.length > 0;
+    const responseIdentity: EventIdentityConfig = canReadPinSecret
+      ? savedIdentity
+      : { ...savedIdentity, securityPin: "" };
+
     return NextResponse.json<EventSettingsApiResponse>({
       ok: true,
+      securityPinRequired,
       event: {
         id: event.id,
         code: event.code,
@@ -157,7 +168,7 @@ export async function GET(
         isPublic: event.isPublic,
       },
       settings: {
-        identityConfig: normalizeIdentityConfig(settingsRow?.identityConfig),
+        identityConfig: responseIdentity,
         outputConfig: normalizeOutputConfig(settingsRow?.outputConfig),
         screenEditorConfig: normalizeScreenKonvensionalConfig(
           settingsRow?.screenEditorConfig
@@ -287,6 +298,16 @@ export async function PATCH(
       body.identityConfig !== null &&
       typeof body.identityConfig === "object" &&
       "customBackgrounds" in (body.identityConfig as Record<string, unknown>);
+    const hasSecurityPinField =
+      body.identityConfig !== undefined &&
+      body.identityConfig !== null &&
+      typeof body.identityConfig === "object" &&
+      "securityPin" in (body.identityConfig as Record<string, unknown>);
+    const hasSecurityPinEnabledField =
+      body.identityConfig !== undefined &&
+      body.identityConfig !== null &&
+      typeof body.identityConfig === "object" &&
+      "securityPinEnabled" in (body.identityConfig as Record<string, unknown>);
 
     if (body.identityConfig !== undefined) {
       normalizedIdentity = normalizeIdentityConfig(body.identityConfig);
@@ -482,11 +503,23 @@ export async function PATCH(
       let finalIdentity: EventIdentityConfig | null = null;
       if (normalizedIdentity) {
         finalIdentity = normalizedIdentity;
-        if (!hasCustomBackgroundsField) {
+        if (
+          !hasCustomBackgroundsField ||
+          !hasSecurityPinField ||
+          !hasSecurityPinEnabledField
+        ) {
           const existingConfig = normalizeIdentityConfig(existingRow?.identityConfig);
           finalIdentity = {
             ...normalizedIdentity,
-            customBackgrounds: existingConfig.customBackgrounds,
+            ...(!hasCustomBackgroundsField
+              ? { customBackgrounds: existingConfig.customBackgrounds }
+              : {}),
+            ...(!hasSecurityPinField
+              ? { securityPin: existingConfig.securityPin }
+              : {}),
+            ...(!hasSecurityPinEnabledField
+              ? { securityPinEnabled: existingConfig.securityPinEnabled }
+              : {}),
           };
         }
       }
@@ -601,6 +634,7 @@ export async function PATCH(
           code: currentEvent.code,
           title: currentEvent.title,
           backgroundType: savedIdentity.backgroundType,
+          securityPinEnabled: savedIdentity.securityPinEnabled,
           aspectRatio: savedOutput.aspectRatio,
           activeCaptureMode: savedScreen.activeMode,
           enablePrinting: savedPrintConfig.enablePrinting,
@@ -620,6 +654,9 @@ export async function PATCH(
 
     return NextResponse.json<EventSettingsApiResponse>({
       ok: true,
+      securityPinRequired:
+        result.savedIdentity.securityPinEnabled &&
+        result.savedIdentity.securityPin.length > 0,
       event: {
         id: result.currentEvent.id,
         code: result.currentEvent.code,
