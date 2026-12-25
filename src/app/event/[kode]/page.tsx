@@ -60,9 +60,15 @@ import {
   type InteractiveFlowApiResponse,
   analyzeFlowConnections,
   normalizeConceptSelectionSettings,
+  normalizePostProcessingSettings,
   resolveNextExecutableNode,
   resolveStartNode,
 } from '@/lib/interactive-flow-types';
+import {
+  buildPostProcessingPreviewFilterCss,
+  notifyPostProcessingTriggerWebhook,
+  processImageWithPostProcessing,
+} from '@/lib/post-processing-engine';
 import {
   getJustifyAlignClass,
   getLaunchButtonRadius,
@@ -212,10 +218,13 @@ export default function PhotoboothLaunchingPage() {
   const [capturedImageData, setCapturedImageData] = useState<string | null>(null);
   const [pendingAgentPhotoIds, setPendingAgentPhotoIds] = useState<string[]>([]);
 
-  // --- STATE AI PROCESSING & RESULT ---
+  // --- STATE AI PROCESSING, POST PROCESSING & RESULT ---
   const [pendingSourceImage, setPendingSourceImage] = useState<string | null>(null);
+  const [pendingCaptureMode, setPendingCaptureMode] = useState<'ai' | 'konvensional'>('ai');
   const [originalCapturePhotoUrl, setOriginalCapturePhotoUrl] = useState<string | null>(null);
   const [aiProgress, setAiProgress] = useState<number>(0);
+  const [postProcProgress, setPostProcProgress] = useState<number>(0);
+  const [postProcStageText, setPostProcStageText] = useState<string>('Menyiapkan editing otomatis...');
   const [resultPhotoUrl, setResultPhotoUrl] = useState<string | null>(null);
   const [resultCapturedShots, setResultCapturedShots] = useState<string[]>([]);
   const [resultRegenCount, setResultRegenCount] = useState<number>(0);
@@ -625,6 +634,7 @@ export default function PhotoboothLaunchingPage() {
     setCapturedImageData(null);
     setPendingAgentPhotoIds([]);
     setPendingSourceImage(null);
+    setPendingCaptureMode('ai');
     setOriginalCapturePhotoUrl(null);
     setResultPhotoUrl(null);
     setResultCapturedShots([]);
@@ -634,6 +644,8 @@ export default function PhotoboothLaunchingPage() {
     setSelectedTemplateOverlay(null);
     setActiveTemplateIndex(0);
     setAiProgress(0);
+    setPostProcProgress(0);
+    setPostProcStageText('Menyiapkan editing otomatis...');
     let start = resolveStartNode(flowNodes, flowEdges);
     if (
       start?.type === 'CONCEPT_SELECTION' &&
@@ -681,6 +693,10 @@ export default function PhotoboothLaunchingPage() {
       }
       if (resolvedTarget?.type === 'AI_PROCESSING') {
         setAiProgress(5);
+      }
+      if (resolvedTarget?.type === 'POST_PROCESSING') {
+        setPostProcProgress(5);
+        setPostProcStageText('Menyiapkan editing otomatis...');
       }
       setActiveNodeId(resolvedTarget?.id ?? targetNodeId);
     },
@@ -1012,6 +1028,19 @@ export default function PhotoboothLaunchingPage() {
       );
       setCapturedImageData(null);
 
+      const nextNode = resolveNextExecutableNode(
+        activeNodeId!,
+        flowNodes,
+        flowEdges
+      );
+
+      if (nextNode?.type === 'POST_PROCESSING') {
+        setPendingSourceImage(processedImageUrl);
+        setPendingCaptureMode('ai');
+        navigateToNode(nextNode.id, false);
+        return;
+      }
+
       // Persist finished AI session & media to DB + R2
       void saveBoothResultToDb({
         resultImageUrl: processedImageUrl,
@@ -1025,11 +1054,6 @@ export default function PhotoboothLaunchingPage() {
       await new Promise((resolve) => setTimeout(resolve, 250));
       if (cancelled) return;
 
-      const nextNode = resolveNextExecutableNode(
-        activeNodeId!,
-        flowNodes,
-        flowEdges
-      );
       if (nextNode) {
         navigateToNode(nextNode.id, false);
       } else {
@@ -1058,9 +1082,141 @@ export default function PhotoboothLaunchingPage() {
     resetFlowToStart,
   ]);
 
+  // --- POST PROCESSING NODE EFFECT (Auto Editing langsung di Webapp) ---
+  const isPostProcessingActive =
+    !isLockedByPin &&
+    !hasUnconnectedFlowNodes &&
+    !isGalleryOverlayOpen &&
+    activeNode?.type === 'POST_PROCESSING';
+
+  useEffect(() => {
+    if (!isPostProcessingActive || !activeNodeId || !activeNode) return;
+
+    let cancelled = false;
+    const startedAt = Date.now();
+    const ppSettings = normalizePostProcessingSettings(activeNode.settings);
+
+    const progressTimer = setInterval(() => {
+      setPostProcProgress((prev) => (prev < 92 ? Math.min(92, prev + 8) : prev));
+    }, 130);
+
+    async function runPostProcessing() {
+      const primarySource =
+        pendingSourceImage || resultPhotoUrl || activeConcept.image;
+      const sourceShots =
+        resultCapturedShots.length > 0 ? resultCapturedShots : [primarySource];
+
+      setPostProcStageText(
+        ppSettings.beautyEnabled
+          ? `1/3 Menerapkan Beauty Filter (${ppSettings.beautySmoothness}%)...`
+          : '1/3 Menyiapkan pipeline editing...'
+      );
+
+      const processedPrimary = await processImageWithPostProcessing(
+        primarySource,
+        ppSettings
+      );
+      if (cancelled) return;
+
+      setPostProcStageText(
+        ppSettings.filtersEnabled
+          ? `2/3 Menerapkan Filter: ${ppSettings.activeFilter}...`
+          : '2/3 Menyesuaikan warna & pencahayaan...'
+      );
+
+      const processedShots =
+        sourceShots.length === 1 && sourceShots[0] === primarySource
+          ? [processedPrimary]
+          : await Promise.all(
+              sourceShots.map((shot) =>
+                processImageWithPostProcessing(shot, ppSettings)
+              )
+            );
+      if (cancelled) return;
+
+      setPostProcStageText(
+        ppSettings.postProcEnabled
+          ? '3/3 Menjalankan Auto Tone Polish Webapp...'
+          : '3/3 Menyelesaikan output foto...'
+      );
+
+      notifyPostProcessingTriggerWebhook(ppSettings, kode || '');
+
+      await new Promise((resolve) => setTimeout(resolve, 650));
+      if (cancelled) return;
+
+      clearInterval(progressTimer);
+      setPostProcProgress(100);
+
+      setResultPhotoUrl(processedPrimary);
+      setResultCapturedShots(processedShots);
+      setCapturedImageData(null);
+
+      const nextNode = resolveNextExecutableNode(
+        activeNodeId!,
+        flowNodes,
+        flowEdges
+      );
+
+      if (nextNode?.type === 'AI_PROCESSING') {
+        setPendingSourceImage(processedPrimary);
+        navigateToNode(nextNode.id, false);
+        return;
+      }
+
+      const isKonvensionalOrigin = pendingCaptureMode === 'konvensional';
+      void saveBoothResultToDb({
+        resultImageUrl: processedPrimary,
+        shots: processedShots,
+        originalImageUrl: originalCapturePhotoUrl || primarySource,
+        conceptId: isKonvensionalOrigin ? null : activeConcept.id,
+        conceptTitle: isKonvensionalOrigin
+          ? `KONVENSIONAL (${screenConfig.activeMode.toUpperCase()})`
+          : activeConcept.title,
+        renderDurationMs: Date.now() - startedAt,
+        agentPhotoIds: pendingAgentPhotoIds,
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 220));
+      if (cancelled) return;
+
+      if (nextNode) {
+        navigateToNode(nextNode.id, false);
+      } else {
+        resetFlowToStart();
+      }
+    }
+
+    void runPostProcessing();
+
+    return () => {
+      cancelled = true;
+      clearInterval(progressTimer);
+    };
+  }, [
+    isPostProcessingActive,
+    activeNodeId,
+    activeNode,
+    pendingSourceImage,
+    resultPhotoUrl,
+    resultCapturedShots,
+    pendingCaptureMode,
+    originalCapturePhotoUrl,
+    pendingAgentPhotoIds,
+    activeConcept,
+    screenConfig.activeMode,
+    kode,
+    saveBoothResultToDb,
+    flowNodes,
+    flowEdges,
+    navigateToNode,
+    resetFlowToStart,
+  ]);
+
   const handleConfirmCameraCapture = async () => {
     const sourceImage = capturedImageData || activeConcept.image;
     setOriginalCapturePhotoUrl(sourceImage);
+    setPendingCaptureMode('ai');
     setResultRegenCount(0);
     setActiveResultSessionId(null);
     setSavedResultCloudUrl(null);
@@ -1068,9 +1224,13 @@ export default function PhotoboothLaunchingPage() {
       ? resolveNextExecutableNode(activeNodeId, flowNodes, flowEdges)
       : null;
 
-    if (nextNode?.type === 'AI_PROCESSING') {
+    if (
+      nextNode?.type === 'AI_PROCESSING' ||
+      nextNode?.type === 'POST_PROCESSING'
+    ) {
       setPendingSourceImage(sourceImage);
-      setResultCapturedShots([]);
+      setResultCapturedShots([sourceImage]);
+      setCapturedImageData(null);
       navigateToNode(nextNode.id, true);
       return;
     }
@@ -1108,6 +1268,7 @@ export default function PhotoboothLaunchingPage() {
       : null;
 
     setOriginalCapturePhotoUrl(primaryPhoto);
+    setPendingCaptureMode('konvensional');
     setResultRegenCount(0);
     setActiveResultSessionId(null);
     setSavedResultCloudUrl(null);
@@ -1115,7 +1276,10 @@ export default function PhotoboothLaunchingPage() {
     setResultPhotoUrl(primaryPhoto);
     setPendingAgentPhotoIds(agentPhotoIds ?? []);
 
-    if (nextNode?.type === 'AI_PROCESSING') {
+    if (
+      nextNode?.type === 'AI_PROCESSING' ||
+      nextNode?.type === 'POST_PROCESSING'
+    ) {
       setPendingSourceImage(primaryPhoto);
       navigateToNode(nextNode.id, true);
       return;
@@ -1486,6 +1650,18 @@ export default function PhotoboothLaunchingPage() {
     effectiveGridCols * (conceptNodeSettings.cardWidth || 240) +
     Math.max(0, effectiveGridCols - 1) * 20 +
     16;
+
+  const countdownBeautyCss = useMemo(() => {
+    const ppNode = flowNodes.find((n) => n.type === 'POST_PROCESSING');
+    if (!ppNode) return 'none';
+    const pp = normalizePostProcessingSettings(ppNode.settings);
+    if (!pp.beautyEnabled || !pp.beautyApplyDuringCountdown) return 'none';
+    return buildPostProcessingPreviewFilterCss({
+      ...pp,
+      filtersEnabled: false,
+      postProcEnabled: false,
+    });
+  }, [flowNodes]);
 
   const retakeCaptureNode = [...nodeHistory]
     .reverse()
@@ -2655,6 +2831,12 @@ export default function PhotoboothLaunchingPage() {
                 autoPlay
                 playsInline
                 muted
+                style={{
+                  filter:
+                    countdown !== null && countdownBeautyCss !== 'none'
+                      ? countdownBeautyCss
+                      : undefined,
+                }}
                 className={`w-full h-full object-cover -scale-x-100 ${
                   captureCamera.selectedKind === 'webcam' &&
                   captureCamera.isCameraReady &&
@@ -2878,6 +3060,44 @@ export default function PhotoboothLaunchingPage() {
               </div>
             </div>
           </section>
+        ) : activeNode.type === 'POST_PROCESSING' ? (
+          /* 5B. POST PROCESSING NODE (Editing Otomatis langsung di Webapp) */
+          (() => {
+            const pp = normalizePostProcessingSettings(activeNode.settings);
+            return (
+              <section className="w-full max-w-lg flex flex-col items-center justify-center text-center space-y-6 bg-[#0d0b14]/90 border border-purple-500/35 rounded-3xl p-8 md:p-10 shadow-[0_0_55px_rgba(147,51,234,0.22)]">
+                <div className="w-16 h-16 rounded-2xl bg-purple-600/20 border border-purple-500/40 flex items-center justify-center text-purple-300 shadow-[0_0_25px_rgba(168,85,247,0.3)]">
+                  <Wand2 className="w-8 h-8 animate-pulse" />
+                </div>
+
+                <div className="space-y-1.5">
+                  <h2 className="font-tech text-xl md:text-2xl font-extrabold tracking-wider neon-text-purple uppercase">
+                    POST PROCESSING
+                  </h2>
+                  <p className="text-xs font-tech text-purple-300/85 tracking-widest uppercase">
+                    {pp.filtersEnabled ? pp.activeFilter : 'AUTO EDITING WEBAPP'}
+                  </p>
+                </div>
+
+                <div className="w-full space-y-2">
+                  <div className="flex items-center justify-between text-xs font-tech gap-2">
+                    <span className="text-purple-300 tracking-wider truncate">
+                      {postProcStageText}
+                    </span>
+                    <span className="font-bold text-white shrink-0">
+                      {postProcProgress}%
+                    </span>
+                  </div>
+                  <div className="w-full h-3.5 rounded-full bg-black/80 border border-white/10 overflow-hidden p-0.5">
+                    <div
+                      style={{ width: `${postProcProgress}%` }}
+                      className="h-full rounded-full bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] shadow-[0_0_15px_rgba(217,70,239,0.7)] transition-all duration-150"
+                    />
+                  </div>
+                </div>
+              </section>
+            );
+          })()
         ) : activeNode.type === 'RESULT_SCREEN' ? (
           /* 6. RESULT SCREEN NODE (Dari Menu Guest Download Page + Output Overlay) */
           <ResultScreenView

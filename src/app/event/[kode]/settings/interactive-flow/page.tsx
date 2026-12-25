@@ -32,9 +32,11 @@ import {
   AlertCircle,
   LayoutGrid,
   Star,
+  Wand2,
 } from 'lucide-react';
 import { useRegisterSettingsSave } from '@/components/event/EventSettingsContext';
 import ConceptSelectionSidebar from '@/components/event/interactive-flow/ConceptSelectionSidebar';
+import PostProcessingSidebar from '@/components/event/interactive-flow/PostProcessingSidebar';
 import CanvasNodePreview from '@/components/event/interactive-flow/CanvasNodePreview';
 import type { PreviewConceptCard } from '@/components/event/interactive-flow/CanvasConceptPreview';
 import {
@@ -61,6 +63,8 @@ import {
   type InteractiveFlowGlobalSettings,
   isSupportedRuntimeNodeType,
   normalizeConceptSelectionSettings,
+  normalizePostProcessingSettings,
+  type PostProcessingNodeSettings,
 } from '@/lib/interactive-flow-types';
 
 interface CatalogNodeItem {
@@ -87,6 +91,7 @@ const NODE_CATALOG: CatalogNodeItem[] = [
   { type: 'CAMERA_CAPTURE', label: 'CAMERA / CAPTURE', subtitle: 'CORE STEP', color: '#f43f5e', icon: Camera },
   { type: 'SCREEN_KONVENSIONAL', label: 'SCREEN KONVENSIONAL', subtitle: 'CAPTURE SCREEN', color: '#f59e0b', icon: ScreenShare },
   { type: 'AI_PROCESSING', label: 'AI PROCESSING', subtitle: 'CORE STEP', color: '#6366f1', icon: Sparkles },
+  { type: 'POST_PROCESSING', label: 'POST PROCESSING', subtitle: 'AUTO EDITING', color: '#9333ea', icon: Wand2 },
   { type: 'RESULT_SCREEN', label: 'RESULT SCREEN', subtitle: 'CORE STEP', color: '#10b981', icon: CheckCircle2 },
   { type: 'GALLERY_SCREEN', label: 'GALLERY SCREEN', subtitle: 'MEDIA VIEW', color: '#ec4899', icon: ImageIcon },
   { type: 'PAYMENT_QRIS', label: 'PAYMENT (QRIS)', subtitle: 'TRANSACTION', color: '#22c55e', icon: CreditCard },
@@ -753,8 +758,17 @@ export default function InteractiveFlowPage() {
       ? normalizeConceptSelectionSettings(selectedNode.settings)
       : null;
 
+  const selectedPostProcessingSettings: PostProcessingNodeSettings | null =
+    selectedNode?.type === 'POST_PROCESSING'
+      ? normalizePostProcessingSettings(selectedNode.settings)
+      : null;
+
   const updateSelectedNodeSettings = useCallback(
-    (nextSettings: ConceptSelectionNodeSettings) => {
+    (
+      nextSettings:
+        | ConceptSelectionNodeSettings
+        | PostProcessingNodeSettings
+    ) => {
       if (!selectedNodeId) return;
       setNodes((prev) =>
         prev.map((n) =>
@@ -772,6 +786,25 @@ export default function InteractiveFlowPage() {
     },
     [selectedNodeId]
   );
+
+  const handleTestPostProcessingFlow = useCallback(() => {
+    if (!selectedPostProcessingSettings) return;
+    const steps: string[] = [];
+    if (selectedPostProcessingSettings.beautyEnabled) {
+      steps.push(`Beauty (${selectedPostProcessingSettings.beautySmoothness}%)`);
+    }
+    if (selectedPostProcessingSettings.filtersEnabled) {
+      steps.push(`Filter: ${selectedPostProcessingSettings.activeFilter}`);
+    }
+    if (selectedPostProcessingSettings.postProcEnabled) {
+      steps.push('Auto Tone Polish');
+    }
+    showToast(
+      steps.length > 0
+        ? `Simulasi Post Processing: ${steps.join(' → ')}`
+        : 'Semua efek Post Processing sedang Nonaktif.'
+    );
+  }, [selectedPostProcessingSettings, showToast]);
 
   const selectedCatalogItem = selectedNode
     ? NODE_CATALOG.find((c) => c.type === selectedNode.type)
@@ -1134,6 +1167,29 @@ export default function InteractiveFlowPage() {
                   >
                     {node.subtitle}
                   </span>
+                  {node.type === 'POST_PROCESSING' &&
+                    (() => {
+                      const pp = normalizePostProcessingSettings(node.settings);
+                      const isActive =
+                        pp.beautyEnabled || pp.filtersEnabled || pp.postProcEnabled;
+                      const badgeLabel = !isActive
+                        ? 'Nonaktif'
+                        : pp.postProcEnabled && pp.dropletPath
+                          ? `Aktif: ${pp.dropletPath.split(/[/\\]/).pop()}`
+                          : pp.filtersEnabled
+                            ? `Filter: ${pp.activeFilter}`
+                            : 'Beauty Filter Aktif';
+                      return (
+                        <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#241f31] border border-[#3e3454] text-[9px] text-zinc-200 max-w-full">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              isActive ? 'bg-emerald-400' : 'bg-zinc-500'
+                            }`}
+                          />
+                          <span className="truncate">{badgeLabel}</span>
+                        </div>
+                      );
+                    })()}
                   {!isSupported && (
                     <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[8px] font-bold tracking-wider text-amber-300 uppercase">
                       Skip at Runtime
@@ -1165,6 +1221,17 @@ export default function InteractiveFlowPage() {
               onChange={updateSelectedNodeSettings}
               onReplayAnimation={() => setConceptAnimNonce((n) => n + 1)}
               onDeleteNode={() => handleDeleteNode(selectedNode.id)}
+              onToast={showToast}
+            />
+          ) : selectedNode?.type === 'POST_PROCESSING' &&
+            selectedPostProcessingSettings ? (
+            <PostProcessingSidebar
+              nodeLabel={selectedNode.label}
+              nodeColor={selectedNode.color}
+              settings={selectedPostProcessingSettings}
+              onChange={updateSelectedNodeSettings}
+              onDeleteNode={() => handleDeleteNode(selectedNode.id)}
+              onTestFlow={handleTestPostProcessingFlow}
               onToast={showToast}
             />
           ) : selectedNode && selectedLinkInfo ? (

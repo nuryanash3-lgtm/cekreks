@@ -11,6 +11,7 @@ import {
   Sparkles,
   TriangleAlert,
   Upload,
+  Wand2,
 } from 'lucide-react';
 import CanvasConceptPreview, {
   type PreviewConceptCard,
@@ -30,7 +31,9 @@ import {
   type ConceptSelectionNodeSettings,
   type FlowNode,
   normalizeConceptSelectionSettings,
+  normalizePostProcessingSettings,
 } from '@/lib/interactive-flow-types';
+import { buildPostProcessingPreviewFilterCss } from '@/lib/post-processing-engine';
 
 interface CanvasNodePreviewProps {
   eventCode?: string;
@@ -310,6 +313,62 @@ export default function CanvasNodePreview({
           </div>
           <div className="w-full h-2 rounded-full bg-black/80 border border-white/15 p-0.5">
             <div className="h-full w-[68%] rounded-full bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (nodeType === 'POST_PROCESSING') {
+    const pp = normalizePostProcessingSettings(selectedNode?.settings);
+    const previewFilterCss = buildPostProcessingPreviewFilterCss(pp);
+    const dropletShort = pp.dropletPath
+      ? pp.dropletPath.split(/[/\\]/).pop()
+      : 'Auto Tone Polish';
+    const isAnyEnabled = pp.beautyEnabled || pp.filtersEnabled || pp.postProcEnabled;
+
+    return (
+      <div className="w-full h-full bg-[#09080f] p-2.5 flex flex-col justify-between gap-1.5 relative overflow-hidden">
+        <div className="flex items-center justify-between text-[7px] text-zinc-200 shrink-0">
+          <span className="inline-flex items-center gap-1 font-bold tracking-wider text-purple-300 uppercase">
+            <Wand2 className="w-2.5 h-2.5" />
+            <span>POST PROCESSING</span>
+          </span>
+          <span
+            className={`px-1.5 py-0.5 rounded-full text-[6px] font-bold uppercase ${
+              isAnyEnabled
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+                : 'bg-zinc-700/40 text-zinc-400 border border-white/10'
+            }`}
+          >
+            {isAnyEnabled ? 'AUTO EDIT ON' : 'OFF'}
+          </span>
+        </div>
+
+        <div className="relative flex-1 min-h-0 rounded-xl overflow-hidden border border-purple-500/45 bg-black">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={SAMPLE_CAMERA_PHOTO}
+            alt="Post Processing Preview"
+            style={{ filter: previewFilterCss }}
+            className="w-full h-full object-cover transition-all duration-300"
+          />
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-1.5 flex flex-wrap gap-1">
+            {pp.beautyEnabled && (
+              <span className="px-1.5 py-0.5 rounded bg-purple-600/75 text-[5.5px] font-bold text-white">
+                Beauty {pp.beautySmoothness}%
+              </span>
+            )}
+            {pp.filtersEnabled && (
+              <span className="px-1.5 py-0.5 rounded bg-pink-600/75 text-[5.5px] font-bold text-white">
+                {pp.activeFilter}
+              </span>
+            )}
+            {pp.postProcEnabled && (
+              <span className="px-1.5 py-0.5 rounded bg-blue-600/75 text-[5.5px] font-bold text-white truncate max-w-[110px]">
+                {dropletShort}
+              </span>
+            )}
           </div>
         </div>
       </div>
