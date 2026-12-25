@@ -9,6 +9,7 @@ export type FlowNodeType =
   | "CAMERA_CAPTURE"
   | "SCREEN_KONVENSIONAL"
   | "AI_PROCESSING"
+  | "POST_PROCESSING"
   | "RESULT_SCREEN"
   | "GALLERY_SCREEN"
   | "PAYMENT_QRIS"
@@ -62,6 +63,7 @@ export const SUPPORTED_RUNTIME_NODE_TYPES = new Set<string>([
   "CAMERA_CAPTURE",
   "SCREEN_KONVENSIONAL",
   "AI_PROCESSING",
+  "POST_PROCESSING",
   "RESULT_SCREEN",
   "GALLERY_SCREEN",
 ]);
@@ -534,6 +536,92 @@ export function normalizeConceptSelectionSettings(
   };
 }
 
+export type PostProcessingFilterPreset =
+  | "Warm Vintage"
+  | "B&W Classic"
+  | "Cyber Glow";
+
+export interface PostProcessingNodeSettings {
+  beautyEnabled: boolean;
+  beautyApplyDuringCountdown: boolean;
+  beautySmoothness: number;
+  beautyBrightness: number;
+  beautySharpness: number;
+  filtersEnabled: boolean;
+  activeFilter: PostProcessingFilterPreset;
+  postProcEnabled: boolean;
+  dropletPath: string;
+  triggerApp: string;
+  triggerUrl: string;
+  apiUrl: string;
+  apiPassword: string;
+  apiExampleUrl: string;
+}
+
+export const DEFAULT_POST_PROCESSING_SETTINGS: PostProcessingNodeSettings = {
+  beautyEnabled: true,
+  beautyApplyDuringCountdown: true,
+  beautySmoothness: 65,
+  beautyBrightness: 30,
+  beautySharpness: 45,
+  filtersEnabled: true,
+  activeFilter: "Warm Vintage",
+  postProcEnabled: true,
+  dropletPath: "Droplet_Efek_Konvensional.exe",
+  triggerApp: "",
+  triggerUrl: "",
+  apiUrl: "http://localhost:1500/api/[action]?password=[password]",
+  apiPassword: "4UfhKpT3dXsXTaZ",
+  apiExampleUrl: "http://localhost:1500/api/start?mode=print&password=4UfhKpT3dXsXTaZ",
+};
+
+export function normalizePostProcessingSettings(
+  raw: unknown
+): PostProcessingNodeSettings {
+  const def = DEFAULT_POST_PROCESSING_SETTINGS;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ...def };
+  }
+  const obj = raw as Record<string, unknown>;
+  const boolVal = (v: unknown, fb: boolean) =>
+    typeof v === "boolean" ? v : fb;
+  const numRange = (v: unknown, min: number, max: number, fb: number) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fb;
+    return Math.min(max, Math.max(min, Math.round(n)));
+  };
+  const strVal = (v: unknown, fb: string, maxLen = 300) =>
+    typeof v === "string" ? v.trim().slice(0, maxLen) : fb;
+
+  return {
+    beautyEnabled: boolVal(obj.beautyEnabled, def.beautyEnabled),
+    beautyApplyDuringCountdown: boolVal(
+      obj.beautyApplyDuringCountdown,
+      def.beautyApplyDuringCountdown
+    ),
+    beautySmoothness: numRange(obj.beautySmoothness, 0, 100, def.beautySmoothness),
+    beautyBrightness: numRange(obj.beautyBrightness, 0, 100, def.beautyBrightness),
+    beautySharpness: numRange(obj.beautySharpness, 0, 100, def.beautySharpness),
+    filtersEnabled: boolVal(obj.filtersEnabled, def.filtersEnabled),
+    activeFilter: (
+      ["Warm Vintage", "B&W Classic", "Cyber Glow"] as const
+    ).includes(obj.activeFilter as PostProcessingFilterPreset)
+      ? (obj.activeFilter as PostProcessingFilterPreset)
+      : def.activeFilter,
+    postProcEnabled: boolVal(obj.postProcEnabled, def.postProcEnabled),
+    dropletPath:
+      typeof obj.dropletPath === "string"
+        ? obj.dropletPath.trim().slice(0, 300)
+        : def.dropletPath,
+    triggerApp: strVal(obj.triggerApp, def.triggerApp, 300),
+    triggerUrl: strVal(obj.triggerUrl, def.triggerUrl, 300),
+    apiUrl: strVal(obj.apiUrl, def.apiUrl, 300) || def.apiUrl,
+    apiPassword: strVal(obj.apiPassword, def.apiPassword, 120) || def.apiPassword,
+    apiExampleUrl:
+      strVal(obj.apiExampleUrl, def.apiExampleUrl, 300) || def.apiExampleUrl,
+  };
+}
+
 export interface NodeSettingsLinkInfo {
   label: string;
   description: string;
@@ -597,6 +685,14 @@ export function getNodeSettingsLinkInfo(nodeType: string): NodeSettingsLinkInfo 
         description:
           "Menampilkan loading bar & persentase proses AI default sebelum Result Screen. Pengaturan model AI ada di menu Image Model Settings.",
         hrefSuffix: "?menu=model",
+        isSupportedAtRuntime: true,
+      };
+    case "POST_PROCESSING":
+      return {
+        label: "Atur di Sidebar Kanan",
+        description:
+          "Node Post Processing menjalankan editing otomatis langsung di Webapp (Beauty Filter, Preset Filter/LUT, Droplet/Auto Engine, Triggers, dan API). Semua pengaturan dikonfigurasi langsung di sidebar kanan Interactive Flow.",
+        hrefSuffix: null,
         isSupportedAtRuntime: true,
       };
     case "GALLERY_SCREEN":
