@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
   Clock,
   Download,
@@ -42,6 +43,9 @@ interface ResultScreenViewProps {
   printConfig?: PrintSettingsConfig;
   autoResetSeconds?: number | null;
   regenCount?: number;
+  saveStatus?: 'idle' | 'saving' | 'saved' | 'error';
+  saveError?: string | null;
+  onRetrySave?: () => void;
   onRegenerate?: () => Promise<void> | void;
   onRetake?: () => void;
   onFinishSession: () => void;
@@ -60,6 +64,9 @@ export default function ResultScreenView({
   printConfig = DEFAULT_PRINT_SETTINGS_CONFIG,
   autoResetSeconds = null,
   regenCount = 0,
+  saveStatus = 'idle',
+  saveError = null,
+  onRetrySave,
   onRegenerate,
   onRetake,
   onFinishSession,
@@ -515,9 +522,17 @@ export default function ResultScreenView({
   return (
     <section className="w-full max-w-[96vw] flex flex-col items-center justify-center text-center gap-2.5 sm:gap-3">
       <div className="space-y-0.5">
-        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-tech font-bold tracking-widest uppercase">
-          <CheckCircle2 className="w-3 h-3" />
-          <span>RESULT READY</span>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-tech font-bold tracking-widest uppercase">
+            <CheckCircle2 className="w-3 h-3" />
+            <span>RESULT READY</span>
+          </div>
+          {saveStatus === 'saving' && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/40 text-purple-200 text-[10px] font-tech font-bold tracking-widest uppercase">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              <span>Menyimpan ke galeri...</span>
+            </div>
+          )}
         </div>
         <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold font-tech tracking-wider neon-text-purple uppercase leading-tight">
           YOUR PHOTO RESULT
@@ -657,6 +672,26 @@ export default function ResultScreenView({
               <img src={shot} alt={`Shot ${idx + 1}`} className="w-full h-full object-cover" />
             </button>
           ))}
+        </div>
+      )}
+
+      {saveStatus === 'error' && (
+        <div className="max-w-md w-full px-3.5 py-2 rounded-xl bg-red-950/85 border border-red-500/50 text-xs text-red-200 flex items-center justify-between gap-3 text-left">
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <span className="break-words">
+              {saveError || 'Gagal menyimpan foto ke galeri.'}
+            </span>
+          </div>
+          {onRetrySave && (
+            <button
+              type="button"
+              onClick={onRetrySave}
+              className="shrink-0 px-2.5 py-1 rounded-lg bg-red-500/25 hover:bg-red-500/40 border border-red-400/40 text-[11px] font-tech font-bold uppercase tracking-wider text-red-100 cursor-pointer transition"
+            >
+              Simpan Ulang
+            </button>
+          )}
         </div>
       )}
 

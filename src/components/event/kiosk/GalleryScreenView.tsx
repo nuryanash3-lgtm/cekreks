@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Download,
   Eye,
   Loader2,
@@ -35,6 +36,9 @@ interface GalleryScreenViewProps {
   eventTitle?: string;
   photos: GalleryPhotoItem[];
   isLoading?: boolean;
+  saveStatus?: 'idle' | 'saving' | 'saved' | 'error';
+  saveError?: string | null;
+  onRetrySave?: () => void;
   outputConfig: EventOutputConfig;
   guestConfig?: GuestDownloadConfig;
   printConfig?: PrintSettingsConfig;
@@ -55,6 +59,9 @@ export default function GalleryScreenView({
   eventTitle = 'CEKREKS EVENT',
   photos,
   isLoading = false,
+  saveStatus = 'idle',
+  saveError = null,
+  onRetrySave,
   outputConfig,
   guestConfig = DEFAULT_GUEST_DOWNLOAD_CONFIG,
   printConfig = DEFAULT_PRINT_SETTINGS_CONFIG,
@@ -445,6 +452,33 @@ export default function GalleryScreenView({
           <span>NEW PHOTO</span>
         </button>
       </div>
+
+      {saveStatus === 'saving' && (
+        <div className="mb-4 px-4 py-2.5 rounded-xl bg-purple-950/75 border border-purple-500/40 text-xs font-tech tracking-wider text-purple-200 flex items-center gap-2.5 uppercase">
+          <Loader2 className="w-4 h-4 animate-spin text-purple-300 shrink-0" />
+          <span>Menyimpan foto terbaru ke galeri...</span>
+        </div>
+      )}
+
+      {saveStatus === 'error' && (
+        <div className="mb-4 px-4 py-2.5 rounded-xl bg-red-950/80 border border-red-500/50 text-xs text-red-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+            <span className="break-words">
+              {saveError || 'Gagal menyimpan foto terbaru ke galeri.'}
+            </span>
+          </div>
+          {onRetrySave && (
+            <button
+              type="button"
+              onClick={onRetrySave}
+              className="px-3 py-1 rounded-lg bg-red-500/25 hover:bg-red-500/40 border border-red-400/40 text-[11px] font-tech font-bold uppercase tracking-wider text-red-100 cursor-pointer transition"
+            >
+              Simpan Ulang
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Scrollable Photo Grid Container */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-h-[64vh] overflow-y-auto pr-2.5 gallery-custom-scrollbar pb-4">

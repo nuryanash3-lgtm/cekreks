@@ -17,13 +17,15 @@ import {
 } from "@/lib/booth-composite";
 import { authorizeEventAccess, isValidUuid } from "@/lib/event-api-auth";
 import {
+  createPresignedEventMediaUpload,
   deleteEventMediaByKeyOrUrl,
+  MAX_BOOTH_IMAGE_BYTES,
   saveEventMediaFile,
   StorageConfigError,
   StorageReadOnlyError,
+  verifyUploadedEventMediaInR2,
 } from "@/lib/media-storage";
 
-const MAX_BOOTH_IMAGE_BYTES = 15 * 1024 * 1024;
 const DATA_IMAGE_REGEX = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([a-z0-9+/=]+)$/i;
 
 function generateSessionCode(eventCode: string): string {
@@ -236,6 +238,9 @@ export async function POST(
     }
 
     const body = (await req.json().catch(() => null)) as {
+      action?: unknown;
+      result?: { mimeType?: unknown; sizeBytes?: unknown } | null;
+      original?: { mimeType?: unknown; sizeBytes?: unknown } | null;
       sessionId?: unknown;
       conceptId?: unknown;
       conceptTitle?: unknown;
@@ -243,6 +248,8 @@ export async function POST(
       renderDurationMs?: unknown;
       resultImage?: unknown;
       originalImage?: unknown;
+      resultObjectKey?: unknown;
+      originalObjectKey?: unknown;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -252,15 +259,117 @@ export async function POST(
       );
     }
 
+    if (body.action === "presign") {
+      const resultSpec = body.result;
+      if (!resultSpec || typeof resultSpec !== "object") {
+        return NextResponse.json<EventGalleryApiResponse>(
+          { ok: false, error: "Metadata foto hasil wajib diisi untuk presign." },
+          { status: 400 }
+        );
+      }
+
+      const resultMime =
+        typeof resultSpec.mimeType === "string"
+          ? resultSpec.mimeType.trim().toLowerCase()
+          : "";
+      const resultSize = Number(resultSpec.sizeBytes);
+      if (!resultMime || !Number.isFinite(resultSize) || resultSize <= 0) {
+        return NextResponse.json<EventGalleryApiResponse>(
+          { ok: false, error: "Tipe dan ukuran foto hasil tidak valid." },
+          { status: 400 }
+        );
+      }
+
+      let presignedResult;
+      try {
+        presignedResult = await createPresignedEventMediaUpload({
+          eventCode: auth.event.code,
+          mimeType: resultMime,
+          sizeBytes: resultSize,
+          expectedKind: "image",
+          prefix: "photo",
+          maxImageBytes: MAX_BOOTH_IMAGE_BYTES,
+        });
+      } catch (err) {
+        if (err instanceof StorageConfigError) throw err;
+        return NextResponse.json<EventGalleryApiResponse>(
+          {
+            ok: false,
+            error:
+              err instanceof Error
+                ? err.message
+                : "Metadata foto hasil tidak valid.",
+          },
+          { status: 400 }
+        );
+      }
+
+      let presignedOriginal;
+      if (body.original && typeof body.original === "object") {
+        const origMime =
+          typeof body.original.mimeType === "string"
+            ? body.original.mimeType.trim().toLowerCase()
+            : "";
+        const origSize = Number(body.original.sizeBytes);
+        if (origMime && Number.isFinite(origSize) && origSize > 0) {
+          try {
+            presignedOriginal = await createPresignedEventMediaUpload({
+              eventCode: auth.event.code,
+              mimeType: origMime,
+              sizeBytes: origSize,
+              expectedKind: "image",
+              prefix: "original",
+              maxImageBytes: MAX_BOOTH_IMAGE_BYTES,
+            });
+          } catch (err) {
+            if (err instanceof StorageConfigError) throw err;
+            console.warn("Skipping presign for original booth image:", err);
+          }
+        }
+      }
+
+      return NextResponse.json<EventGalleryApiResponse>({
+        ok: true,
+        presigned: {
+          result: {
+            uploadUrl: presignedResult.uploadUrl,
+            publicUrl: presignedResult.publicUrl,
+            objectKey: presignedResult.objectKey,
+            fileName: presignedResult.fileName,
+            mimeType: presignedResult.mimeType,
+            expiresInSeconds: presignedResult.expiresInSeconds,
+          },
+          ...(presignedOriginal
+            ? {
+                original: {
+                  uploadUrl: presignedOriginal.uploadUrl,
+                  publicUrl: presignedOriginal.publicUrl,
+                  objectKey: presignedOriginal.objectKey,
+                  fileName: presignedOriginal.fileName,
+                  mimeType: presignedOriginal.mimeType,
+                  expiresInSeconds: presignedOriginal.expiresInSeconds,
+                },
+              }
+            : {}),
+        },
+      });
+    }
+
+    const rawResultObjectKey =
+      typeof body.resultObjectKey === "string" ? body.resultObjectKey.trim() : "";
     const rawResultImage =
       typeof body.resultImage === "string" ? body.resultImage.trim() : "";
-    if (!rawResultImage) {
+    if (!rawResultObjectKey && !rawResultImage) {
       return NextResponse.json<EventGalleryApiResponse>(
         { ok: false, error: "Gambar hasil foto wajib diisi." },
         { status: 400 }
       );
     }
 
+    const rawOriginalObjectKey =
+      typeof body.originalObjectKey === "string"
+        ? body.originalObjectKey.trim()
+        : "";
     const rawOriginalImage =
       typeof body.originalImage === "string" ? body.originalImage.trim() : "";
 
@@ -319,21 +428,49 @@ export async function POST(
       resolvedConceptId = conceptRow?.id ?? null;
     }
 
-    const savedResult = await persistBoothImageInput({
-      eventCode: auth.event.code,
-      rawImage: rawResultImage,
-      prefix: "photo",
-    });
+    const savedResult = rawResultObjectKey
+      ? await verifyUploadedEventMediaInR2({
+          eventCode: auth.event.code,
+          objectKey: rawResultObjectKey,
+          expectedKind: "image",
+          expectedPrefix: "photo",
+          maxImageBytes: MAX_BOOTH_IMAGE_BYTES,
+        }).then((verified) => ({
+          url: verified.url,
+          storageKey: verified.objectKey,
+          fileName: verified.fileName,
+          mimeType: verified.mimeType,
+          sizeBytes: verified.sizeBytes,
+        }))
+      : await persistBoothImageInput({
+          eventCode: auth.event.code,
+          rawImage: rawResultImage,
+          prefix: "photo",
+        });
 
     let savedOriginal: Awaited<ReturnType<typeof persistBoothImageInput>> | null =
       null;
-    if (!existingSession && rawOriginalImage) {
+    if (!existingSession && (rawOriginalObjectKey || rawOriginalImage)) {
       try {
-        savedOriginal = await persistBoothImageInput({
-          eventCode: auth.event.code,
-          rawImage: rawOriginalImage,
-          prefix: "original",
-        });
+        savedOriginal = rawOriginalObjectKey
+          ? await verifyUploadedEventMediaInR2({
+              eventCode: auth.event.code,
+              objectKey: rawOriginalObjectKey,
+              expectedKind: "image",
+              expectedPrefix: "original",
+              maxImageBytes: MAX_BOOTH_IMAGE_BYTES,
+            }).then((verified) => ({
+              url: verified.url,
+              storageKey: verified.objectKey,
+              fileName: verified.fileName,
+              mimeType: verified.mimeType,
+              sizeBytes: verified.sizeBytes,
+            }))
+          : await persistBoothImageInput({
+              eventCode: auth.event.code,
+              rawImage: rawOriginalImage,
+              prefix: "original",
+            });
       } catch (origErr) {
         console.warn("Failed to persist original booth image:", origErr);
       }

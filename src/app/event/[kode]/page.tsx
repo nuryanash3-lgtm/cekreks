@@ -87,10 +87,8 @@ import {
   type EventGalleryApiResponse,
   type GalleryPhotoItem,
 } from '@/lib/booth-composite';
-import {
-  blobToDataUrl,
-  deleteAgentPhoto,
-} from '@/lib/camera/agent-client';
+import { deleteAgentPhoto } from '@/lib/camera/agent-client';
+import { saveGalleryResultViaPresignedR2 } from '@/lib/client-media-upload';
 import { loadAgentConnectionConfig } from '@/lib/camera/types';
 import { useCameraController } from '@/lib/camera/use-camera-controller';
 
@@ -236,6 +234,10 @@ export default function PhotoboothLaunchingPage() {
   const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhotoItem[]>([]);
   const [isLoadingGallery, setIsLoadingGallery] = useState<boolean>(true);
   const [isGalleryPreviewOpen, setIsGalleryPreviewOpen] = useState<boolean>(false);
+  const [gallerySaveStatus, setGallerySaveStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle');
+  const [gallerySaveError, setGallerySaveError] = useState<string | null>(null);
 
   // --- REFS ---
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -243,6 +245,18 @@ export default function PhotoboothLaunchingPage() {
   const countdownTimerRef = useRef<NodeJS.Timeout | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const settingsMenuRef = useRef<HTMLDivElement | null>(null);
+  const flowSessionSeqRef = useRef<number>(0);
+  const lastSaveParamsRef = useRef<{
+    resultImageUrl: string;
+    shots?: string[];
+    originalImageUrl?: string | null;
+    conceptId?: string | null;
+    conceptTitle: string;
+    sessionId?: string | null;
+    renderDurationMs?: number;
+    includeOverlay?: boolean;
+    agentPhotoIds?: string[];
+  } | null>(null);
 
   const safeConcepts = concepts.length > 0 ? concepts : DEFAULT_CONCEPTS;
   const activeConcept =
@@ -641,6 +655,10 @@ export default function PhotoboothLaunchingPage() {
     setResultRegenCount(0);
     setActiveResultSessionId(null);
     setSavedResultCloudUrl(null);
+    flowSessionSeqRef.current += 1;
+    setGallerySaveStatus('idle');
+    setGallerySaveError(null);
+    lastSaveParamsRef.current = null;
     setSelectedTemplateOverlay(null);
     setActiveTemplateIndex(0);
     setAiProgress(0);
@@ -882,6 +900,11 @@ export default function PhotoboothLaunchingPage() {
         agentPhotoIds,
       } = params;
 
+      lastSaveParamsRef.current = params;
+      const currentFlowSeq = flowSessionSeqRef.current;
+      setGallerySaveStatus('saving');
+      setGallerySaveError(null);
+
       let uploadableResult = resultImageUrl;
       try {
         uploadableResult = await compositeOutputImage({
@@ -897,65 +920,21 @@ export default function PhotoboothLaunchingPage() {
         console.warn('Composite before DB save fell back to raw image:', err);
       }
 
-      let resolvedOriginalImage = originalImageUrl;
-      if (resolvedOriginalImage && resolvedOriginalImage.startsWith('blob:')) {
-        try {
-          const blob = await fetch(resolvedOriginalImage).then((r) => r.blob());
-          resolvedOriginalImage = await blobToDataUrl(blob);
-        } catch {
-          resolvedOriginalImage = null;
-        }
-      }
-
-      const tempId = sessionId || `temp-${Date.now()}`;
-      const optimisticItem: GalleryPhotoItem = {
-        id: tempId,
-        sessionId: tempId,
-        sessionCode: `${kode}-SAVING`,
-        title: conceptTitle,
-        conceptId,
-        createdAt: new Date().toISOString(),
-        timestamp: 'JUST NOW',
-        aiImage: uploadableResult,
-        originalImage: originalImageUrl,
-        regenVariants: [uploadableResult],
-        featured: true,
-      };
-
-      setGalleryPhotos((prev) => {
-        const rest = prev
-          .filter((item) => item.id !== tempId && item.sessionId !== tempId)
-          .map((item) => ({ ...item, featured: false }));
-        return [optimisticItem, ...rest];
-      });
-
       try {
-        const res = await fetch(
-          `/api/events/${encodeURIComponent(kode)}/gallery`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              ...(sessionId ? { sessionId } : {}),
-              ...(conceptId ? { conceptId } : {}),
-              conceptTitle,
-              aiModelUsed: conceptTitle,
-              ...(typeof renderDurationMs === 'number' ? { renderDurationMs } : {}),
-              resultImage: uploadableResult,
-              ...(!sessionId && resolvedOriginalImage
-                ? { originalImage: resolvedOriginalImage }
-                : {}),
-            }),
-          }
-        );
+        const data = await saveGalleryResultViaPresignedR2({
+          eventCode: kode,
+          resultImageUrl: uploadableResult,
+          originalImageUrl,
+          sessionId,
+          conceptId,
+          conceptTitle,
+          aiModelUsed: conceptTitle,
+          renderDurationMs,
+        });
 
-        const data = (await res.json().catch(() => null)) as
-          | EventGalleryApiResponse
-          | null;
-
-        if (!res.ok || !data?.ok || !data.item) {
-          console.error('Gagal menyimpan hasil foto ke database:', data?.error);
-          return null;
+        const savedItem = data.item;
+        if (!savedItem) {
+          throw new Error(data.error || 'Gagal menyimpan hasil foto ke galeri.');
         }
 
         if (agentPhotoIds && agentPhotoIds.length > 0) {
@@ -969,28 +948,45 @@ export default function PhotoboothLaunchingPage() {
           }
         }
 
-        const savedItem = data.item;
-        setActiveResultSessionId(savedItem.sessionId);
-        setSavedResultCloudUrl(savedItem.aiImage);
         setGalleryPhotos((prev) => {
           const rest = prev
             .filter(
               (item) =>
-                item.id !== tempId &&
                 item.id !== savedItem.id &&
                 item.sessionId !== savedItem.sessionId
             )
             .map((item) => ({ ...item, featured: false }));
           return [{ ...savedItem, featured: true }, ...rest];
         });
+
+        if (flowSessionSeqRef.current === currentFlowSeq) {
+          setActiveResultSessionId(savedItem.sessionId);
+          setSavedResultCloudUrl(savedItem.aiImage);
+          setGallerySaveStatus('saved');
+          setGallerySaveError(null);
+        }
         return savedItem;
       } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Gagal menyimpan hasil foto ke galeri.';
         console.error('Error saving booth result to DB:', err);
+        if (flowSessionSeqRef.current === currentFlowSeq) {
+          setGallerySaveStatus('error');
+          setGallerySaveError(message);
+        }
         return null;
       }
     },
     [kode, effectiveOutputConfig]
   );
+
+  const retryLastBoothSave = useCallback(() => {
+    const lastParams = lastSaveParamsRef.current;
+    if (!lastParams || gallerySaveStatus === 'saving') return;
+    void saveBoothResultToDb(lastParams);
+  }, [gallerySaveStatus, saveBoothResultToDb]);
 
   // --- AI PROCESSING NODE EFFECT (Loading Bar + Persentase Default) ---
   const isAiProcessingActive =
@@ -1220,6 +1216,10 @@ export default function PhotoboothLaunchingPage() {
     setResultRegenCount(0);
     setActiveResultSessionId(null);
     setSavedResultCloudUrl(null);
+    flowSessionSeqRef.current += 1;
+    setGallerySaveStatus('idle');
+    setGallerySaveError(null);
+    lastSaveParamsRef.current = null;
     const nextNode = activeNodeId
       ? resolveNextExecutableNode(activeNodeId, flowNodes, flowEdges)
       : null;
@@ -1272,6 +1272,10 @@ export default function PhotoboothLaunchingPage() {
     setResultRegenCount(0);
     setActiveResultSessionId(null);
     setSavedResultCloudUrl(null);
+    flowSessionSeqRef.current += 1;
+    setGallerySaveStatus('idle');
+    setGallerySaveError(null);
+    lastSaveParamsRef.current = null;
     setResultCapturedShots(shots);
     setResultPhotoUrl(primaryPhoto);
     setPendingAgentPhotoIds(agentPhotoIds ?? []);
@@ -2263,6 +2267,9 @@ export default function PhotoboothLaunchingPage() {
             eventTitle={eventTitle}
             photos={galleryPhotos}
             isLoading={isLoadingGallery}
+            saveStatus={gallerySaveStatus}
+            saveError={gallerySaveError}
+            onRetrySave={retryLastBoothSave}
             outputConfig={outputConfig}
             guestConfig={guestConfig}
             printConfig={printConfig}
@@ -3115,6 +3122,9 @@ export default function PhotoboothLaunchingPage() {
               launchConfig.autoReset ? launchConfig.autoResetSeconds : null
             }
             regenCount={resultRegenCount}
+            saveStatus={gallerySaveStatus}
+            saveError={gallerySaveError}
+            onRetrySave={retryLastBoothSave}
             onRegenerate={handleRegenerateResult}
             onRetake={
               retakeCaptureNode

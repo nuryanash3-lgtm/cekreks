@@ -1,3 +1,4 @@
+import type { EventGalleryApiResponse } from "@/lib/booth-composite";
 import type {
   PresignedEventMediaResponse,
   UploadedEventMediaResponse,
@@ -148,6 +149,210 @@ export async function uploadEventImageToR2(
     ...options,
     kind: "image",
   });
+}
+
+function normalizeBoothImageMime(
+  mimeType: string
+): "image/jpeg" | "image/png" | "image/webp" {
+  const normalized = mimeType.trim().toLowerCase();
+  if (normalized === "image/png") return "image/png";
+  if (normalized === "image/webp") return "image/webp";
+  return "image/jpeg";
+}
+
+async function resolveUploadableImageBlob(
+  sourceUrl: string
+): Promise<Blob | null> {
+  const trimmed = sourceUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("data:")) {
+    if (!trimmed.includes(";base64,")) return null;
+    const blob = dataUrlToBlob(trimmed);
+    const mimeType = normalizeBoothImageMime(blob.type);
+    return blob.type === mimeType
+      ? blob
+      : new Blob([blob], { type: mimeType });
+  }
+  if (trimmed.startsWith("blob:")) {
+    const res = await fetch(trimmed);
+    if (!res.ok) {
+      throw new Error("Gagal membaca data foto dari memori browser.");
+    }
+    const blob = await res.blob();
+    const mimeType = normalizeBoothImageMime(blob.type);
+    return blob.type === mimeType
+      ? blob
+      : new Blob([blob], { type: mimeType });
+  }
+  return null;
+}
+
+async function putBlobToPresignedR2(
+  uploadUrl: string,
+  mimeType: string,
+  blob: Blob
+): Promise<void> {
+  const res = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": mimeType },
+    body: blob,
+  });
+  if (!res.ok) {
+    throw new Error(
+      `Gagal mengunggah foto ke Cloudflare R2 (HTTP ${res.status}).`
+    );
+  }
+}
+
+export interface SaveGalleryResultPayload {
+  eventCode: string;
+  resultImageUrl: string;
+  originalImageUrl?: string | null;
+  sessionId?: string | null;
+  conceptId?: string | null;
+  conceptTitle: string;
+  aiModelUsed?: string;
+  renderDurationMs?: number;
+}
+
+/**
+ * Saves a finished booth result (and optional primary original photo) to R2 via
+ * presigned PUT URLs so large DSLR files bypass serverless JSON body limits,
+ * then records the session & media metadata in PostgreSQL.
+ */
+export async function saveGalleryResultViaPresignedR2(
+  params: SaveGalleryResultPayload
+): Promise<EventGalleryApiResponse> {
+  const {
+    eventCode,
+    resultImageUrl,
+    originalImageUrl = null,
+    sessionId = null,
+    conceptId = null,
+    conceptTitle,
+    aiModelUsed = conceptTitle,
+    renderDurationMs,
+  } = params;
+
+  const endpoint = `/api/events/${encodeURIComponent(eventCode)}/gallery`;
+
+  const resultBlob = await resolveUploadableImageBlob(resultImageUrl);
+  let originalBlob: Blob | null = null;
+  if (!sessionId && originalImageUrl) {
+    try {
+      originalBlob = await resolveUploadableImageBlob(originalImageUrl);
+    } catch {
+      originalBlob = null;
+    }
+  }
+
+  let resultObjectKey: string | null = null;
+  let originalObjectKey: string | null = null;
+
+  if (resultBlob) {
+    const resultMime = normalizeBoothImageMime(resultBlob.type);
+    const origMime = originalBlob
+      ? normalizeBoothImageMime(originalBlob.type)
+      : null;
+
+    const presignRes = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "presign",
+        result: {
+          mimeType: resultMime,
+          sizeBytes: resultBlob.size,
+        },
+        ...(originalBlob && origMime
+          ? {
+              original: {
+                mimeType: origMime,
+                sizeBytes: originalBlob.size,
+              },
+            }
+          : {}),
+      }),
+    });
+
+    const presignData = (await presignRes.json().catch(() => null)) as
+      | EventGalleryApiResponse
+      | null;
+
+    if (!presignRes.ok || !presignData?.ok || !presignData.presigned?.result) {
+      throw new Error(
+        presignData?.error ||
+          `Gagal menyiapkan upload ke Cloudflare R2 (HTTP ${presignRes.status}).`
+      );
+    }
+
+    const resultTarget = presignData.presigned.result;
+    const origTarget = presignData.presigned.original;
+
+    const uploadTasks: Promise<void>[] = [
+      putBlobToPresignedR2(
+        resultTarget.uploadUrl,
+        resultTarget.mimeType,
+        resultBlob
+      ).then(() => {
+        resultObjectKey = resultTarget.objectKey;
+      }),
+    ];
+
+    if (origTarget && originalBlob) {
+      uploadTasks.push(
+        putBlobToPresignedR2(
+          origTarget.uploadUrl,
+          origTarget.mimeType,
+          originalBlob
+        )
+          .then(() => {
+            originalObjectKey = origTarget.objectKey;
+          })
+          .catch((origErr) => {
+            console.warn(
+              "Gagal upload foto original ke R2, lanjut simpan hasil utama:",
+              origErr
+            );
+          })
+      );
+    }
+
+    await Promise.all(uploadTasks);
+  }
+
+  const saveRes = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...(sessionId ? { sessionId } : {}),
+      ...(conceptId ? { conceptId } : {}),
+      conceptTitle,
+      aiModelUsed,
+      ...(typeof renderDurationMs === "number" ? { renderDurationMs } : {}),
+      ...(resultObjectKey
+        ? { resultObjectKey }
+        : { resultImage: resultImageUrl }),
+      ...(!sessionId && originalObjectKey
+        ? { originalObjectKey }
+        : !sessionId && originalImageUrl && !originalBlob
+          ? { originalImage: originalImageUrl }
+          : {}),
+    }),
+  });
+
+  const saveData = (await saveRes.json().catch(() => null)) as
+    | EventGalleryApiResponse
+    | null;
+
+  if (!saveRes.ok || !saveData?.ok || !saveData.item) {
+    throw new Error(
+      saveData?.error ||
+        `Gagal menyimpan hasil foto ke galeri (HTTP ${saveRes.status}).`
+    );
+  }
+
+  return saveData;
 }
 
 /**
