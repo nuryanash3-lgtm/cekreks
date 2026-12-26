@@ -13,6 +13,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_BOOTH_IMAGE_BYTES = 15 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 8 * 1024 * 1024;
 export const PRESIGNED_UPLOAD_TTL_SECONDS = 120;
 
@@ -206,6 +207,7 @@ export async function createPresignedEventMediaUpload(params: {
   sizeBytes: number;
   expectedKind?: "image" | "video";
   prefix?: MediaFilePrefix;
+  maxImageBytes?: number;
 }): Promise<{
   uploadUrl: string;
   publicUrl: string;
@@ -220,7 +222,8 @@ export async function createPresignedEventMediaUpload(params: {
   const { backgroundType, ext } = resolveValidatedMedia(
     normalizedMime,
     params.sizeBytes,
-    params.expectedKind
+    params.expectedKind,
+    params.maxImageBytes
   );
 
   const config = getR2Config();
@@ -258,6 +261,8 @@ export async function verifyUploadedEventMediaInR2(params: {
   eventCode: string;
   objectKey: string;
   expectedKind?: "image" | "video";
+  expectedPrefix?: MediaFilePrefix;
+  maxImageBytes?: number;
 }): Promise<{
   url: string;
   objectKey: string;
@@ -277,6 +282,12 @@ export async function verifyUploadedEventMediaInR2(params: {
   const fileName = trimmedKey.slice(expectedPrefix.length);
   if (!SAFE_MEDIA_FILENAME_REGEX.test(fileName)) {
     throw new Error("Nama file media tidak valid.");
+  }
+  if (
+    params.expectedPrefix &&
+    !fileName.startsWith(`${params.expectedPrefix}-`)
+  ) {
+    throw new Error("Prefix file media tidak sesuai.");
   }
 
   const config = getR2Config();
@@ -301,7 +312,8 @@ export async function verifyUploadedEventMediaInR2(params: {
     const { backgroundType } = resolveValidatedMedia(
       mimeType,
       sizeBytes,
-      params.expectedKind
+      params.expectedKind,
+      params.maxImageBytes
     );
 
     return {

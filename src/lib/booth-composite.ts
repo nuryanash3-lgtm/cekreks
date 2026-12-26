@@ -14,11 +14,24 @@ export interface GalleryPhotoItem {
   featured?: boolean;
 }
 
+export interface GalleryPresignedUploadTarget {
+  uploadUrl: string;
+  publicUrl: string;
+  objectKey: string;
+  fileName: string;
+  mimeType: string;
+  expiresInSeconds: number;
+}
+
 export interface EventGalleryApiResponse {
   ok: boolean;
   error?: string;
   items?: GalleryPhotoItem[];
   item?: GalleryPhotoItem;
+  presigned?: {
+    result?: GalleryPresignedUploadTarget;
+    original?: GalleryPresignedUploadTarget;
+  };
 }
 
 function loadHtmlImage(
