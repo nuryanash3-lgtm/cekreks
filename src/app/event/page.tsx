@@ -7,6 +7,7 @@ import {
   Database, Trash2, Coins, Key, CheckCircle2, X, LogOut, AlertTriangle,
   User2, Loader2
 } from 'lucide-react';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 
 interface EventApiRecord {
   id: string;
@@ -569,87 +570,34 @@ export default function EventDashboardPage() {
       )}
 
       {/* MODAL KONFIRMASI HAPUS EVENT */}
-      {eventToDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
-          onClick={() => {
-            if (!isDeletingEvent) setEventToDelete(null);
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-event-modal-title"
-            className="bg-[#0d0b14] border border-rose-500/30 w-full max-w-md rounded-2xl p-6 shadow-[0_0_40px_rgba(244,63,94,0.2)] relative"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between pb-4 mb-4 border-b border-white/10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0">
-                  <Trash2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 id="delete-event-modal-title" className="text-base font-extrabold tracking-wide text-white">
-                    Hapus Event
-                  </h3>
-                  <p className="text-[11px] text-gray-400">
-                    Tindakan ini tidak dapat dibatalkan.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={isDeletingEvent}
-                aria-label="Tutup modal hapus event"
-                onClick={() => setEventToDelete(null)}
-                className="text-gray-400 hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <ConfirmModal
+        isOpen={Boolean(eventToDelete)}
+        onClose={() => setEventToDelete(null)}
+        onConfirm={confirmDeleteEvent}
+        title="Hapus Event"
+        subtitle="Tindakan ini tidak dapat dibatalkan."
+        confirmText="Hapus Event"
+        loadingText="Menghapus..."
+        isLoading={isDeletingEvent}
+        variant="danger"
+        closeAriaLabel="Tutup modal hapus event"
+      >
+        {eventToDelete && (
+          <>
+            <p>
+              Apakah Anda yakin ingin menghapus event{' '}
+              <span className="font-bold text-white uppercase">{eventToDelete.title}</span>?
+            </p>
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#13111c] border border-white/10 flex items-center justify-between">
+              <span className="text-[11px] text-gray-400">Kode Event</span>
+              <span className="font-mono font-bold text-rose-400 tracking-wider">{eventToDelete.code}</span>
             </div>
-
-            <div className="space-y-3 text-xs text-gray-300 leading-relaxed mb-6">
-              <p>
-                Apakah Anda yakin ingin menghapus event{' '}
-                <span className="font-bold text-white uppercase">{eventToDelete.title}</span>?
-              </p>
-              <div className="px-3.5 py-2.5 rounded-xl bg-[#13111c] border border-white/10 flex items-center justify-between">
-                <span className="text-[11px] text-gray-400">Kode Event</span>
-                <span className="font-mono font-bold text-rose-400 tracking-wider">{eventToDelete.code}</span>
-              </div>
-              <p className="text-[11px] text-gray-400">
-                Semua pengaturan dan data terkait event ini akan dihapus permanen.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
-              <button
-                type="button"
-                disabled={isDeletingEvent}
-                onClick={() => setEventToDelete(null)}
-                className="px-5 py-2.5 text-xs font-bold uppercase bg-[#13111c] border border-white/10 hover:border-white/30 rounded-xl text-gray-300 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={isDeletingEvent}
-                onClick={confirmDeleteEvent}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white rounded-xl shadow-[0_0_15px_rgba(244,63,94,0.35)] transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {isDeletingEvent ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Menghapus...</span>
-                  </>
-                ) : (
-                  <span>Hapus Event</span>
-                )}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+            <p className="text-[11px] text-gray-400">
+              Semua pengaturan dan data terkait event ini akan dihapus permanen.
+            </p>
+          </>
+        )}
+      </ConfirmModal>
 
       {/* MODAL BUAT EVENT BARU */}
       {isModalOpen && (
