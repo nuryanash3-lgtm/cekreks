@@ -121,6 +121,30 @@ export const eventConcepts = pgTable("event_concepts", {
 });
 
 /**
+ * Global master AI concept templates managed by admin and available in booth Load Templates.
+ */
+export const masterConcepts = pgTable("master_concepts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  subtitle: text("subtitle").notNull().default("TEMPLATE CONCEPT"),
+  tag: text("tag").notNull().default("GLOBAL PRE-READY"),
+  thumbnailUrl: text("thumbnail_url").notNull(),
+  referenceImagesJson: jsonb("reference_images_json")
+    .$type<string[]>()
+    .notNull()
+    .default([]),
+  prompt: text("prompt").notNull().default(""),
+  modelOverride: text("model_override").notNull().default("default"),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdBy: uuid("created_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Frame / overlay canvas templates linked to an event and/or owner.
  */
 export const overlayTemplates = pgTable("overlay_templates", {
@@ -362,6 +386,8 @@ export type EventSetting = typeof eventSettings.$inferSelect;
 export type NewEventSetting = typeof eventSettings.$inferInsert;
 export type EventConcept = typeof eventConcepts.$inferSelect;
 export type NewEventConcept = typeof eventConcepts.$inferInsert;
+export type MasterConcept = typeof masterConcepts.$inferSelect;
+export type NewMasterConcept = typeof masterConcepts.$inferInsert;
 export type OverlayTemplate = typeof overlayTemplates.$inferSelect;
 export type NewOverlayTemplate = typeof overlayTemplates.$inferInsert;
 export type InteractiveFlow = typeof interactiveFlows.$inferSelect;

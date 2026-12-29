@@ -33,15 +33,18 @@ export interface UploadEventImageOptions {
   source?: "upload" | "editor";
 }
 
-/**
- * Uploads an event image or video to Cloudflare R2 using presigned PUT when allowed by CORS,
- * automatically falling back to multipart upload through the API route.
- */
-export async function uploadEventMediaToR2(
-  options: UploadEventMediaOptions
-): Promise<UploadedEventMediaResponse> {
+async function uploadMediaToEndpoint(options: {
+  endpoint: string;
+  file: File | Blob;
+  fileName: string;
+  mimeType: string;
+  kind: "image" | "video";
+  usage: MediaUploadUsage;
+  dimensions?: string;
+  source?: "upload" | "editor";
+}): Promise<UploadedEventMediaResponse> {
   const {
-    eventCode,
+    endpoint,
     file,
     fileName,
     mimeType,
@@ -51,7 +54,6 @@ export async function uploadEventMediaToR2(
     source = "upload",
   } = options;
 
-  const endpoint = `/api/events/${encodeURIComponent(eventCode)}/upload-media`;
   const normalizedMime =
     mimeType.trim().toLowerCase() || (kind === "video" ? "video/mp4" : "image/png");
 
@@ -136,6 +138,44 @@ export async function uploadEventMediaToR2(
   }
 
   return fallbackData;
+}
+
+/**
+ * Uploads an event image or video to Cloudflare R2 using presigned PUT when allowed by CORS,
+ * automatically falling back to multipart upload through the API route.
+ */
+export async function uploadEventMediaToR2(
+  options: UploadEventMediaOptions
+): Promise<UploadedEventMediaResponse> {
+  return uploadMediaToEndpoint({
+    endpoint: `/api/events/${encodeURIComponent(options.eventCode)}/upload-media`,
+    file: options.file,
+    fileName: options.fileName,
+    mimeType: options.mimeType,
+    kind: options.kind,
+    usage: options.usage,
+    dimensions: options.dimensions,
+    source: options.source,
+  });
+}
+
+/**
+ * Uploads an admin master concept image to Cloudflare R2 using presigned PUT
+ * with automatic fallback to multipart upload.
+ */
+export async function uploadAdminConceptImageToR2(options: {
+  file: File | Blob;
+  fileName: string;
+  mimeType: string;
+}): Promise<UploadedEventMediaResponse> {
+  return uploadMediaToEndpoint({
+    endpoint: "/api/admin/concepts/upload",
+    file: options.file,
+    fileName: options.fileName,
+    mimeType: options.mimeType,
+    kind: "image",
+    usage: "concept",
+  });
 }
 
 /**

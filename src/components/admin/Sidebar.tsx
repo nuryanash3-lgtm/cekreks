@@ -9,7 +9,7 @@ import {
   CalendarDays,
   Coins,
   Settings,
-  ExternalLink,
+  Bot,
   ChevronLeft,
   ChevronRight,
   LogOut
@@ -31,6 +31,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed }: SidebarProps) {
     { name: 'Rekapan & Activity Logs', href: '/admin/activity', icon: Settings },
     { name: 'Statistik & Analitik', href: '/admin/statistics', icon: Settings },
     { name: 'Pengaturan Sistem AI', href: '/admin/aisettings', icon: Settings },
+    { name: 'Create Concept AI', href: '/admin/concepts', icon: Bot },
   ];
 
   const handleLogout = async () => {
