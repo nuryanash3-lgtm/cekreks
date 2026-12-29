@@ -198,11 +198,10 @@ function normalizeAndValidateEventCode(eventCode: string): string {
   return normalizedCode;
 }
 
-/**
- * Generates a short-lived Cloudflare R2 presigned PUT URL for direct browser-to-R2 uploads.
- */
-export async function createPresignedEventMediaUpload(params: {
-  eventCode: string;
+const MASTER_CONCEPTS_PREFIX = "uploads/master-concepts/";
+
+async function createPresignedR2UploadForDirectory(params: {
+  directoryPrefix: string;
   mimeType: string;
   sizeBytes: number;
   expectedKind?: "image" | "video";
@@ -217,7 +216,6 @@ export async function createPresignedEventMediaUpload(params: {
   mimeType: string;
   expiresInSeconds: number;
 }> {
-  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
   const normalizedMime = params.mimeType.trim().toLowerCase();
   const { backgroundType, ext } = resolveValidatedMedia(
     normalizedMime,
@@ -231,7 +229,7 @@ export async function createPresignedEventMediaUpload(params: {
 
   const prefix = params.prefix ?? "bg";
   const fileName = `${prefix}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
-  const objectKey = `uploads/events/${normalizedCode}/${fileName}`;
+  const objectKey = `${params.directoryPrefix}${fileName}`;
 
   const uploadUrl = await getSignedUrl(
     client,
@@ -254,15 +252,13 @@ export async function createPresignedEventMediaUpload(params: {
   };
 }
 
-/**
- * Verifies an object uploaded via presigned PUT URL against event prefix, MIME type, and size limits.
- */
-export async function verifyUploadedEventMediaInR2(params: {
-  eventCode: string;
+async function verifyUploadedR2ObjectForDirectory(params: {
+  directoryPrefix: string;
   objectKey: string;
   expectedKind?: "image" | "video";
   expectedPrefix?: MediaFilePrefix;
   maxImageBytes?: number;
+  invalidPrefixMessage: string;
 }): Promise<{
   url: string;
   objectKey: string;
@@ -271,15 +267,12 @@ export async function verifyUploadedEventMediaInR2(params: {
   mimeType: string;
   sizeBytes: number;
 }> {
-  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
-  const expectedPrefix = `uploads/events/${normalizedCode}/`;
   const trimmedKey = params.objectKey.trim();
-
-  if (!trimmedKey.startsWith(expectedPrefix)) {
-    throw new Error("Object key media tidak valid untuk event ini.");
+  if (!trimmedKey.startsWith(params.directoryPrefix)) {
+    throw new Error(params.invalidPrefixMessage);
   }
 
-  const fileName = trimmedKey.slice(expectedPrefix.length);
+  const fileName = trimmedKey.slice(params.directoryPrefix.length);
   if (!SAFE_MEDIA_FILENAME_REGEX.test(fileName)) {
     throw new Error("Nama file media tidak valid.");
   }
@@ -338,11 +331,8 @@ export async function verifyUploadedEventMediaInR2(params: {
   }
 }
 
-/**
- * Persists an uploaded event background media file directly to Cloudflare R2 object storage.
- */
-export async function saveEventMediaFile(params: {
-  eventCode: string;
+async function saveR2MediaFileForDirectory(params: {
+  directoryPrefix: string;
   buffer: Buffer;
   mimeType: string;
   expectedKind?: "image" | "video";
@@ -356,8 +346,6 @@ export async function saveEventMediaFile(params: {
   mimeType: string;
   sizeBytes: number;
 }> {
-  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
-
   if (!params.buffer || params.buffer.byteLength === 0) {
     throw new Error("File kosong tidak dapat diunggah.");
   }
@@ -375,7 +363,7 @@ export async function saveEventMediaFile(params: {
 
   const prefix = params.prefix ?? "bg";
   const fileName = `${prefix}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
-  const objectKey = `uploads/events/${normalizedCode}/${fileName}`;
+  const objectKey = `${params.directoryPrefix}${fileName}`;
 
   await client.send(
     new PutObjectCommand({
@@ -395,6 +383,140 @@ export async function saveEventMediaFile(params: {
     mimeType: normalizedMime,
     sizeBytes: params.buffer.byteLength,
   };
+}
+
+/**
+ * Generates a short-lived Cloudflare R2 presigned PUT URL for direct browser-to-R2 uploads.
+ */
+export async function createPresignedEventMediaUpload(params: {
+  eventCode: string;
+  mimeType: string;
+  sizeBytes: number;
+  expectedKind?: "image" | "video";
+  prefix?: MediaFilePrefix;
+  maxImageBytes?: number;
+}): Promise<{
+  uploadUrl: string;
+  publicUrl: string;
+  objectKey: string;
+  fileName: string;
+  backgroundType: "image" | "video";
+  mimeType: string;
+  expiresInSeconds: number;
+}> {
+  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
+  return createPresignedR2UploadForDirectory({
+    directoryPrefix: `uploads/events/${normalizedCode}/`,
+    mimeType: params.mimeType,
+    sizeBytes: params.sizeBytes,
+    expectedKind: params.expectedKind,
+    prefix: params.prefix,
+    maxImageBytes: params.maxImageBytes,
+  });
+}
+
+/**
+ * Verifies an object uploaded via presigned PUT URL against event prefix, MIME type, and size limits.
+ */
+export async function verifyUploadedEventMediaInR2(params: {
+  eventCode: string;
+  objectKey: string;
+  expectedKind?: "image" | "video";
+  expectedPrefix?: MediaFilePrefix;
+  maxImageBytes?: number;
+}): Promise<{
+  url: string;
+  objectKey: string;
+  fileName: string;
+  backgroundType: "image" | "video";
+  mimeType: string;
+  sizeBytes: number;
+}> {
+  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
+  return verifyUploadedR2ObjectForDirectory({
+    directoryPrefix: `uploads/events/${normalizedCode}/`,
+    objectKey: params.objectKey,
+    expectedKind: params.expectedKind,
+    expectedPrefix: params.expectedPrefix,
+    maxImageBytes: params.maxImageBytes,
+    invalidPrefixMessage: "Object key media tidak valid untuk event ini.",
+  });
+}
+
+/**
+ * Persists an uploaded event background media file directly to Cloudflare R2 object storage.
+ */
+export async function saveEventMediaFile(params: {
+  eventCode: string;
+  buffer: Buffer;
+  mimeType: string;
+  expectedKind?: "image" | "video";
+  prefix?: MediaFilePrefix;
+  maxImageBytes?: number;
+}): Promise<{
+  url: string;
+  objectKey: string;
+  backgroundType: "image" | "video";
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}> {
+  const normalizedCode = normalizeAndValidateEventCode(params.eventCode);
+  return saveR2MediaFileForDirectory({
+    directoryPrefix: `uploads/events/${normalizedCode}/`,
+    buffer: params.buffer,
+    mimeType: params.mimeType,
+    expectedKind: params.expectedKind,
+    prefix: params.prefix,
+    maxImageBytes: params.maxImageBytes,
+  });
+}
+
+/**
+ * Generates a short-lived Cloudflare R2 presigned PUT URL for admin master concept images.
+ */
+export async function createPresignedAdminConceptUpload(params: {
+  mimeType: string;
+  sizeBytes: number;
+}) {
+  return createPresignedR2UploadForDirectory({
+    directoryPrefix: MASTER_CONCEPTS_PREFIX,
+    mimeType: params.mimeType,
+    sizeBytes: params.sizeBytes,
+    expectedKind: "image",
+    prefix: "concept",
+  });
+}
+
+/**
+ * Verifies an admin master concept image uploaded via presigned PUT URL in Cloudflare R2.
+ */
+export async function verifyUploadedAdminConceptInR2(params: {
+  objectKey: string;
+}) {
+  return verifyUploadedR2ObjectForDirectory({
+    directoryPrefix: MASTER_CONCEPTS_PREFIX,
+    objectKey: params.objectKey,
+    expectedKind: "image",
+    expectedPrefix: "concept",
+    invalidPrefixMessage: "Object key media tidak valid untuk master concept.",
+  });
+}
+
+/**
+ * Persists an admin master concept image directly to Cloudflare R2 storage.
+ */
+export async function saveAdminConceptMediaFile(params: {
+  buffer: Buffer;
+  mimeType: string;
+}) {
+  return saveR2MediaFileForDirectory({
+    directoryPrefix: MASTER_CONCEPTS_PREFIX,
+    buffer: params.buffer,
+    mimeType: params.mimeType,
+    expectedKind: "image",
+    prefix: "concept",
+  });
 }
 
 function resolveR2ObjectKeyFromUrl(

@@ -148,6 +148,108 @@ async function main() {
       );
     }
 
+    const adminUser = persistedUsers.find((u) => u.email === "admin@cekreks.id");
+    const { rows: masterCountRows } = await client.query(
+      `SELECT COUNT(*)::int AS count FROM master_concepts`
+    );
+    if ((masterCountRows[0]?.count ?? 0) === 0) {
+      const seedMasterConcepts = [
+        {
+          title: "PAPPER TOM & JERRY",
+          subtitle: "TEMPLATE CONCEPT",
+          tag: "3D RENDER (RECOMMENDED)",
+          thumbnailUrl:
+            "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80",
+          prompt:
+            "Retro urban streetwear portrait wearing denim jacket over grey hoodie, teal moody wall background, crisp studio lighting, natural film grain.",
+          modelOverride: "flux-pro",
+        },
+        {
+          title: "FRAME ART",
+          subtitle: "TEMPLATE CONCEPT",
+          tag: "3D RENDER (RECOMMENDED)",
+          thumbnailUrl:
+            "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=600&q=80",
+          prompt:
+            "Minimalist fine art studio portrait against dark charcoal backdrop, soft directional rim lighting, elegant black attire, editorial magazine style.",
+          modelOverride: "default",
+        },
+        {
+          title: "BATIK ART CONCEPT",
+          subtitle: "TEMPLATE CONCEPT",
+          tag: "3D RENDER (RECOMMENDED)",
+          thumbnailUrl:
+            "https://images.unsplash.com/photo-1606293926075-69a00dbfde81?q=80&w=600&auto=format&fit=crop",
+          prompt:
+            "Contemporary Indonesian batik cultural portrait, warm studio key light, intricate traditional batik motif background, crisp editorial photography.",
+          modelOverride: "default",
+        },
+        {
+          title: "STUDIO MINIMALIS",
+          subtitle: "TEMPLATE CONCEPT",
+          tag: "3D RENDER (RECOMMENDED)",
+          thumbnailUrl:
+            "https://images.unsplash.com/photo-1581579438747-1dc8d1e27294?q=80&w=600&auto=format&fit=crop",
+          prompt:
+            "Clean minimalist modern studio portrait, soft diffused neutral backdrop, subtle shadow depth, natural skin tones, 85mm lens look.",
+          modelOverride: "default",
+        },
+        {
+          title: "DECORATIVE FRAME",
+          subtitle: "TEMPLATE CONCEPT",
+          tag: "3D RENDER (RECOMMENDED)",
+          thumbnailUrl:
+            "https://images.unsplash.com/photo-1609220136736-443140cffec6?q=80&w=600&auto=format&fit=crop",
+          prompt:
+            "Artistic celebratory portrait inside an ornate decorative studio frame setup, vibrant warm lighting, editorial photobooth composition.",
+          modelOverride: "default",
+        },
+        {
+          title: "PHOTO BOX CEWE",
+          subtitle: "TEMPLATE CONCEPT",
+          tag: "3D RENDER (RECOMMENDED)",
+          thumbnailUrl:
+            "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?q=80&w=600&auto=format&fit=crop",
+          prompt:
+            "Playful Korean-style photo box studio portrait, bright flattering beauty lighting, pastel clean backdrop, expressive pose.",
+          modelOverride: "default",
+        },
+        {
+          title: "PHOTO BOX COWO",
+          subtitle: "TEMPLATE CONCEPT",
+          tag: "3D RENDER (RECOMMENDED)",
+          thumbnailUrl:
+            "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=600&auto=format&fit=crop",
+          prompt:
+            "Modern cool photo box studio portrait, dramatic soft contrast lighting, crisp clean backdrop, confident editorial pose.",
+          modelOverride: "default",
+        },
+      ];
+
+      for (let i = 0; i < seedMasterConcepts.length; i += 1) {
+        const mc = seedMasterConcepts[i];
+        await client.query(
+          `
+            INSERT INTO master_concepts (
+              title, subtitle, tag, thumbnail_url, reference_images_json,
+              prompt, model_override, is_active, sort_order, created_by
+            )
+            VALUES ($1, $2, $3, $4, '[]'::jsonb, $5, $6, true, $7, $8)
+          `,
+          [
+            mc.title,
+            mc.subtitle,
+            mc.tag,
+            mc.thumbnailUrl,
+            mc.prompt,
+            mc.modelOverride,
+            i,
+            adminUser?.id ?? null,
+          ]
+        );
+      }
+    }
+
     await client.query("COMMIT");
 
     console.log("Seed completed successfully:");

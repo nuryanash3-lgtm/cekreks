@@ -598,6 +598,28 @@ export interface EventConceptsApiResponse {
   hasSavedConcepts?: boolean;
 }
 
+export interface MasterConceptRecord {
+  id: string;
+  title: string;
+  subtitle: string;
+  tag: string;
+  thumbnailUrl: string;
+  referenceImages: string[];
+  prompt: string;
+  modelOverride: string;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface MasterConceptsApiResponse {
+  ok: boolean;
+  error?: string;
+  concepts?: MasterConceptRecord[];
+  concept?: MasterConceptRecord;
+}
+
 export interface EventSettingsApiResponse {
   ok: boolean;
   error?: string;

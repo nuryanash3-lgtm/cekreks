@@ -5,7 +5,10 @@ import { useParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { useRegisterSettingsSave } from '@/components/event/EventSettingsContext';
 import { uploadEventImageToR2 } from '@/lib/client-media-upload';
-import type { EventConceptsApiResponse } from '@/lib/event-settings-types';
+import type {
+  EventConceptsApiResponse,
+  MasterConceptsApiResponse,
+} from '@/lib/event-settings-types';
 
 interface ConceptItem {
   id: string;
@@ -20,9 +23,14 @@ interface ConceptItem {
 }
 
 interface TemplateItem {
+  id?: string;
   title: string;
+  subtitle?: string | null;
   tag: string;
   image: string;
+  referenceImageUrl?: string | null;
+  prompt?: string;
+  modelOverride?: string;
 }
 
 type AddConceptMethod =
@@ -115,52 +123,7 @@ const initialConcepts: ConceptItem[] = [
   },
 ];
 
-// Data Template Global & Saved
-const globalTemplates: TemplateItem[] = [
-  {
-    title: 'BATIC ART CON...',
-    tag: '3D RENDER (RECOMM...',
-    image:
-      'https://images.unsplash.com/photo-1606293926075-69a00dbfde81?q=80&w=600&auto=format&fit=crop',
-  },
-  {
-    title: 'STUDIO MINIMALI...',
-    tag: '3D RENDER (RECOMM...',
-    image:
-      'https://images.unsplash.com/photo-1581579438747-1dc8d1e27294?q=80&w=600&auto=format&fit=crop',
-  },
-  {
-    title: 'NEW STUDIO RE...',
-    tag: '3D RENDER (RECOMM...',
-    image:
-      'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?q=80&w=600&auto=format&fit=crop',
-  },
-  {
-    title: 'DECORATIVE FR...',
-    tag: '3D RENDER (RECOMM...',
-    image:
-      'https://images.unsplash.com/photo-1609220136736-443140cffec6?q=80&w=600&auto=format&fit=crop',
-  },
-  {
-    title: 'PHOTO BOX CE...',
-    tag: '3D RENDER (RECOMM...',
-    image:
-      'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?q=80&w=600&auto=format&fit=crop',
-  },
-  {
-    title: 'PHOTO BOX CO...',
-    tag: '3D RENDER (RECOMM...',
-    image:
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=600&auto=format&fit=crop',
-  },
-  {
-    title: 'PHOTOBOX CEW...',
-    tag: '3D RENDER (RECOMM...',
-    image:
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop',
-  },
-];
-
+// Data Template Saved (lokal)
 const savedTemplates: TemplateItem[] = [
   {
     title: 'SCHOOL PHOTOBOOK',
@@ -200,6 +163,9 @@ export default function ConceptsSettingsPage() {
 
   // State Template Modal
   const [templateTab, setTemplateTab] = useState<'global' | 'saved'>('global');
+  const [globalTemplates, setGlobalTemplates] = useState<TemplateItem[]>([]);
+  const [isLoadingGlobalTemplates, setIsLoadingGlobalTemplates] =
+    useState<boolean>(false);
 
   // State Edit / Create Modal
   const [editingConceptId, setEditingConceptId] = useState<string | null>(null);
@@ -502,6 +468,68 @@ export default function ConceptsSettingsPage() {
     showToast(`Konsep "${finalName}" berhasil disimpan!`);
   };
 
+  const loadGlobalTemplates = useCallback(async () => {
+    setIsLoadingGlobalTemplates(true);
+    try {
+      const res = await fetch('/api/concepts/templates', { cache: 'no-store' });
+      const data = (await res.json().catch(() => null)) as
+        | MasterConceptsApiResponse
+        | null;
+      if (res.ok && data?.ok && Array.isArray(data.concepts)) {
+        setGlobalTemplates(
+          data.concepts.map((mc) => ({
+            id: mc.id,
+            title: mc.title,
+            subtitle: mc.subtitle,
+            tag: mc.tag || 'GLOBAL PRE-READY',
+            image: mc.thumbnailUrl,
+            referenceImageUrl: mc.referenceImages?.[0] ?? null,
+            prompt: mc.prompt,
+            modelOverride: mc.modelOverride || 'default',
+          }))
+        );
+      }
+    } catch (err) {
+      console.error('Gagal memuat global pre-ready concepts:', err);
+    } finally {
+      setIsLoadingGlobalTemplates(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchInitialGlobalTemplates() {
+      try {
+        const res = await fetch('/api/concepts/templates', { cache: 'no-store' });
+        const data = (await res.json().catch(() => null)) as
+          | MasterConceptsApiResponse
+          | null;
+        if (cancelled) return;
+        if (res.ok && data?.ok && Array.isArray(data.concepts)) {
+          setGlobalTemplates(
+            data.concepts.map((mc) => ({
+              id: mc.id,
+              title: mc.title,
+              subtitle: mc.subtitle,
+              tag: mc.tag || 'GLOBAL PRE-READY',
+              image: mc.thumbnailUrl,
+              referenceImageUrl: mc.referenceImages?.[0] ?? null,
+              prompt: mc.prompt,
+              modelOverride: mc.modelOverride || 'default',
+            }))
+          );
+        }
+      } catch (err) {
+        console.error('Gagal memuat global pre-ready concepts:', err);
+      }
+    }
+
+    void fetchInitialGlobalTemplates();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Pilih Opsi di Add Concept Modal
   const handleSelectAddOption = (type: AddConceptMethod) => {
     setIsAddModalOpen(false);
@@ -525,6 +553,7 @@ export default function ConceptsSettingsPage() {
     } else if (type === 'SELECT BY TEMPLATE') {
       setTemplateTab('global');
       setIsTemplateModalOpen(true);
+      void loadGlobalTemplates();
     }
   };
 
@@ -534,10 +563,12 @@ export default function ConceptsSettingsPage() {
     const newConcept: ConceptItem = {
       id: nextLocalConceptId(),
       title: tpl.title.replace('...', ''),
+      subtitle: tpl.subtitle ?? null,
       type: 'TEMPLATE CONCEPT',
       image: tpl.image,
-      prompt: '',
-      modelOverride: 'default',
+      referenceImageUrl: tpl.referenceImageUrl ?? null,
+      prompt: tpl.prompt ?? '',
+      modelOverride: tpl.modelOverride || 'default',
       isActive: true,
     };
     const nextConcepts = [...concepts, newConcept];
@@ -952,6 +983,10 @@ export default function ConceptsSettingsPage() {
                   className="w-full bg-[#181a24] border border-zinc-800 rounded-xl px-4 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-purple-500 transition"
                 >
                   <option value="default">Default (Matches Main App Settings)</option>
+                  <option value="flux-pro">FLUX.1 Pro (Photorealistic Booth)</option>
+                  <option value="sdxl-turbo">SDXL Turbo (Fast Generation)</option>
+                  <option value="nano-banana">Gemini Nano Banana (Stylized Art)</option>
+                  <option value="midjourney-v6">Cekreks Portrait Engine v2.5</option>
                   <option value="v2_realistic">Realistic Photo V2</option>
                   <option value="v3_anime">Cyberpunk / Anime Style</option>
                   <option value="v1_studio">Studio Lighting XL</option>
@@ -1031,42 +1066,55 @@ export default function ConceptsSettingsPage() {
 
             {/* Template Cards Grid */}
             <div className="overflow-y-auto pr-1 flex-1">
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
-                {currentTemplatesList.map((tpl, idx) => (
-                  <div
-                    key={idx}
-                    className="bg-[#181a24] border border-zinc-800/80 rounded-xl p-2 flex flex-col items-center hover:border-purple-500/40 transition group"
-                  >
-                    <div className="w-full aspect-square rounded-lg overflow-hidden mb-2 bg-zinc-900">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={tpl.image}
-                        alt={tpl.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        onError={(e) => {
-                          e.currentTarget.src =
-                            'https://placehold.co/300x300/181a24/ffffff?text=Template';
-                        }}
-                      />
-                    </div>
-                    <div className="w-full px-1 flex flex-col text-left mb-3">
-                      <h5 className="font-bold text-white text-[11px] tracking-wide truncate">
-                        {tpl.title}
-                      </h5>
-                      <span className="text-[9px] font-bold text-fuchsia-500 tracking-tight uppercase truncate mt-0.5">
-                        {tpl.tag}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleLoadTemplate(tpl)}
-                      className="w-full bg-[#232733] hover:bg-purple-600 text-gray-200 hover:text-white text-[10px] font-bold py-1.5 rounded-md tracking-wider transition border border-zinc-700/50 hover:border-purple-500"
+              {templateTab === 'global' && isLoadingGlobalTemplates ? (
+                <div className="flex items-center justify-center gap-2 py-12 text-xs text-purple-300">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memuat Global Pre-Ready Concepts...</span>
+                </div>
+              ) : currentTemplatesList.length === 0 ? (
+                <div className="text-center py-12 text-xs text-gray-400">
+                  {templateTab === 'global'
+                    ? 'Belum ada Master Concept global yang tersedia dari Admin.'
+                    : 'Belum ada Saved Concept.'}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
+                  {currentTemplatesList.map((tpl, idx) => (
+                    <div
+                      key={tpl.id ?? idx}
+                      className="bg-[#181a24] border border-zinc-800/80 rounded-xl p-2 flex flex-col items-center hover:border-purple-500/40 transition group"
                     >
-                      LOAD
-                    </button>
-                  </div>
-                ))}
-              </div>
+                      <div className="w-full aspect-square rounded-lg overflow-hidden mb-2 bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={tpl.image}
+                          alt={tpl.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          onError={(e) => {
+                            e.currentTarget.src =
+                              'https://placehold.co/300x300/181a24/ffffff?text=Template';
+                          }}
+                        />
+                      </div>
+                      <div className="w-full px-1 flex flex-col text-left mb-3">
+                        <h5 className="font-bold text-white text-[11px] tracking-wide truncate">
+                          {tpl.title}
+                        </h5>
+                        <span className="text-[9px] font-bold text-fuchsia-500 tracking-tight uppercase truncate mt-0.5">
+                          {tpl.tag}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleLoadTemplate(tpl)}
+                        className="w-full bg-[#232733] hover:bg-purple-600 text-gray-200 hover:text-white text-[10px] font-bold py-1.5 rounded-md tracking-wider transition border border-zinc-700/50 hover:border-purple-500"
+                      >
+                        LOAD
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
