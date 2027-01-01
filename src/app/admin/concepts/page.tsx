@@ -504,6 +504,25 @@ export default function AdminMasterConceptsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
+            {/* Create Concept Dashed Card */}
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="aspect-[3/4.1] rounded-2xl border-2 border-dashed border-purple-600/50 hover:border-purple-400 bg-[#12091f]/60 hover:bg-purple-900/20 hover:shadow-[0_0_25px_rgba(147,51,234,0.2)] flex flex-col items-center justify-center gap-2 transition-all duration-300 group active:scale-[0.98] cursor-pointer"
+            >
+              <div className="w-11 h-11 rounded-full bg-purple-600/25 border border-purple-500/40 flex items-center justify-center text-purple-300 group-hover:scale-110 group-hover:bg-purple-600 group-hover:text-white transition-all shadow-lg">
+                <Plus className="w-5 h-5" />
+              </div>
+              <div className="text-center mt-1">
+                <div className="text-sm font-bold text-purple-400 group-hover:text-purple-300 transition-colors">
+                  Create Concept
+                </div>
+                <div className="text-[10px] text-gray-500 mt-0.5">
+                  Choose method
+                </div>
+              </div>
+            </button>
+
             {concepts.map((concept, index) => (
               <div
                 key={concept.id}
@@ -578,25 +597,6 @@ export default function AdminMasterConceptsPage() {
                 </div>
               </div>
             ))}
-
-            {/* Create Concept Dashed Card */}
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="aspect-[3/4.1] rounded-2xl border-2 border-dashed border-purple-600/50 hover:border-purple-400 bg-[#12091f]/60 hover:bg-purple-900/20 hover:shadow-[0_0_25px_rgba(147,51,234,0.2)] flex flex-col items-center justify-center gap-2 transition-all duration-300 group active:scale-[0.98] cursor-pointer"
-            >
-              <div className="w-11 h-11 rounded-full bg-purple-600/25 border border-purple-500/40 flex items-center justify-center text-purple-300 group-hover:scale-110 group-hover:bg-purple-600 group-hover:text-white transition-all shadow-lg">
-                <Plus className="w-5 h-5" />
-              </div>
-              <div className="text-center mt-1">
-                <div className="text-sm font-bold text-purple-400 group-hover:text-purple-300 transition-colors">
-                  Create Concept
-                </div>
-                <div className="text-[10px] text-gray-500 mt-0.5">
-                  Choose method
-                </div>
-              </div>
-            </button>
           </div>
         )}
       </section>

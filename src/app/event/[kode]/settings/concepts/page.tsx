@@ -610,6 +610,32 @@ export default function ConceptsSettingsPage() {
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          {/* ADD CONCEPT CARD */}
+          <div
+            onClick={() => setIsAddModalOpen(true)}
+            className="border-2 border-dashed border-zinc-800 hover:border-purple-500/60 rounded-xl h-[320px] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all duration-300 bg-zinc-950/40 hover:bg-purple-950/10 group"
+          >
+            <div className="w-12 h-12 rounded-full bg-zinc-900 group-hover:bg-purple-600/20 text-gray-400 group-hover:text-purple-400 flex items-center justify-center mb-3 transition">
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 4v16m8-8H4"
+                />
+              </svg>
+            </div>
+            <span className="font-bold text-sm tracking-wider text-white group-hover:text-purple-300 transition">
+              ADD CONCEPT
+            </span>
+            <span className="text-[11px] text-gray-500 mt-1">Choose method</span>
+          </div>
+
           {concepts.map((concept) => (
             <div
               key={concept.id}
@@ -677,32 +703,6 @@ export default function ConceptsSettingsPage() {
               </div>
             </div>
           ))}
-
-          {/* ADD CONCEPT CARD */}
-          <div
-            onClick={() => setIsAddModalOpen(true)}
-            className="border-2 border-dashed border-zinc-800 hover:border-purple-500/60 rounded-xl h-[320px] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all duration-300 bg-zinc-950/40 hover:bg-purple-950/10 group"
-          >
-            <div className="w-12 h-12 rounded-full bg-zinc-900 group-hover:bg-purple-600/20 text-gray-400 group-hover:text-purple-400 flex items-center justify-center mb-3 transition">
-              <svg
-                className="w-6 h-6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
-            </div>
-            <span className="font-bold text-sm tracking-wider text-white group-hover:text-purple-300 transition">
-              ADD CONCEPT
-            </span>
-            <span className="text-[11px] text-gray-500 mt-1">Choose method</span>
-          </div>
         </div>
       </main>
 
