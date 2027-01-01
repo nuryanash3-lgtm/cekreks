@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { useRegisterSettingsSave } from '@/components/event/EventSettingsContext';
 import { uploadEventImageToR2 } from '@/lib/client-media-upload';
 import { requestOptimizeConceptPrompt } from '@/lib/concept-prompt-client';
+import CekreksDiamondIcon from '@/components/icons/CekreksDiamondIcon';
 import type {
   EventConceptsApiResponse,
   MasterConceptsApiResponse,
@@ -32,6 +33,7 @@ interface TemplateItem {
   referenceImageUrl?: string | null;
   prompt?: string;
   modelOverride?: string;
+  isPremium?: boolean;
 }
 
 type AddConceptMethod =
@@ -161,6 +163,8 @@ export default function ConceptsSettingsPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState<boolean>(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
+  const [pendingPremiumTemplate, setPendingPremiumTemplate] =
+    useState<TemplateItem | null>(null);
 
   // State Template Modal
   const [templateTab, setTemplateTab] = useState<'global' | 'saved'>('global');
@@ -553,6 +557,7 @@ export default function ConceptsSettingsPage() {
             referenceImageUrl: mc.referenceImages?.[0] ?? null,
             prompt: mc.prompt,
             modelOverride: mc.modelOverride || 'default',
+            isPremium: Boolean(mc.isPremium),
           }))
         );
       }
@@ -617,6 +622,10 @@ export default function ConceptsSettingsPage() {
 
   // Muat Template ke Grid Utama
   const handleLoadTemplate = (tpl: TemplateItem) => {
+    if (tpl.isPremium) {
+      setPendingPremiumTemplate(tpl);
+      return;
+    }
     setIsTemplateModalOpen(false);
     const newConcept: ConceptItem = {
       id: nextLocalConceptId(),
@@ -1173,7 +1182,7 @@ export default function ConceptsSettingsPage() {
                       key={tpl.id ?? idx}
                       className="bg-[#181a24] border border-zinc-800/80 rounded-xl p-2 flex flex-col items-center hover:border-purple-500/40 transition group"
                     >
-                      <div className="w-full aspect-square rounded-lg overflow-hidden mb-2 bg-zinc-900">
+                      <div className="relative w-full aspect-square rounded-lg overflow-hidden mb-2 bg-zinc-900">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={tpl.image}
@@ -1184,6 +1193,14 @@ export default function ConceptsSettingsPage() {
                               'https://placehold.co/300x300/181a24/ffffff?text=Template';
                           }}
                         />
+                        {tpl.isPremium && (
+                          <span
+                            title="Template Premium (Berbayar)"
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-black/65 backdrop-blur-md border border-fuchsia-500/45 flex items-center justify-center shadow-[0_0_12px_rgba(217,70,239,0.45)]"
+                          >
+                            <CekreksDiamondIcon className="w-3.5 h-3.5" />
+                          </span>
+                        )}
                       </div>
                       <div className="w-full px-1 flex flex-col text-left mb-3">
                         <h5 className="font-bold text-white text-[11px] tracking-wide truncate">
@@ -1204,6 +1221,50 @@ export default function ConceptsSettingsPage() {
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: PREMIUM TEMPLATE INFO POPUP */}
+      {pendingPremiumTemplate && (
+        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-[#121319] border border-fuchsia-500/40 rounded-2xl w-full max-w-sm p-6 shadow-[0_0_45px_rgba(217,70,239,0.22)] relative text-center">
+            <button
+              type="button"
+              onClick={() => setPendingPremiumTemplate(null)}
+              aria-label="Tutup popup"
+              className="absolute top-4 right-4 w-7 h-7 rounded-full bg-zinc-800/80 hover:bg-zinc-700 text-gray-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+            >
+              ✕
+            </button>
+
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#ff4d6d]/20 via-[#d946ef]/20 to-[#8b5cf6]/20 border border-fuchsia-500/40 flex items-center justify-center mx-auto mb-4 shadow-[0_0_20px_rgba(217,70,239,0.25)]">
+              <CekreksDiamondIcon className="w-6 h-6" />
+            </div>
+
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-fuchsia-500/15 border border-fuchsia-500/30 text-[10px] font-bold tracking-wider text-fuchsia-300 uppercase mb-2">
+              Template Premium (Berbayar)
+            </span>
+
+            <h4 className="text-base font-bold text-white tracking-wide uppercase">
+              {pendingPremiumTemplate.title}
+            </h4>
+
+            <p className="text-xs text-gray-400 mt-2 leading-relaxed">
+              Template konsep ini merupakan template{' '}
+              <span className="text-fuchsia-300 font-semibold">Premium / Berbayar</span>.
+              Silakan hubungi Admin Cekreks atau tunggu fitur aktivasi berbayar tersedia untuk menggunakan template ini.
+            </p>
+
+            <div className="mt-5">
+              <button
+                type="button"
+                onClick={() => setPendingPremiumTemplate(null)}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white text-xs font-bold tracking-wider uppercase shadow-[0_0_20px_rgba(217,70,239,0.35)] transition cursor-pointer"
+              >
+                Mengerti
+              </button>
             </div>
           </div>
         </div>

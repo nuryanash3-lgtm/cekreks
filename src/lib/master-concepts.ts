@@ -57,6 +57,7 @@ export function serializeMasterConcept(row: MasterConcept): MasterConceptRecord 
     prompt: row.prompt,
     modelOverride: row.modelOverride,
     isActive: row.isActive,
+    isPremium: Boolean(row.isPremium),
     sortOrder: row.sortOrder,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

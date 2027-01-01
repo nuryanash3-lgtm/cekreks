@@ -608,6 +608,7 @@ export interface MasterConceptRecord {
   prompt: string;
   modelOverride: string;
   isActive: boolean;
+  isPremium: boolean;
   sortOrder: number;
   createdAt?: string;
   updatedAt?: string;
