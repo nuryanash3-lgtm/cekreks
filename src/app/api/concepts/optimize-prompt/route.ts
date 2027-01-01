@@ -8,7 +8,7 @@ import { getSession } from "@/lib/session";
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const MAX_PROMPT_OUTPUT_CHARS = 1800;
+const MAX_PROMPT_OUTPUT_CHARS = 6000;
 const IMAGE_FETCH_TIMEOUT_MS = 10_000;
 
 const GEMINI_VISION_MODELS = [
@@ -224,21 +224,60 @@ function getApiErrorStatus(err: unknown): number | undefined {
   return undefined;
 }
 
+const SECTION_TITLES = [
+  "Deskripsi Umum",
+  "Deteksi Otomatis Subjek",
+  "Pelestarian Identitas",
+  "Konsep Inti",
+  "Pakaian",
+  "Latar Belakang",
+  "Pencahayaan",
+  "Pose",
+  "Komposisi",
+  "Prompt Negatif",
+] as const;
+
 function cleanGeneratedPrompt(raw: string): string {
-  const cleaned = raw
+  const normalizedLines = raw
+    .replace(/\r\n/g, "\n")
     .replace(/^```[\w-]*\s*/i, "")
-    .replace(/```$/i, "")
+    .replace(/```\s*$/i, "")
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^#{1,6}\s+/, "")
+        .replace(/\*\*/g, "")
+        .replace(/[ \t]{2,}/g, " ")
+        .trim()
+    );
+
+  let cleaned = normalizedLines
+    .join("\n")
     .replace(/^["'“”]+|["'“”]+$/g, "")
-    .replace(/\s*\n+\s*/g, " ")
-    .replace(/\s{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
+
+  // Ensure consistent blank line spacing before each section heading
+  for (const title of SECTION_TITLES) {
+    const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const headingRegex = new RegExp(`(?:^|\\n+)${escaped}\\s*:?\\s*(?:\\n+)?`, "gi");
+    cleaned = cleaned.replace(headingRegex, (match, offset: number) => {
+      return offset === 0 ? `${title}:\n` : `\n\n${title}:\n`;
+    });
+  }
+
+  cleaned = cleaned.replace(/\n{3,}/g, "\n\n").trim();
 
   if (cleaned.length <= MAX_PROMPT_OUTPUT_CHARS) {
     return cleaned;
   }
   const sliced = cleaned.slice(0, MAX_PROMPT_OUTPUT_CHARS);
-  const lastStop = Math.max(sliced.lastIndexOf("."), sliced.lastIndexOf(","));
-  return (lastStop > 400 ? sliced.slice(0, lastStop + 1) : sliced).trim();
+  const lastStop = Math.max(
+    sliced.lastIndexOf("\n\n"),
+    sliced.lastIndexOf("."),
+    sliced.lastIndexOf(",")
+  );
+  return (lastStop > 1200 ? sliced.slice(0, lastStop + 1) : sliced).trim();
 }
 
 export interface OptimizeConceptPromptResponse {
@@ -311,7 +350,7 @@ export async function POST(req: Request) {
       typeof body.thumbnailUrl === "string" ? body.thumbnailUrl.trim() : "";
     const currentPrompt =
       typeof body.currentPrompt === "string"
-        ? body.currentPrompt.trim().slice(0, 2000)
+        ? body.currentPrompt.trim().slice(0, MAX_PROMPT_OUTPUT_CHARS)
         : "";
 
     const rawRefList = Array.isArray(body.referenceImages)
@@ -354,26 +393,51 @@ export async function POST(req: Request) {
       );
     }
 
-    const instructionText = `Anda adalah Prompt Engineer ahli untuk sistem AI Photobooth interaktif (Cekreks.id).
-Tugas Anda adalah membuat satu paragraf PROMPT INSTRUKSI dalam BAHASA INDONESIA yang sangat detail, akurat secara visual, dan siap dipakai oleh AI Image Generator saat pengunjung photobooth mengambil foto di kiosk.
+    const instructionText = `Anda adalah Prompt Engineer visual forensik dan direktur fotografi ahli untuk sistem AI Photobooth interaktif (Cekreks.id).
+Tugas Anda adalah menganalisis gambar konsep secara sangat teliti hingga ke detail mikro, lalu menyusun PROMPT INSTRUKSI berbahasa Indonesia yang terstruktur, spesifik, dan siap dipakai agar hasil generasi foto di kiosk maupun model image generation (seperti Gemini Nano Banana) sangat akurat menyerupai konsep referensi sambil mempertahankan wajah asli subjek kamera.
 
 Konteks Input:
 - Nama Konsep: ${conceptName || "Konsep Photobooth AI"}
-- Catatan / Prompt Awal Admin: ${currentPrompt ? `"${currentPrompt}"` : "(Belum diisi — buat otomatis sepenuhnya dari analisis gambar)"}
+- Catatan / Prompt Awal Admin: ${currentPrompt ? `"${currentPrompt}"` : "(Belum diisi — buat otomatis sepenuhnya dari analisis visual gambar)"}
 - Jumlah Gambar yang Dilampirkan: ${imageParts.length}
-${imageLabels.length > 0 ? imageLabels.join("\n") : "- Tidak ada gambar yang berhasil dimuat; kembangkan dari nama konsep dan catatan awal."}
+${imageLabels.length > 0 ? imageLabels.join("\n") : "- Tidak ada gambar yang berhasil dimuat; kembangkan secara sangat spesifik dari nama konsep dan catatan awal."}
 
-Aturan Penulisan Prompt Wajib:
-1. Tulis dalam BAHASA INDONESIA yang natural, deskriptif, dan spesifik untuk generasi foto photobooth.
-2. Jika ada gambar yang dilampirkan, amati detail visualnya secara cermat dan jabarkan dalam prompt:
-   - Gaya visual & tema keseluruhan (misalnya potret studio editorial, foto retro yearbook, cyberpunk neon, lukisan cat minyak, streetwear urban, adat modern, dll.).
-   - Busana/outfit, tekstur bahan, aksesori, properti, dan gaya penataan rambut bila relevan dengan konsep.
-   - Komposisi framing & sudut kamera (misal close-up portrait, half-body, eye-level, bokeh lensa 85mm f/1.8) serta pose/aura ekspresi yang selaras.
-   - Latar belakang (background), elemen dekoratif, properti sekitar, dan palet warna dominan.
-   - Tata cahaya (lighting: softbox lembut, rim light dramatis, cahaya neon kontras, cahaya hangat keemasan, dll.) dan tone warna/color grading.
-3. Jika Admin sudah menulis catatan/prompt awal, pertahankan seluruh ide utamanya lalu sempurnakan dan lengkapi detail visual dari gambar tanpa menghilangkan maksud Admin.
-4. ATURAN PRESERVASI WAJAH (SANGAT PENTING): Di dalam prompt, WAJIB cantumkan instruksi tegas agar wajah, bentuk mata, hidung, bibir, rahang, warna kulit, ekspresi natural, serta identitas asli subjek dari foto kamera pengunjung dipertahankan sama persis 100% tanpa mengubah rupa wajah menjadi orang lain.
-5. Jangan menggunakan daftar bernomor, bullet point, markdown (seperti **tebal**), tanda kutip pembuka/penutup, atau kalimat pengantar seperti "Berikut adalah prompt...". Kembalikan HANYA teks prompt final dalam satu paragraf padat (maksimal ~1400 karakter).`;
+FORMAT OUTPUT WAJIB:
+Hasil HARUS menggunakan tepat 10 sub-judul berikut secara berurutan, masing-masing diikuti tanda titik dua (:) lalu isi deskripsinya di baris baru, dan dipisahkan SATU BARIS KOSONG (spasi antar-bagian) antar setiap sub-judul. JANGAN gunakan simbol markdown (#, **, *, bullet point -, atau penomoran 1. 2.), JANGAN sertakan kalimat pengantar atau penutup.
+
+Struktur tepat yang harus Anda ikuti:
+
+Deskripsi Umum:
+Jelaskan ringkasan visual keseluruhan foto konsep secara padat namun kaya: tema utama, nuansa artistik/editorial, era/gaya visual, kualitas tekstur foto (misalnya ultra-fotorealistik, grain analog halus, cetakan majalah, atau ilustrasi khusus), serta impresi warna secara menyeluruh.
+
+Deteksi Otomatis Subjek:
+Deteksi secara otomatis profil subjek pada foto konsep (jumlah subjek: solo/pasangan/grup, perkiraan rentang usia visual, gaya gender/penampilan, proporsi tubuh dalam frame). Jelaskan juga aturan adaptasi otomatis saat foto kamera pengunjung masuk: sistem mendeteksi otomatis jumlah dan posisi wajah dari kamera lalu memetakannya secara alami ke peran subjek di konsep ini.
+
+Pelestarian Identitas:
+Tuliskan instruksi penguncian identitas yang sangat tegas: wajib mempertahankan 100% struktur wajah asli subjek dari foto kamera pengunjung (bentuk mata, alis, hidung, bibir, garis rahang, pipi, warna kulit asli, tahi lalat/lesung pipi/ciri khas wajah, serta ekspresi natural) agar wajah tetap sama persis dan tidak berubah menjadi wajah orang di gambar konsep referensi.
+
+Konsep Inti:
+Jabarkan elemen kunci yang mendefinisikan konsep ini secara spesifik: suasana/mood emosional, elemen artistik khas, properti utama yang dipegang atau berada di sekitar subjek, efek grafis/bingkai/teks bila terlihat pada gambar konsep (sebutkan isi teks, gaya tipografi, dan posisinya bila ada), serta karakter estetika yang membedakannya dari konsep lain.
+
+Pakaian:
+Uraikan busana secara sangat spesifik dari atas ke bawah berdasarkan gambar konsep: jenis pakaian (jas, kemeja, blazer, gaun, seragam, jaket, kebaya, batik, dll.), potongan kerah/lengan, jenis & tekstur bahan kain (katun, wol, denim, satin, rajut, kulit), warna persis, motif/corak/tulisan pada kain, lapisan pakaian (outer/inner), serta detail aksesori (kacamata, topi, dasi, anting, kalung, jam tangan, bros, sepatu bila terlihat).
+
+Latar Belakang:
+Deskripsikan latar belakang secara mendetail per zona (belakang subjek, sisi kiri, sisi kanan, latar depan jika ada): jenis backdrop/lokasi (studio polos bertekstur, ruang kelas, jalanan neon malam, taman, kafe, kolase kertas, dll.), warna dan gradasi, benda/furnitur/ornamen spesifik beserta posisinya, kedalaman blur (bokeh), serta nuansa kebersihan atau tekstur permukaan.
+
+Pencahayaan:
+Jelaskan setup pencahayaan secara teknis dan spesifik: arah sumber cahaya utama/key light (misalnya softbox dari kiri atas 45 derajat), cahaya pengisi/fill light, rim light atau backlight beserta warnanya (putih netral, hangat keemasan, magenta/cyan neon, dll.), karakter bayangan (lembut/keras), sorotan specular pada kulit dan pakaian, serta tone/color grading keseluruhan (warm, cool, moody, vibrant, filmic).
+
+Pose:
+Rincikan posisi tubuh dan gestur secara presisi: kemiringan kepala, arah tatapan mata (langsung ke kamera atau menoleh ke sudut tertentu), posisi bahu dan torso, posisi kedua tangan/jari (sedang menyentuh properti, di saku, menyilang, menopang dagu, atau santai), serta ekspresi wajah (senyum tipis, percaya diri, candid, editorial serius) yang tetap mengikuti ekspresi alami subjek kamera.
+
+Komposisi:
+Jelaskan framing dan spesifikasi kamera virtual: jenis bidikan (close-up, medium close-up, half-body/waist-up, atau three-quarter), sudut kamera (eye-level, slightly low-angle, high-angle), penempatan subjek terhadap frame (center, rule of thirds), perkiraan panjang fokus lensa dan bukaan (misal 85mm f/1.8 untuk bokeh halus atau 35mm untuk ruang luas), ketajaman fokus pada mata, serta rasio ruang kosong di atas/samping kepala.
+
+Prompt Negatif:
+Tuliskan daftar hal yang wajib dihindari secara spesifik dalam bentuk kalimat koma yang rapi: perubahan struktur wajah, wajah terlihat seperti orang lain atau model referensi, kulit plastik/terlalu halus tidak natural, anatomi tangan atau jari berlebih/cacat, pakaian meleset dari deskripsi konsep, latar belakang berantakan atau artefak teks acak yang rusak, pencahayaan datar, distorsi lensa, blur tidak wajar, watermark, atau kualitas gambar rendah.
+
+Catatan tambahan jika Admin sudah menulis catatan/prompt awal: pertahankan seluruh maksud utama dari catatan Admin tersebut, lalu lengkapi dan susun ulang ke dalam 10 bagian di atas secara konsisten.`;
 
     const ai = new GoogleGenAI({ apiKey });
     let lastError: unknown = null;
