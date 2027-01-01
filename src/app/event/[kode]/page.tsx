@@ -1866,17 +1866,6 @@ export default function PhotoboothLaunchingPage() {
         .animate-flash {
           animation: flashAnim 0.4s ease-out forwards;
         }
-        ::-webkit-scrollbar {
-          width: 8px;
-          height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-          background: #090a0f;
-        }
-        ::-webkit-scrollbar-thumb {
-          background: #a855f7;
-          border-radius: 4px;
-        }
       `}</style>
 
       {/* TOP HEADER NAVBAR (Disembunyikan saat Security PIN terkunci, Preview Foto Galeri terbuka, atau Screen Konvensional full-viewport aktif) */}

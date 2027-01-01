@@ -81,7 +81,7 @@ export default function CreateUserModal({ isOpen, onClose, onSave }: CreateUserM
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Ahmad Fauzi"
-              className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
+              className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#d946ef] transition"
               required
             />
           </div>
@@ -96,7 +96,7 @@ export default function CreateUserModal({ isOpen, onClose, onSave }: CreateUserM
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ahmad@event.id"
-              className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
+              className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#d946ef] transition"
               required
             />
           </div>
@@ -111,7 +111,7 @@ export default function CreateUserModal({ isOpen, onClose, onSave }: CreateUserM
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="0812xxxxxxxx"
-              className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
+              className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#d946ef] transition"
               required
             />
           </div>
@@ -128,7 +128,7 @@ export default function CreateUserModal({ isOpen, onClose, onSave }: CreateUserM
                 <select 
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
-                  className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-purple-500 appearance-none transition cursor-pointer"
+                  className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-[#d946ef] appearance-none transition cursor-pointer"
                 >
                   <option value="Operator Event">Operator Event</option>
                   <option value="Client Admin">Client Admin</option>
@@ -150,7 +150,7 @@ export default function CreateUserModal({ isOpen, onClose, onSave }: CreateUserM
                 value={tokens}
                 onChange={(e) => setTokens(e.target.value)}
                 placeholder="100"
-                className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-purple-500 transition"
+                className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-[#d946ef] transition"
               />
             </div>
 
@@ -161,13 +161,13 @@ export default function CreateUserModal({ isOpen, onClose, onSave }: CreateUserM
             <button 
               type="button"
               onClick={onClose}
-              className="flex-1 py-3.5 text-xs font-bold uppercase tracking-wider bg-[#161324] hover:bg-white/5 border border-white/10 text-gray-300 rounded-xl transition"
+              className="flex-1 py-3.5 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 text-gray-200 hover:text-white rounded-xl transition cursor-pointer"
             >
               Batal
             </button>
             <button 
               type="submit"
-              className="flex-1 py-3.5 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(147,51,234,0.4)] transition"
+              className="flex-1 py-3.5 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.3)] transition cursor-pointer"
             >
               Simpan Akun
             </button>

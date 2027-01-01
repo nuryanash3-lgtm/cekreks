@@ -202,9 +202,9 @@ export default function TokenManagementPage() {
           type="button"
           onClick={() => void fetchTokenData()}
           disabled={isLoading}
-          className="px-4 py-2.5 text-xs font-semibold bg-[#0d0b14] border border-white/10 hover:bg-white/5 rounded-xl transition flex items-center gap-2 self-start md:self-auto disabled:opacity-50 cursor-pointer"
+          className="px-4 py-2.5 text-xs font-semibold bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 hover:border-[#d946ef]/60 text-white rounded-xl transition flex items-center gap-2 self-start md:self-auto disabled:opacity-50 cursor-pointer"
         >
-          <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 text-[#e879f9] ${isLoading ? 'animate-spin' : ''}`} />
           Muat Ulang
         </button>
       </div>
@@ -268,7 +268,7 @@ export default function TokenManagementPage() {
                     value={selectedUser}
                     onChange={(e) => setSelectedUser(e.target.value)}
                     disabled={isLoading || isSubmitting}
-                    className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-purple-500 appearance-none transition cursor-pointer disabled:opacity-50"
+                    className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-[#d946ef] appearance-none transition cursor-pointer disabled:opacity-50"
                   >
                     <option value="" disabled>
                       {isLoading ? '-- Memuat Pengguna... --' : '-- Pilih User --'}
@@ -308,7 +308,7 @@ export default function TokenManagementPage() {
                   onChange={(e) => setTokenAmount(e.target.value)}
                   placeholder="Contoh: 50"
                   disabled={isSubmitting}
-                  className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-purple-500 transition disabled:opacity-50"
+                  className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-[#d946ef] transition disabled:opacity-50"
                 />
               </div>
 
@@ -323,7 +323,7 @@ export default function TokenManagementPage() {
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Contoh: Paket Event Wedding 500 Token"
                   disabled={isSubmitting}
-                  className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition disabled:opacity-50"
+                  className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#d946ef] transition disabled:opacity-50"
                 />
               </div>
 
@@ -331,7 +331,7 @@ export default function TokenManagementPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || isLoading}
-                className="w-full py-3.5 mt-2 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(147,51,234,0.4)] transition disabled:opacity-50 cursor-pointer"
+                className="w-full py-3.5 mt-2 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.3)] transition disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? 'Memproses...' : 'Proses Tambah Token'}
               </button>
@@ -343,8 +343,8 @@ export default function TokenManagementPage() {
         <div className="lg:col-span-5 bg-[#0d0b14] border border-white/10 rounded-2xl p-6 md:p-8 shadow-xl flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="px-2.5 py-1 bg-[#161324] border border-white/10 text-purple-300 text-[10px] rounded-lg font-mono flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3 text-purple-400" /> AI Rate Limit Config
+              <span className="px-2.5 py-1 bg-[#161324] border border-[#d946ef]/30 text-[#f0abfc] text-[10px] rounded-lg font-mono flex items-center gap-1.5">
+                <Sparkles className="w-3 h-3 text-[#d946ef]" /> AI Rate Limit Config
               </span>
             </div>
 
@@ -378,7 +378,7 @@ export default function TokenManagementPage() {
       <div className="mt-8 bg-[#0d0b14] border border-white/10 rounded-2xl overflow-hidden shadow-xl">
         <div className="flex items-center justify-between px-6 py-5 border-b border-white/10">
           <div className="flex items-center gap-2">
-            <History className="w-5 h-5 text-purple-400" />
+            <History className="w-5 h-5 text-[#d946ef]" />
             <h2 className="text-base font-bold tracking-wide">
               Riwayat Transaksi Token Terbaru
             </h2>
@@ -422,7 +422,7 @@ export default function TokenManagementPage() {
                       </div>
                     </td>
                     <td className="py-4 px-6">
-                      <span className="px-2.5 py-1 bg-[#161324] border border-white/10 text-purple-300 text-xs rounded-full uppercase font-medium">
+                      <span className="px-2.5 py-1 bg-[#161324] border border-[#d946ef]/30 text-[#f0abfc] text-xs rounded-full uppercase font-medium">
                         {tx.type}
                       </span>
                     </td>

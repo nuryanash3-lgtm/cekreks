@@ -354,7 +354,7 @@ export default function CanvasConceptPreview({
               </button>
             </div>
           ) : (
-            <div className="w-full h-full overflow-y-auto purple-scrollbar px-0.5 flex items-start justify-center">
+            <div className="w-full h-full overflow-y-auto px-0.5 flex items-start justify-center">
               <div
                 className={`grid ${gridColsClass} gap-1 w-full`}
                 style={{

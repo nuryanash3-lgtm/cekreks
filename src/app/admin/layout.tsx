@@ -3,8 +3,8 @@ import AdminShell from '@/components/admin/AdminShell';
 import { requireSession } from '@/lib/auth-guard';
 
 async function AdminAuthGuard({ children }: { children: React.ReactNode }) {
-  await requireSession(['admin']);
-  return <AdminShell>{children}</AdminShell>;
+  const session = await requireSession(['admin']);
+  return <AdminShell adminName={session.name}>{children}</AdminShell>;
 }
 
 export default function DashboardLayout({

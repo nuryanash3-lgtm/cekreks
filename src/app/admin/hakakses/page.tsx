@@ -73,7 +73,7 @@ export default function RoleMatrixPage() {
               {/* Card Header & Badge User Count */}
               <div className="flex items-start justify-between gap-4 mb-3">
                 <h3 className="text-lg font-bold tracking-wide">{role.title}</h3>
-                <span className="px-3 py-1 bg-[#161324] border border-white/10 text-purple-300 text-xs rounded-lg font-mono">
+                <span className="px-3 py-1 bg-[#161324] border border-[#d946ef]/30 text-[#f0abfc] text-xs rounded-lg font-mono">
                   {role.userCount}
                 </span>
               </div>
@@ -102,9 +102,9 @@ export default function RoleMatrixPage() {
             {/* Action Button */}
             <button 
               onClick={() => handleEditMatrix(role.title)}
-              className="w-full py-3 bg-[#161324] hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition"
+              className="w-full py-3 bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(217,70,239,0.3)] transition cursor-pointer"
             >
-              <Edit3 className="w-3.5 h-3.5 text-purple-400" /> Edit Matriks Akses
+              <Edit3 className="w-3.5 h-3.5 text-white" /> Edit Matriks Akses
             </button>
 
           </div>

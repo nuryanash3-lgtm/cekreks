@@ -812,19 +812,6 @@ export default function InteractiveFlowPage() {
           stroke-dasharray: 7 7;
           animation: dashFlow 0.85s linear infinite;
         }
-        .purple-scrollbar::-webkit-scrollbar {
-          width: 5px;
-        }
-        .purple-scrollbar::-webkit-scrollbar-track {
-          background: #141418;
-        }
-        .purple-scrollbar::-webkit-scrollbar-thumb {
-          background: #6b21a8;
-          border-radius: 999px;
-        }
-        .purple-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #9333ea;
-        }
       `}</style>
 
       <div className="flex-1 min-h-0 flex overflow-hidden relative">
@@ -900,7 +887,7 @@ export default function InteractiveFlowPage() {
             </button>
 
             {isAddMenuOpen && (
-              <div className="absolute left-full top-24 ml-3 w-64 max-h-[68vh] overflow-y-auto purple-scrollbar bg-[#18181d]/98 backdrop-blur-xl border border-white/15 rounded-xl shadow-[0_15px_50px_rgba(0,0,0,0.85)] z-50 divide-y divide-white/5">
+              <div className="absolute left-full top-24 ml-3 w-64 max-h-[68vh] overflow-y-auto bg-[#18181d]/98 backdrop-blur-xl border border-white/15 rounded-xl shadow-[0_15px_50px_rgba(0,0,0,0.85)] z-50 divide-y divide-white/5">
                 {NODE_CATALOG.map((item) => {
                   const IconComponent = item.icon;
                   return (
@@ -1236,7 +1223,7 @@ export default function InteractiveFlowPage() {
                 </button>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto purple-scrollbar p-6 space-y-5">
+              <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
                 <div className="flex items-center gap-2.5">
                   <SelectedIcon
                     className="w-5 h-5 shrink-0"

@@ -458,24 +458,6 @@ export default function EventSettingsPage() {
 
   return (
     <>
-      <style jsx global>{`
-        ::-webkit-scrollbar {
-          width: 6px;
-          height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-          background: #0b061a;
-          border-radius: 8px;
-        }
-        ::-webkit-scrollbar-thumb {
-          background: rgba(141, 53, 255, 0.14);
-          border-radius: 8px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-          background: rgba(139, 53, 255, 0.6);
-        }
-      `}</style>
-
       <div className="flex h-[calc(100vh-85px)] w-full bg-[#070312] text-white px-6 pb-6 gap-6 overflow-hidden">
         {/* 1. SIDEBAR KIRI (Menu Navigasi) */}
         <aside

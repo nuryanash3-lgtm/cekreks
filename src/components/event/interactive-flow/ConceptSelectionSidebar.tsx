@@ -204,7 +204,7 @@ export default function ConceptSelectionSidebar({
       </div>
 
       {/* Scrollable Settings Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto purple-scrollbar p-5 space-y-6">
+      <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-6">
         <div>
           <h2 className="text-xs font-extrabold tracking-wider uppercase text-white">
             CONCEPT SELECTION SETTINGS

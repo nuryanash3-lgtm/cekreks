@@ -50,8 +50,8 @@ export default function StatisticsPage() {
               4.2 <span className="text-lg font-normal text-gray-400">detik</span>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 mt-4 pt-3 border-t border-white/5 text-xs font-semibold text-purple-400">
-            <Clock className="w-4 h-4" /> Performa optimal
+          <div className="flex items-center gap-1.5 mt-4 pt-3 border-t border-white/5 text-xs font-semibold text-[#f0abfc]">
+            <Clock className="w-4 h-4 text-[#d946ef]" /> Performa optimal
           </div>
         </div>
 
@@ -61,12 +61,12 @@ export default function StatisticsPage() {
             <span className="text-[11px] font-bold tracking-wider text-gray-400 uppercase">
               Preset Paling Populer
             </span>
-            <div className="text-xl font-bold mt-3 text-purple-300 tracking-wide">
+            <div className="text-xl font-bold mt-3 tracking-wide bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] bg-clip-text text-transparent">
               Cyberpunk Neon
             </div>
           </div>
           <div className="flex items-center gap-1.5 mt-4 pt-3 border-t border-white/5 text-xs text-gray-400">
-            <Sparkles className="w-4 h-4 text-purple-400" /> 412 x Pemakaian
+            <Sparkles className="w-4 h-4 text-[#d946ef]" /> 412 x Pemakaian
           </div>
         </div>
 

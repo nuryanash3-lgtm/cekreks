@@ -401,7 +401,7 @@ export default function GalleryScreenView({
 
   return (
     <section className="w-full max-w-5xl mx-auto px-2 sm:px-6 my-auto py-3">
-      {/* Custom Neon Scrollbar & Glow */}
+      {/* Custom Glow */}
       <style jsx global>{`
         .gallery-text-glow {
           text-shadow: 0 0 14px rgba(192, 132, 252, 0.65);
@@ -411,18 +411,6 @@ export default function GalleryScreenView({
         }
         .gallery-shadow-card {
           box-shadow: 0 0 25px rgba(147, 51, 234, 0.25);
-        }
-        .gallery-custom-scrollbar::-webkit-scrollbar {
-          width: 5px;
-        }
-        .gallery-custom-scrollbar::-webkit-scrollbar-track {
-          background: rgba(255, 255, 255, 0.04);
-          border-radius: 9999px;
-        }
-        .gallery-custom-scrollbar::-webkit-scrollbar-thumb {
-          background: linear-gradient(180deg, #c084fc 0%, #9333ea 50%, #6b21a8 100%);
-          border-radius: 9999px;
-          box-shadow: 0 0 10px rgba(168, 85, 247, 0.8);
         }
       `}</style>
 
@@ -475,7 +463,7 @@ export default function GalleryScreenView({
       )}
 
       {/* Scrollable Photo Grid Container */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-h-[64vh] overflow-y-auto pr-2.5 gallery-custom-scrollbar pb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-h-[64vh] overflow-y-auto pr-2.5 pb-4">
         {isLoading ? (
           <div className="col-span-full py-16 flex flex-col items-center justify-center gap-3 text-purple-300">
             <Loader2 className="w-7 h-7 animate-spin" />
