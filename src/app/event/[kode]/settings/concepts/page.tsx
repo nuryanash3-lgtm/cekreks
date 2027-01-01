@@ -1001,10 +1001,10 @@ export default function ConceptsSettingsPage() {
                 </label>
                 <textarea
                   ref={promptTextareaRef}
-                  rows={5}
+                  rows={10}
                   value={promptText}
                   onChange={(e) => setPromptText(e.target.value)}
-                  className={`w-full bg-[#181a24] border border-zinc-800 rounded-xl p-3 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-purple-500 transition resize-y ${
+                  className={`w-full bg-[#181a24] border border-zinc-800 rounded-xl p-3 text-xs text-gray-200 placeholder-gray-500 leading-relaxed focus:outline-none focus:border-purple-500 transition resize-y ${
                     isPromptHighlighted ? 'ring-2 ring-purple-500/50' : ''
                   }`}
                   placeholder="Unggah thumbnail/referensi agar terisi otomatis, atau tulis catatan lalu klik OPTIMIZE..."

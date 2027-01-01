@@ -828,11 +828,11 @@ export default function AdminMasterConceptsPage() {
                 <textarea
                   ref={promptTextareaRef}
                   id="prompt-input"
-                  rows={5}
+                  rows={10}
                   value={promptText}
                   onChange={(e) => setPromptText(e.target.value)}
                   placeholder="Unggah thumbnail/referensi agar terisi otomatis, atau tulis catatan lalu klik OPTIMIZE..."
-                  className={`w-full px-4 py-3 rounded-xl bg-[#1d1c26] border border-white/10 focus:border-purple-500 focus:outline-none text-xs sm:text-sm text-gray-200 placeholder-gray-500 resize-y transition-colors ${
+                  className={`w-full px-4 py-3 rounded-xl bg-[#1d1c26] border border-white/10 focus:border-purple-500 focus:outline-none text-xs sm:text-sm text-gray-200 placeholder-gray-500 leading-relaxed resize-y transition-colors ${
                     isPromptHighlighted ? 'ring-2 ring-purple-500/50' : ''
                   }`}
                 />

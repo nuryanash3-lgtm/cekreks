@@ -96,7 +96,7 @@ export async function POST(req: Request) {
           thumbnailUrl,
           referenceImagesJson: sanitizeReferenceImages(item.referenceImages),
           prompt:
-            typeof item.prompt === "string" ? item.prompt.trim().slice(0, 2000) : "",
+            typeof item.prompt === "string" ? item.prompt.trim().slice(0, 6000) : "",
           modelOverride:
             typeof item.modelOverride === "string" && item.modelOverride.trim()
               ? item.modelOverride.trim().slice(0, 60)
@@ -200,7 +200,7 @@ export async function POST(req: Request) {
           thumbnailUrl,
           referenceImagesJson: sanitizeReferenceImages(body.referenceImages),
           prompt:
-            typeof body.prompt === "string" ? body.prompt.trim().slice(0, 2000) : "",
+            typeof body.prompt === "string" ? body.prompt.trim().slice(0, 6000) : "",
           modelOverride:
             typeof body.modelOverride === "string" && body.modelOverride.trim()
               ? body.modelOverride.trim().slice(0, 60)
@@ -300,7 +300,7 @@ export async function PATCH(req: Request) {
       updates.referenceImagesJson = sanitizeReferenceImages(body.referenceImages);
     }
     if (typeof body.prompt === "string") {
-      updates.prompt = body.prompt.trim().slice(0, 2000);
+      updates.prompt = body.prompt.trim().slice(0, 6000);
     }
     if (typeof body.modelOverride === "string" && body.modelOverride.trim()) {
       updates.modelOverride = body.modelOverride.trim().slice(0, 60);
