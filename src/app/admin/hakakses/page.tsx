@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Shield, CheckCircle2, Edit3 } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 export default function RoleMatrixPage() {
   // Data matriks peran sesuai dengan gambar referensi
@@ -44,7 +45,7 @@ export default function RoleMatrixPage() {
   ]);
 
   const handleEditMatrix = (roleTitle: string) => {
-    alert(`Membuka panel pengaturan izin akses untuk peran: ${roleTitle}`);
+    showAppToast(`Membuka panel pengaturan izin akses untuk peran: ${roleTitle}`, 'info');
   };
 
   return (

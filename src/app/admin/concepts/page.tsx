@@ -3,13 +3,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  AlertCircle,
   ArrowLeft,
   Camera,
-  CheckCircle2,
   ChevronDown,
   GripVertical,
-  Info,
   Loader2,
   Plus,
   Save,
@@ -20,6 +17,7 @@ import {
 import { uploadAdminConceptImageToR2 } from '@/lib/client-media-upload';
 import { requestOptimizeConceptPrompt } from '@/lib/concept-prompt-client';
 import CekreksDiamondIcon from '@/components/icons/CekreksDiamondIcon';
+import { showAppToast } from '@/lib/app-toast';
 import type {
   MasterConceptRecord,
   MasterConceptsApiResponse,
@@ -33,12 +31,6 @@ const ALLOWED_UPLOAD_MIMES = new Set([
   'image/jpeg',
   'image/webp',
 ]);
-
-interface ToastItem {
-  id: number;
-  message: string;
-  type: 'success' | 'error' | 'info';
-}
 
 export default function AdminMasterConceptsPage() {
   const router = useRouter();
@@ -73,10 +65,6 @@ export default function AdminMasterConceptsPage() {
   // Drag & drop state
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
-  // Toasts
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const toastCounterRef = useRef(0);
-
   // File input & prompt refs
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
   const refInputRef = useRef<HTMLInputElement | null>(null);
@@ -85,12 +73,7 @@ export default function AdminMasterConceptsPage() {
 
   const showToast = useCallback(
     (message: string, type: 'success' | 'error' | 'info' = 'info') => {
-      toastCounterRef.current += 1;
-      const id = toastCounterRef.current;
-      setToasts((prev) => [...prev, { id, message, type }]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3200);
+      showAppToast(message, type);
     },
     []
   );
@@ -1039,33 +1022,6 @@ export default function AdminMasterConceptsPage() {
           </div>
         </div>
       )}
-
-      {/* TOAST NOTIFICATION CONTAINER */}
-      <div className="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none">
-        {toasts.map((toast) => {
-          const styleMap = {
-            success: 'bg-[#131d19] border-emerald-500/40 text-emerald-300',
-            error: 'bg-[#211216] border-red-500/40 text-red-300',
-            info: 'bg-[#181526] border-purple-500/40 text-purple-200',
-          };
-          const IconComponent =
-            toast.type === 'success'
-              ? CheckCircle2
-              : toast.type === 'error'
-                ? AlertCircle
-                : Info;
-
-          return (
-            <div
-              key={toast.id}
-              className={`pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl text-xs font-medium backdrop-blur-md ${styleMap[toast.type]}`}
-            >
-              <IconComponent className="w-4 h-4 shrink-0" />
-              <span>{toast.message}</span>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }

@@ -27,6 +27,7 @@ import ScreenEditor, {
   type DetectedCameraDevice,
 } from "@/components/event/settings/ScreenEditor";
 import { useRegisterSettingsSave } from "@/components/event/EventSettingsContext";
+import { showAppToast } from "@/lib/app-toast";
 import {
   DEFAULT_EVENT_IDENTITY_CONFIG,
   DEFAULT_GUEST_DOWNLOAD_CONFIG,
@@ -128,11 +129,6 @@ export default function EventSettingsPage() {
   const [cameraStatusText, setCameraStatusText] = useState("Ready");
   const [isVirtualCamera, setIsVirtualCamera] = useState(false);
   const [isScanningCameras, setIsScanningCameras] = useState(false);
-  const [screenToast, setScreenToast] = useState<{
-    message: string;
-    type: "info" | "success" | "warning" | "error";
-  } | null>(null);
-  const screenToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasAutoScannedCamerasRef = useRef(false);
 
   const showScreenToast = useCallback(
@@ -140,24 +136,10 @@ export default function EventSettingsPage() {
       message: string,
       type: "info" | "success" | "warning" | "error" = "info"
     ) => {
-      setScreenToast({ message, type });
-      if (screenToastTimerRef.current) {
-        clearTimeout(screenToastTimerRef.current);
-      }
-      screenToastTimerRef.current = setTimeout(() => {
-        setScreenToast((prev) => (prev?.message === message ? null : prev));
-      }, 3200);
+      showAppToast(message, type);
     },
     []
   );
-
-  useEffect(() => {
-    return () => {
-      if (screenToastTimerRef.current) {
-        clearTimeout(screenToastTimerRef.current);
-      }
-    };
-  }, []);
 
   const handleScanCameras = useCallback(
     async (showNotification = true) => {
@@ -792,31 +774,11 @@ export default function EventSettingsPage() {
               const fileName = pattern
                 .replace("[EventName]", safeEventName)
                 .replace("[Nama]", "Guest01");
-              alert(`Simulasi unduhan: ${fileName}.${ext}`);
+              showAppToast(`Simulasi unduhan: ${fileName}.${ext}`, "info");
             }}
           />
         )}
       </div>
-
-      {/* Toast Notification untuk Screen Konvensional */}
-      {screenToast && (
-        <div className="fixed bottom-5 right-5 z-50 pointer-events-none">
-          <div
-            className={`px-4 py-2.5 rounded-xl border shadow-xl text-xs font-semibold flex items-center gap-2 ${
-              screenToast.type === "success"
-                ? "bg-emerald-950/95 border-emerald-500/60 text-emerald-200"
-                : screenToast.type === "warning"
-                  ? "bg-amber-950/95 border-amber-500/60 text-amber-200"
-                  : screenToast.type === "error"
-                    ? "bg-red-950/95 border-red-500/60 text-red-200"
-                    : "bg-gray-900/95 border-purple-500/60 text-purple-200"
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-current" />
-            <span>{screenToast.message}</span>
-          </div>
-        </div>
-      )}
     </>
   );
 }

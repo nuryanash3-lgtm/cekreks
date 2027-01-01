@@ -6,7 +6,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Camera,
-  CheckCircle2,
   CloudDownload,
   Copy,
   Download,
@@ -36,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { useEventSettingsSave } from "@/components/event/EventSettingsContext";
+import { showAppToast } from "@/lib/app-toast";
 import {
   buildGuestLeadsCsv,
   type DataMediaFileItem,
@@ -127,10 +127,6 @@ export default function DataMaintenance({
     onConfirm: () => {},
   });
 
-  const [toasts, setToasts] = useState<
-    Array<{ id: number; message: string; type: "success" | "error" | "info" }>
-  >([]);
-  const toastSeqRef = useRef(1);
   const onDriveShareChangeRef = useRef(onDriveShareChange);
 
   useEffect(() => {
@@ -168,12 +164,7 @@ export default function DataMaintenance({
 
   const showToast = useCallback(
     (message: string, type: "success" | "error" | "info" = "info") => {
-      const id = toastSeqRef.current;
-      toastSeqRef.current += 1;
-      setToasts((prev) => [...prev, { id, message, type }]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3400);
+      showAppToast(message, type);
     },
     []
   );
@@ -2084,31 +2075,6 @@ export default function DataMaintenance({
           </div>
         </div>
       )}
-
-      {/* TOASTS */}
-      <div className="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 pointer-events-none">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${
-              t.type === "success"
-                ? "bg-[#17261e] border-emerald-500/40 text-emerald-200"
-                : t.type === "error"
-                  ? "bg-[#29171a] border-red-500/40 text-red-200"
-                  : "bg-[#1c1c26] border-purple-500/40 text-gray-200"
-            }`}
-          >
-            {t.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            ) : t.type === "error" ? (
-              <AlertCircle className="w-4 h-4 shrink-0" />
-            ) : (
-              <Info className="w-4 h-4 shrink-0" />
-            )}
-            <span>{t.message}</span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

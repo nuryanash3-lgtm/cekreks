@@ -3,6 +3,7 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { Sparkles, Play, Settings, ArrowLeft } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 interface EventDetailClientProps {
   eventData: {
@@ -49,14 +50,14 @@ export default function EventDetailClient({ eventData, kode }: EventDetailClient
         {/* 2 Tombol Utama: Launch & Setting */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
           <button 
-            onClick={() => alert(`Meluncurkan sesi photobooth untuk ${eventData.title}...`)}
+            onClick={() => showAppToast(`Meluncurkan sesi photobooth untuk ${eventData.title}...`, 'info')}
             className="flex items-center justify-center gap-3 py-4 px-6 bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] text-white font-extrabold uppercase tracking-widest rounded-2xl shadow-[0_0_20px_rgba(217,70,239,0.4)] hover:scale-105 transition"
           >
             <Play className="w-5 h-5 fill-current" /> Launch
           </button>
 
           <button 
-            onClick={() => alert(`Membuka pengaturan untuk ${eventData.title}...`)}
+            onClick={() => showAppToast(`Membuka pengaturan untuk ${eventData.title}...`, 'info')}
             className="flex items-center justify-center gap-3 py-4 px-6 bg-[#13111c] border border-white/15 hover:border-purple-500 text-white font-extrabold uppercase tracking-widest rounded-2xl transition"
           >
             <Settings className="w-5 h-5 text-purple-400" /> Setting

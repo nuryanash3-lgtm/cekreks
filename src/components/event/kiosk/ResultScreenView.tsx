@@ -29,6 +29,7 @@ import {
 } from '@/lib/booth-composite';
 import { executeBoothPrint } from '@/lib/printer-client';
 import QrCodeImage from '@/components/event/kiosk/QrCodeImage';
+import { showAppToast } from '@/lib/app-toast';
 
 interface ResultScreenViewProps {
   eventCode: string;
@@ -82,7 +83,6 @@ export default function ResultScreenView({
   const [isPrinting, setIsPrinting] = useState(false);
   const [flashActive, setFlashActive] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(
     autoResetSeconds && autoResetSeconds > 0 ? autoResetSeconds : null
   );
@@ -103,10 +103,9 @@ export default function ResultScreenView({
     autoResetSeconds && autoResetSeconds > 0 ? remainingSeconds : null;
 
   const showNotice = useCallback((msg: string) => {
-    setStatusNotice(msg);
-    setTimeout(() => {
-      setStatusNotice((prev) => (prev === msg ? null : prev));
-    }, 2800);
+    const isError = /gagal|batas|tidak|error/i.test(msg);
+    const isSuccess = /tersimpan|auto-saved|selesai|berhasil/i.test(msg);
+    showAppToast(msg, isError ? 'error' : isSuccess ? 'success' : 'info');
   }, []);
 
   useEffect(() => {
@@ -692,12 +691,6 @@ export default function ResultScreenView({
               Simpan Ulang
             </button>
           )}
-        </div>
-      )}
-
-      {statusNotice && (
-        <div className="px-4 py-1.5 rounded-xl bg-purple-950/80 border border-purple-500/40 text-xs font-medium text-purple-200">
-          {statusNotice}
         </div>
       )}
 

@@ -3,7 +3,6 @@
 import React, { useRef, useState } from "react";
 import {
   Check,
-  CheckCircle2,
   Copy,
   ExternalLink,
   Film,
@@ -17,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useEventSettingsSave } from "@/components/event/EventSettingsContext";
+import { showAppToast } from "@/lib/app-toast";
 import { uploadEventMediaToR2 } from "@/lib/client-media-upload";
 import {
   type AutoSaveFormat,
@@ -53,10 +53,6 @@ export default function GuestDownload({
   setConfig,
 }: GuestDownloadProps) {
   const saveCtx = useEventSettingsSave();
-  const [toastMessage, setToastMessage] = useState<{
-    text: string;
-    type: "success" | "error";
-  } | null>(null);
   const [formatModalOpen, setFormatModalOpen] = useState<boolean>(false);
   const [chromeModalOpen, setChromeModalOpen] = useState<boolean>(false);
   const [isUploadingBg, setIsUploadingBg] = useState<"image" | "video" | null>(
@@ -67,8 +63,7 @@ export default function GuestDownload({
   const fileInputVideoRef = useRef<HTMLInputElement>(null);
 
   const showToast = (text: string, type: "success" | "error" = "success") => {
-    setToastMessage({ text, type });
-    setTimeout(() => setToastMessage(null), 3000);
+    showAppToast(text, type);
   };
 
   const update = (patch: Partial<GuestDownloadConfig>) => {
@@ -180,26 +175,6 @@ export default function GuestDownload({
 
   return (
     <div className="space-y-7 max-w-2xl mx-auto pb-8">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none">
-          <div
-            className={`pointer-events-auto flex items-center gap-2.5 bg-[#16161f]/95 backdrop-blur-md border px-4 py-3 rounded-xl shadow-2xl text-xs font-medium ${
-              toastMessage.type === "error"
-                ? "border-red-500/70 text-red-200"
-                : "border-purple-500/70 text-purple-100"
-            }`}
-          >
-            {toastMessage.type === "error" ? (
-              <Info className="w-4 h-4 text-red-400 shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
-            )}
-            <span>{toastMessage.text}</span>
-          </div>
-        </div>
-      )}
-
       {/* Format Info Modal */}
       {formatModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">

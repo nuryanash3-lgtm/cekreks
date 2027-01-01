@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, ChevronDown } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 interface CreateUserModalProps {
   isOpen: boolean;
@@ -27,7 +28,7 @@ export default function CreateUserModal({ isOpen, onClose, onSave }: CreateUserM
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !email || !phone) {
-      alert('Harap isi semua kolom wajib!');
+      showAppToast('Harap isi semua kolom wajib!', 'warning');
       return;
     }
 

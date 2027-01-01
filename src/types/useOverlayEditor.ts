@@ -13,9 +13,9 @@ import type {
   ShapeType,
   EditorSnapshot,
   ConfirmModalState,
-  ToastItem,
   SavedTemplatePayload,
 } from './overlay-editor.types';
+import { showAppToast } from '@/lib/app-toast';
 
 export const SAMPLE_BOOTH_PHOTOS: readonly string[] = [
   'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=600&q=80',
@@ -341,7 +341,6 @@ export function useOverlayEditor() {
   const [history, setHistory] = useState<EditorSnapshot[]>([initialSnapshot]);
   const [historyIndex, setHistoryIndex] = useState<number>(0);
 
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState>({
     isOpen: false,
     title: '',
@@ -388,11 +387,9 @@ export function useOverlayEditor() {
   };
 
   const showToast = useCallback((message: string) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev, { id, message }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 2500);
+    const isError = /gagal|harus|tidak valid|korup/i.test(message);
+    const isSuccess = /berhasil|disimpan|tersimpan|diunduh|di-import/i.test(message);
+    showAppToast(message, isError ? 'error' : isSuccess ? 'success' : 'info');
   }, []);
 
   const openModal = useCallback((title: string, message: string, onConfirm: () => void) => {
@@ -1606,7 +1603,6 @@ export function useOverlayEditor() {
     isTestPhotosActive,
     canUndo,
     canRedo,
-    toasts,
     confirmModal,
     // Refs
     canvasRef,

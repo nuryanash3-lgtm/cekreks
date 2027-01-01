@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Download, Clock } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 const initialLogs = [
   {
@@ -55,7 +56,7 @@ export default function ActivityLogsPage() {
   const [logs] = useState(initialLogs);
 
   const handleExportCSV = () => {
-    alert('Mengunduh laporan log aktivitas dalam format CSV...');
+    showAppToast('Mengunduh laporan log aktivitas dalam format CSV...', 'info');
   };
 
   return (

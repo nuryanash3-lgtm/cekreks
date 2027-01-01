@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Sparkles, Key, ChevronDown, Save } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 export default function AISettingsPage() {
   const [selectedModel, setSelectedModel] = useState('sdxl-turbo');
@@ -9,7 +10,7 @@ export default function AISettingsPage() {
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    alert('Konfigurasi Sistem AI berhasil disimpan!');
+    showAppToast('Konfigurasi Sistem AI berhasil disimpan!', 'success');
   };
 
   return (

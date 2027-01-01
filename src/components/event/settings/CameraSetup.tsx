@@ -16,6 +16,7 @@ import {
   ChevronDown,
   Plug,
 } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 interface SupportedCamera {
   brand: string;
@@ -36,12 +37,6 @@ type WhiteBalanceKey =
   | 'cloudy'
   | 'tungsten'
   | 'fluorescent';
-
-interface ToastState {
-  visible: boolean;
-  title: string;
-  message: string;
-}
 
 // Konstanta Parameter Kamera
 const SHUTTER_SPEEDS = [
@@ -171,21 +166,14 @@ export default function CameraSetup() {
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
   const [isScanning, setIsScanning] = useState<boolean>(false);
 
-  // State Efek Flash & Notifikasi Toast
+  // State Efek Flash & Timer
   const [isFlashing, setIsFlashing] = useState<boolean>(false);
-  const [toast, setToast] = useState<ToastState>({
-    visible: false,
-    title: '',
-    message: '',
-  });
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wizardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (scanTimerRef.current) clearTimeout(scanTimerRef.current);
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
       if (wizardTimerRef.current) clearTimeout(wizardTimerRef.current);
@@ -194,11 +182,12 @@ export default function CameraSetup() {
 
   // Fungsi Menampilkan Notifikasi Toast
   const showToast = (title: string, message: string) => {
-    setToast({ visible: true, title, message });
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => {
-      setToast((prev) => ({ ...prev, visible: false }));
-    }, 3000);
+    const isError = /gagal|tidak|error/i.test(`${title} ${message}`);
+    showAppToast({
+      title,
+      message,
+      type: isError ? 'warning' : 'success',
+    });
   };
 
   // Membuka Modal Pemindai USB
@@ -950,23 +939,6 @@ export default function CameraSetup() {
           </div>
         </div>
       )}
-
-      {/* Toast Notification */}
-      <div
-        className={`fixed top-20 right-8 bg-slate-900 border border-purple-500/40 text-white px-6 py-4 rounded-xl shadow-2xl transition-all duration-300 z-50 flex items-center gap-4 ${
-          toast.visible
-            ? 'translate-y-0 opacity-100'
-            : '-translate-y-28 opacity-0 pointer-events-none'
-        }`}
-      >
-        <CheckCircle2 className="w-6 h-6 text-purple-400" />
-        <div>
-          <div className="text-sm font-black tracking-wider">{toast.title}</div>
-          <div className="text-xs md:text-sm font-semibold text-gray-300">
-            {toast.message}
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

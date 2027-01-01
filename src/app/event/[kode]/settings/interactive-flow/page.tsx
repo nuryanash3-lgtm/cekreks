@@ -35,6 +35,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useRegisterSettingsSave } from '@/components/event/EventSettingsContext';
+import { showAppToast } from '@/lib/app-toast';
 import ConceptSelectionSidebar from '@/components/event/interactive-flow/ConceptSelectionSidebar';
 import PostProcessingSidebar from '@/components/event/interactive-flow/PostProcessingSidebar';
 import CanvasNodePreview from '@/components/event/interactive-flow/CanvasNodePreview';
@@ -148,7 +149,6 @@ function createUniqueFlowId(
 export default function InteractiveFlowPage() {
   const { kode } = useParams<{ kode: string }>();
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isLoadingFlow, setIsLoadingFlow] = useState<boolean>(() => Boolean(kode));
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -198,26 +198,12 @@ export default function InteractiveFlowPage() {
   const [previewOrientation, setPreviewOrientation] = useState<'PORTRAIT' | 'LANDSCAPE'>('PORTRAIT');
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nodeIdCounterRef = useRef<number>(0);
   const edgeIdCounterRef = useRef<number>(0);
 
   const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = setTimeout(() => {
-      setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 2800);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
+    const isWarning = /locked|kunci/i.test(msg);
+    showAppToast(msg, isWarning ? 'warning' : 'info');
   }, []);
 
   useEffect(() => {
@@ -1305,13 +1291,6 @@ export default function InteractiveFlowPage() {
           )}
         </aside>
       </div>
-
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#1e1e26] border border-purple-500/50 text-white px-4 py-3 rounded-xl shadow-[0_0_25px_rgba(168,85,247,0.4)] flex items-center gap-2.5 text-xs font-medium">
-          <span className="w-2 h-2 rounded-full bg-purple-400 animate-ping" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
     </div>
   );
 }

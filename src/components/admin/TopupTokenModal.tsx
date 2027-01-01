@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, Coins } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 interface User {
   id: string;
@@ -26,12 +27,12 @@ export default function TopupTokenModal({ isOpen, onClose, user, onSuccess }: To
     e.preventDefault();
     const parsedAmount = parseInt(amount, 10);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert('Masukkan jumlah token yang valid!');
+      showAppToast('Masukkan jumlah token yang valid!', 'warning');
       return;
     }
 
     onSuccess(user.id, parsedAmount);
-    alert(`Berhasil menambahkan ${parsedAmount} token untuk ${user.name}!`);
+    showAppToast(`Berhasil menambahkan ${parsedAmount} token untuk ${user.name}!`, 'success');
     onClose();
   };
 

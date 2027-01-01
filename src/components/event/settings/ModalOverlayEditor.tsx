@@ -152,19 +152,6 @@ export function ModalOverlayEditor({
         />
       </div>
 
-      {/* TOAST NOTIFICATION */}
-      <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center space-y-2">
-        {editor.toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className="bg-zinc-900/95 border border-zinc-700 text-zinc-100 px-4 py-2 rounded-full shadow-xl text-xs flex items-center space-x-2 animate-bounce"
-          >
-            <span className="w-2 h-2 rounded-full bg-sky-400" />
-            <span>{toast.message}</span>
-          </div>
-        ))}
-      </div>
-
       {/* CUSTOM CONFIRMATION MODAL */}
       {editor.confirmModal.isOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
