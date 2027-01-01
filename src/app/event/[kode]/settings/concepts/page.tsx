@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { useRegisterSettingsSave } from '@/components/event/EventSettingsContext';
 import { uploadEventImageToR2 } from '@/lib/client-media-upload';
+import { requestOptimizeConceptPrompt } from '@/lib/concept-prompt-client';
 import type {
   EventConceptsApiResponse,
   MasterConceptsApiResponse,
@@ -176,14 +177,17 @@ export default function ConceptsSettingsPage() {
   const [refImg, setRefImg] = useState<string | null>(null);
   const [promptText, setPromptText] = useState<string>('');
   const [modelOverride, setModelOverride] = useState<string>('default');
+  const [isOptimizing, setIsOptimizing] = useState<boolean>(false);
+  const [isPromptHighlighted, setIsPromptHighlighted] = useState<boolean>(false);
 
   // State Toast Notification
   const [toastMessage, setToastMessage] = useState<string>('');
   const [isToastVisible, setIsToastVisible] = useState<boolean>(false);
 
-  // Refs untuk Input File & Timer
+  // Refs untuk Input File, Prompt & Timer
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
   const refInputRef = useRef<HTMLInputElement | null>(null);
+  const promptTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -345,6 +349,45 @@ export default function ConceptsSettingsPage() {
     setIsEditModalOpen(true);
   };
 
+  const runPromptOptimization = async (options?: {
+    nextThumbnailUrl?: string;
+    nextReferenceImages?: string[];
+    currentPromptOverride?: string;
+    autoTriggered?: boolean;
+  }) => {
+    if (isOptimizing) return;
+    setIsOptimizing(true);
+    try {
+      const refs =
+        options?.nextReferenceImages ?? (refImg ? [refImg] : []);
+      const result = await requestOptimizeConceptPrompt({
+        conceptName: conceptName.trim() || 'NEW CONCEPT',
+        thumbnailUrl: options?.nextThumbnailUrl ?? thumbnailImg,
+        referenceImages: refs,
+        currentPrompt: options?.currentPromptOverride ?? promptText,
+      });
+
+      if (result.prompt) {
+        setPromptText(result.prompt);
+        setIsPromptHighlighted(true);
+        setTimeout(() => setIsPromptHighlighted(false), 1200);
+        showToast(
+          options?.autoTriggered
+            ? 'Prompt instruksi otomatis diisi dari analisis gambar konsep!'
+            : 'Prompt berhasil dianalisis & dioptimalkan dengan Gemini AI!'
+        );
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengoptimalkan prompt dengan Gemini AI.'
+      );
+    } finally {
+      setIsOptimizing(false);
+    }
+  };
+
   // Handler Upload Gambar Thumbnail ke Cloudflare R2
   const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -372,8 +415,15 @@ export default function ConceptsSettingsPage() {
         usage: 'concept',
       });
       if (uploaded.media?.url) {
-        setThumbnailImg(uploaded.media.url);
+        const nextUrl = uploaded.media.url;
+        setThumbnailImg(nextUrl);
         showToast('Thumbnail konsep berhasil diunggah ke Cloudflare R2!');
+        if (!promptText.trim()) {
+          void runPromptOptimization({
+            nextThumbnailUrl: nextUrl,
+            autoTriggered: true,
+          });
+        }
       }
     } catch (err) {
       showToast(
@@ -411,8 +461,15 @@ export default function ConceptsSettingsPage() {
         usage: 'concept',
       });
       if (uploaded.media?.url) {
-        setRefImg(uploaded.media.url);
+        const nextRefUrl = uploaded.media.url;
+        setRefImg(nextRefUrl);
         showToast('Referensi berhasil diunggah ke Cloudflare R2!');
+        if (!promptText.trim()) {
+          void runPromptOptimization({
+            nextReferenceImages: [nextRefUrl],
+            autoTriggered: true,
+          });
+        }
       }
     } catch (err) {
       showToast(
@@ -423,12 +480,16 @@ export default function ConceptsSettingsPage() {
     }
   };
 
+  const handleFocusPromptEditor = () => {
+    promptTextareaRef.current?.focus();
+    setIsPromptHighlighted(true);
+    setTimeout(() => setIsPromptHighlighted(false), 1000);
+    showToast('Mode edit prompt aktif');
+  };
+
   // Optimasi Prompt AI
   const handleOptimizePrompt = () => {
-    setPromptText(
-      'Cinematic lighting, hyper-realistic 8k photo, ultra detailed aesthetic background, studio professional portrait, vibrant color tones.'
-    );
-    showToast('Prompt optimized with Coro AI!');
+    void runPromptOptimization();
   };
 
   // Simpan Konsep Baru / Hasil Edit
@@ -536,20 +597,11 @@ export default function ConceptsSettingsPage() {
     if (type === 'CREATE YOUR OWN CONCEPT') {
       handleOpenEditModal(null);
     } else if (type === 'CREATE BY AI IMAGE') {
-      const newConcept: ConceptItem = {
-        id: nextLocalConceptId(),
-        title: `AI CONCEPT ${concepts.length + 1}`,
-        type: 'AI CONCEPT',
-        image:
-          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop',
-        prompt: 'Generated by Coro AI',
-        modelOverride: 'default',
-        isActive: true,
-      };
-      const nextConcepts = [...concepts, newConcept];
-      setConcepts(nextConcepts);
-      void syncConceptsToServer(nextConcepts);
-      showToast(`Metode dipilih: ${type}`);
+      handleOpenEditModal(null);
+      setConceptName(`AI CONCEPT ${concepts.length + 1}`);
+      showToast(
+        'Unggah thumbnail/referensi atau klik OPTIMIZE untuk menulis prompt AI otomatis!'
+      );
     } else if (type === 'SELECT BY TEMPLATE') {
       setTemplateTab('global');
       setIsTemplateModalOpen(true);
@@ -610,6 +662,32 @@ export default function ConceptsSettingsPage() {
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          {/* ADD CONCEPT CARD */}
+          <div
+            onClick={() => setIsAddModalOpen(true)}
+            className="border-2 border-dashed border-zinc-800 hover:border-purple-500/60 rounded-xl h-[320px] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all duration-300 bg-zinc-950/40 hover:bg-purple-950/10 group"
+          >
+            <div className="w-12 h-12 rounded-full bg-zinc-900 group-hover:bg-purple-600/20 text-gray-400 group-hover:text-purple-400 flex items-center justify-center mb-3 transition">
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 4v16m8-8H4"
+                />
+              </svg>
+            </div>
+            <span className="font-bold text-sm tracking-wider text-white group-hover:text-purple-300 transition">
+              ADD CONCEPT
+            </span>
+            <span className="text-[11px] text-gray-500 mt-1">Choose method</span>
+          </div>
+
           {concepts.map((concept) => (
             <div
               key={concept.id}
@@ -677,32 +755,6 @@ export default function ConceptsSettingsPage() {
               </div>
             </div>
           ))}
-
-          {/* ADD CONCEPT CARD */}
-          <div
-            onClick={() => setIsAddModalOpen(true)}
-            className="border-2 border-dashed border-zinc-800 hover:border-purple-500/60 rounded-xl h-[320px] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all duration-300 bg-zinc-950/40 hover:bg-purple-950/10 group"
-          >
-            <div className="w-12 h-12 rounded-full bg-zinc-900 group-hover:bg-purple-600/20 text-gray-400 group-hover:text-purple-400 flex items-center justify-center mb-3 transition">
-              <svg
-                className="w-6 h-6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
-            </div>
-            <span className="font-bold text-sm tracking-wider text-white group-hover:text-purple-300 transition">
-              ADD CONCEPT
-            </span>
-            <span className="text-[11px] text-gray-500 mt-1">Choose method</span>
-          </div>
         </div>
       </main>
 
@@ -948,26 +1000,41 @@ export default function ConceptsSettingsPage() {
                   PROMPT INSTRUCTIONS
                 </label>
                 <textarea
-                  rows={3}
+                  ref={promptTextareaRef}
+                  rows={5}
                   value={promptText}
                   onChange={(e) => setPromptText(e.target.value)}
-                  className="w-full bg-[#181a24] border border-zinc-800 rounded-xl p-3 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-purple-500 transition resize-none"
-                  placeholder="Describe the aesthetic, background, mood, lighting..."
+                  className={`w-full bg-[#181a24] border border-zinc-800 rounded-xl p-3 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-purple-500 transition resize-y ${
+                    isPromptHighlighted ? 'ring-2 ring-purple-500/50' : ''
+                  }`}
+                  placeholder="Unggah thumbnail/referensi agar terisi otomatis, atau tulis catatan lalu klik OPTIMIZE..."
                 />
 
                 <div className="flex items-center justify-between mt-2 gap-2 flex-wrap">
                   <button
                     type="button"
-                    className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-gray-300 text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition"
+                    onClick={handleFocusPromptEditor}
+                    className="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-gray-300 text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
                   >
                     EDIT THIS PROMPT CONCEPT
                   </button>
                   <button
                     type="button"
+                    disabled={isOptimizing}
                     onClick={handleOptimizePrompt}
-                    className="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-gray-300 hover:text-white text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition"
+                    className="bg-zinc-800 hover:bg-purple-900/40 border border-purple-500/30 text-purple-300 hover:text-white disabled:opacity-60 text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
                   >
-                    <span className="text-purple-400">✦</span> OPTIMIZE
+                    {isOptimizing ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>OPTIMIZING...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-purple-400">✦</span>
+                        <span>OPTIMIZE</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -1000,8 +1067,9 @@ export default function ConceptsSettingsPage() {
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <button
                   type="button"
+                  disabled={isUploadingThumb || isUploadingRef || isOptimizing}
                   onClick={handleSaveEditedConcept}
-                  className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 rounded-xl text-xs tracking-wider flex items-center justify-center gap-2 transition shadow-lg shadow-blue-900/20"
+                  className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl text-xs tracking-wider flex items-center justify-center gap-2 transition shadow-lg shadow-blue-900/20 cursor-pointer"
                 >
                   SAVE TO MY CONCEPTS
                 </button>
