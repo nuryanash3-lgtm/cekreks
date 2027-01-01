@@ -526,7 +526,7 @@ export default function ConceptsSettingsPage() {
         modelOverride,
         isActive: true,
       };
-      nextConcepts = [...concepts, newConcept];
+      nextConcepts = [newConcept, ...concepts];
     }
     setConcepts(nextConcepts);
     setIsEditModalOpen(false);
@@ -629,7 +629,7 @@ export default function ConceptsSettingsPage() {
       modelOverride: tpl.modelOverride || 'default',
       isActive: true,
     };
-    const nextConcepts = [...concepts, newConcept];
+    const nextConcepts = [newConcept, ...concepts];
     setConcepts(nextConcepts);
     void syncConceptsToServer(nextConcepts);
     showToast(`Template "${tpl.title}" berhasil dimuat!`);

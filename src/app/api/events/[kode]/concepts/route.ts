@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { activityLogs, eventConcepts, type EventConcept } from "@/db/schema";
@@ -244,43 +244,49 @@ export async function POST(
         ? body.referenceImageUrl.trim()
         : null;
 
-    const existing = await db
-      .select({ id: eventConcepts.id })
-      .from(eventConcepts)
-      .where(eq(eventConcepts.eventId, auth.event.id));
+    const hasExplicitSortOrder =
+      typeof body.sortOrder === "number" && Number.isFinite(body.sortOrder);
 
-    const [created] = await db
-      .insert(eventConcepts)
-      .values({
-        eventId: auth.event.id,
-        title,
-        subtitle:
-          typeof body.subtitle === "string" && body.subtitle.trim()
-            ? body.subtitle.trim().slice(0, 120)
-            : null,
-        conceptType:
-          typeof body.conceptType === "string" && body.conceptType.trim()
-            ? body.conceptType.trim().slice(0, 60)
-            : "CUSTOM CONCEPT",
-        thumbnailUrl,
-        referenceImageUrl,
-        prompt:
-          typeof body.prompt === "string" ? body.prompt.trim().slice(0, 6000) : "",
-        modelOverride:
-          typeof body.modelOverride === "string" && body.modelOverride.trim()
-            ? body.modelOverride.trim().slice(0, 60)
-            : "default",
-        styleFilter:
-          typeof body.styleFilter === "string" && body.styleFilter.trim()
-            ? body.styleFilter.trim().slice(0, 200)
-            : null,
-        isActive: typeof body.isActive === "boolean" ? body.isActive : true,
-        sortOrder:
-          typeof body.sortOrder === "number" && Number.isFinite(body.sortOrder)
-            ? Math.round(body.sortOrder)
-            : existing.length,
-      })
-      .returning();
+    const [created] = await db.transaction(async (tx) => {
+      if (!hasExplicitSortOrder) {
+        await tx
+          .update(eventConcepts)
+          .set({ sortOrder: sql`${eventConcepts.sortOrder} + 1` })
+          .where(eq(eventConcepts.eventId, auth.event.id));
+      }
+
+      return tx
+        .insert(eventConcepts)
+        .values({
+          eventId: auth.event.id,
+          title,
+          subtitle:
+            typeof body.subtitle === "string" && body.subtitle.trim()
+              ? body.subtitle.trim().slice(0, 120)
+              : null,
+          conceptType:
+            typeof body.conceptType === "string" && body.conceptType.trim()
+              ? body.conceptType.trim().slice(0, 60)
+              : "CUSTOM CONCEPT",
+          thumbnailUrl,
+          referenceImageUrl,
+          prompt:
+            typeof body.prompt === "string" ? body.prompt.trim().slice(0, 6000) : "",
+          modelOverride:
+            typeof body.modelOverride === "string" && body.modelOverride.trim()
+              ? body.modelOverride.trim().slice(0, 60)
+              : "default",
+          styleFilter:
+            typeof body.styleFilter === "string" && body.styleFilter.trim()
+              ? body.styleFilter.trim().slice(0, 200)
+              : null,
+          isActive: typeof body.isActive === "boolean" ? body.isActive : true,
+          sortOrder: hasExplicitSortOrder
+            ? Math.round(body.sortOrder as number)
+            : 0,
+        })
+        .returning();
+    });
 
     return NextResponse.json<EventConceptsApiResponse>({
       ok: true,

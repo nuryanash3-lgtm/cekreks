@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { activityLogs, masterConcepts } from "@/db/schema";
@@ -180,11 +180,16 @@ export async function POST(req: Request) {
       );
     }
 
-    const existing = await db
-      .select({ id: masterConcepts.id })
-      .from(masterConcepts);
+    const hasExplicitSortOrder =
+      typeof body.sortOrder === "number" && Number.isFinite(body.sortOrder);
 
     const [created] = await db.transaction(async (tx) => {
+      if (!hasExplicitSortOrder) {
+        await tx
+          .update(masterConcepts)
+          .set({ sortOrder: sql`${masterConcepts.sortOrder} + 1` });
+      }
+
       const inserted = await tx
         .insert(masterConcepts)
         .values({
@@ -206,10 +211,9 @@ export async function POST(req: Request) {
               ? body.modelOverride.trim().slice(0, 60)
               : "default",
           isActive: typeof body.isActive === "boolean" ? body.isActive : true,
-          sortOrder:
-            typeof body.sortOrder === "number" && Number.isFinite(body.sortOrder)
-              ? Math.round(body.sortOrder)
-              : existing.length,
+          sortOrder: hasExplicitSortOrder
+            ? Math.round(body.sortOrder as number)
+            : 0,
           createdBy: actorUserId,
           updatedAt: new Date(),
         })

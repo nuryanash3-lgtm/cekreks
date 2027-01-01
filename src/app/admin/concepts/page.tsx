@@ -421,7 +421,10 @@ export default function AdminMasterConceptsPage() {
           return;
         }
 
-        setConcepts((prev) => [...prev, data.concept!]);
+        setConcepts((prev) => [
+          data.concept!,
+          ...prev.map((item) => ({ ...item, sortOrder: item.sortOrder + 1 })),
+        ]);
         showToast(
           `Konsep baru "${data.concept.title}" berhasil ditambahkan!`,
           'success'
