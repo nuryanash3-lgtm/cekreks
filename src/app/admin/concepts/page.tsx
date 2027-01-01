@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { uploadAdminConceptImageToR2 } from '@/lib/client-media-upload';
+import { requestOptimizeConceptPrompt } from '@/lib/concept-prompt-client';
 import type {
   MasterConceptRecord,
   MasterConceptsApiResponse,
@@ -205,6 +206,45 @@ export default function AdminMasterConceptsPage() {
     return null;
   };
 
+  const runPromptOptimization = async (options?: {
+    nextThumbnailUrl?: string;
+    nextReferenceImages?: string[];
+    currentPromptOverride?: string;
+    autoTriggered?: boolean;
+  }) => {
+    if (isOptimizing) return;
+    setIsOptimizing(true);
+    try {
+      const result = await requestOptimizeConceptPrompt({
+        conceptName: conceptName.trim() || 'AI Portrait Concept',
+        thumbnailUrl: options?.nextThumbnailUrl ?? thumbnailUrl,
+        referenceImages: options?.nextReferenceImages ?? referenceImages,
+        currentPrompt: options?.currentPromptOverride ?? promptText,
+      });
+
+      if (result.prompt) {
+        setPromptText(result.prompt);
+        setIsPromptHighlighted(true);
+        setTimeout(() => setIsPromptHighlighted(false), 1200);
+        showToast(
+          options?.autoTriggered
+            ? 'Prompt instruksi otomatis diisi dari analisis gambar konsep!'
+            : 'Prompt berhasil dianalisis & dioptimalkan dengan Gemini AI!',
+          'success'
+        );
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengoptimalkan prompt dengan Gemini AI.',
+        'error'
+      );
+    } finally {
+      setIsOptimizing(false);
+    }
+  };
+
   const handleThumbnailChange = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -226,8 +266,15 @@ export default function AdminMasterConceptsPage() {
         mimeType: file.type,
       });
       if (uploaded.media?.url) {
-        setThumbnailUrl(uploaded.media.url);
+        const nextUrl = uploaded.media.url;
+        setThumbnailUrl(nextUrl);
         showToast('Thumbnail berhasil diunggah ke Cloudflare R2!', 'success');
+        if (!promptText.trim()) {
+          void runPromptOptimization({
+            nextThumbnailUrl: nextUrl,
+            autoTriggered: true,
+          });
+        }
       }
     } catch (err) {
       showToast(
@@ -267,12 +314,17 @@ export default function AdminMasterConceptsPage() {
         mimeType: file.type,
       });
       if (uploaded.media?.url) {
-        setReferenceImages((prev) => {
-          const next = [...prev];
-          next[slotIndex] = uploaded.media!.url;
-          return next.filter(Boolean).slice(0, 4);
-        });
+        const nextRefs = [...referenceImages];
+        nextRefs[slotIndex] = uploaded.media.url;
+        const normalizedRefs = nextRefs.filter(Boolean).slice(0, 4);
+        setReferenceImages(normalizedRefs);
         showToast(`Referensi ${slotIndex + 1} ditambahkan`, 'success');
+        if (!promptText.trim()) {
+          void runPromptOptimization({
+            nextReferenceImages: normalizedRefs,
+            autoTriggered: true,
+          });
+        }
       }
     } catch (err) {
       showToast(
@@ -298,21 +350,7 @@ export default function AdminMasterConceptsPage() {
   };
 
   const optimizePrompt = () => {
-    if (isOptimizing) return;
-    const cleanName = conceptName.trim() || 'AI Portrait';
-    setIsOptimizing(true);
-
-    setTimeout(() => {
-      setPromptText((prev) => {
-        const trimmed = prev.trim();
-        if (trimmed.length > 0) {
-          return `${trimmed}, ultra-detailed studio photography, volumetric cinematic lighting, sharp focus, 8k resolution, professional color grading, aesthetic composition.`;
-        }
-        return `High-fashion photobooth portrait inspired by "${cleanName}", dramatic softbox lighting, sleek dark aesthetic background, rich textures, hyper-realistic skin detail, shot on 85mm lens f/1.8, 8k resolution.`;
-      });
-      setIsOptimizing(false);
-      showToast('Prompt berhasil dioptimalkan dengan AI!', 'success');
-    }, 650);
+    void runPromptOptimization();
   };
 
   const handleSaveConceptModal = async () => {
@@ -790,11 +828,11 @@ export default function AdminMasterConceptsPage() {
                 <textarea
                   ref={promptTextareaRef}
                   id="prompt-input"
-                  rows={3}
+                  rows={5}
                   value={promptText}
                   onChange={(e) => setPromptText(e.target.value)}
-                  placeholder="Describe the aesthetic, background, mood, lighting..."
-                  className={`w-full px-4 py-3 rounded-xl bg-[#1d1c26] border border-white/10 focus:border-purple-500 focus:outline-none text-xs sm:text-sm text-gray-200 placeholder-gray-500 resize-none transition-colors ${
+                  placeholder="Unggah thumbnail/referensi agar terisi otomatis, atau tulis catatan lalu klik OPTIMIZE..."
+                  className={`w-full px-4 py-3 rounded-xl bg-[#1d1c26] border border-white/10 focus:border-purple-500 focus:outline-none text-xs sm:text-sm text-gray-200 placeholder-gray-500 resize-y transition-colors ${
                     isPromptHighlighted ? 'ring-2 ring-purple-500/50' : ''
                   }`}
                 />
@@ -873,7 +911,10 @@ export default function AdminMasterConceptsPage() {
                 <button
                   type="button"
                   disabled={
-                    isSavingModal || isUploadingThumb || uploadingRefSlot !== null
+                    isSavingModal ||
+                    isUploadingThumb ||
+                    uploadingRefSlot !== null ||
+                    isOptimizing
                   }
                   onClick={() => void handleSaveConceptModal()}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-[#9333ea] to-[#7c3aed] hover:from-[#a855f7] hover:to-[#8b5cf6] disabled:opacity-60 text-white text-xs font-bold tracking-wider uppercase shadow-[0_0_25px_-5px_rgba(147,51,234,0.5)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
