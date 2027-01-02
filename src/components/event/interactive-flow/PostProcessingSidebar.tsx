@@ -57,7 +57,7 @@ function TogglePill({
         onClick={onToggle}
         className={`relative inline-flex items-center rounded-full transition-colors cursor-pointer ${
           small ? 'w-8 h-4' : 'w-9 h-5'
-        } ${checked ? 'bg-[#8b3dff]' : 'bg-zinc-700'}`}
+        } ${checked ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]' : 'bg-zinc-700'}`}
       >
         <span
           className={`inline-block rounded-full bg-white transition-transform ${
@@ -202,18 +202,18 @@ export default function PostProcessingSidebar({
         {/* Description Box */}
         <div className="bg-[#18161f] border border-[#2a2635] rounded-xl p-3.5 text-[11px] text-zinc-300 leading-relaxed">
           Node Post Processing menjalankan{' '}
-          <span className="text-purple-400 font-semibold">
+          <span className="text-[#d8b4fe] font-semibold">
             Editing Otomatis langsung di Webapp
           </span>{' '}
           (Beauty Filter, Preset Filter/LUT, &amp; Auto Polish) dan juga mendukung
-          file droplet (<code className="px-1 py-0.5 rounded bg-[#252130] text-purple-300 text-[10px]">.exe</code> /{' '}
-          <code className="px-1 py-0.5 rounded bg-[#252130] text-purple-300 text-[10px]">.app</code> /{' '}
-          <code className="px-1 py-0.5 rounded bg-[#252130] text-purple-300 text-[10px]">.atn</code>).
+          file droplet (<code className="px-1 py-0.5 rounded bg-[#252130] text-[#d8b4fe] text-[10px]">.exe</code> /{' '}
+          <code className="px-1 py-0.5 rounded bg-[#252130] text-[#d8b4fe] text-[10px]">.app</code> /{' '}
+          <code className="px-1 py-0.5 rounded bg-[#252130] text-[#d8b4fe] text-[10px]">.atn</code>).
         </div>
 
         {/* Section Header + Quick Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[10px] font-bold tracking-wider text-purple-400 uppercase">
+          <span className="text-[10px] font-bold tracking-wider text-[#d8b4fe] uppercase">
             KONFIGURASI POST PROCESSING
           </span>
           <div className="flex items-center gap-1.5">
@@ -221,7 +221,7 @@ export default function PostProcessingSidebar({
               <button
                 type="button"
                 onClick={onTestFlow}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-[10px] font-semibold text-purple-200 transition cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#a753d8]/20 hover:bg-[#a753d8]/30 border border-[#a753d8]/45 text-[10px] font-semibold text-[#d8b4fe] transition cursor-pointer"
               >
                 <Play className="w-2.5 h-2.5" />
                 <span>Test</span>
@@ -237,7 +237,7 @@ export default function PostProcessingSidebar({
               }
               className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#201d28] hover:bg-[#2a2636] border border-[#342f42] text-[10px] text-zinc-300 transition cursor-pointer"
             >
-              <SlidersHorizontal className="w-2.5 h-2.5 text-purple-400" />
+              <SlidersHorizontal className="w-2.5 h-2.5 text-[#d8b4fe]" />
               <span>Source</span>
             </button>
           </div>
@@ -295,7 +295,7 @@ export default function PostProcessingSidebar({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-xs font-bold text-white">Filters</span>
-              <span className="px-2 py-0.5 rounded-md bg-purple-500/20 border border-purple-500/30 text-[10px] font-medium text-purple-300 truncate">
+              <span className="px-2 py-0.5 rounded-md bg-[#a753d8]/20 border border-[#a753d8]/35 text-[10px] font-medium text-[#d8b4fe] truncate">
                 {settings.activeFilter}
               </span>
             </div>
@@ -327,7 +327,7 @@ export default function PostProcessingSidebar({
                   }}
                   className={`px-2 py-2 rounded-lg text-[10px] font-semibold border transition cursor-pointer text-center ${
                     isActive
-                      ? 'border-purple-500 bg-purple-600/25 text-purple-100 shadow-[0_0_12px_rgba(168,85,247,0.25)]'
+                      ? 'border-[#a753d8] bg-gradient-to-r from-[#c654ab]/20 via-[#a753d8]/20 to-[#8d52fd]/20 text-white shadow-[0_2px_8px_rgba(141,82,253,0.14)]'
                       : 'border-[#322d3e] bg-[#221f2b] text-zinc-300 hover:bg-[#2a2636]'
                   }`}
                 >
@@ -369,7 +369,7 @@ export default function PostProcessingSidebar({
                   value={settings.dropletPath}
                   onChange={(e) => update({ dropletPath: e.target.value })}
                   placeholder="Droplet_Efek_Konvensional.exe"
-                  className="w-full bg-[#131118] border border-[#2e2a3a] rounded-lg pl-2.5 pr-7 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-purple-500 font-mono"
+                  className="w-full bg-[#131118] border border-[#2e2a3a] rounded-lg pl-2.5 pr-7 py-1.5 text-[11px] text-zinc-200 focus:outline-none focus:border-[#a753d8] font-mono"
                 />
                 {settings.dropletPath && (
                   <button
@@ -427,12 +427,12 @@ export default function PostProcessingSidebar({
             }}
             className={`p-3 rounded-xl border border-dashed transition cursor-pointer space-y-2.5 ${
               isDropletDragOver
-                ? 'border-purple-400 bg-purple-500/15'
-                : 'border-purple-500/40 bg-[#15131c] hover:bg-[#1d1928]'
+                ? 'border-[#a753d8] bg-[#a753d8]/15'
+                : 'border-[#a753d8]/40 bg-[#15131c] hover:bg-[#1d1928]'
             }`}
           >
             <div className="flex items-start gap-2.5">
-              <div className="p-1.5 rounded-lg bg-purple-500/15 text-purple-400 shrink-0">
+              <div className="p-1.5 rounded-lg bg-[#a753d8]/15 text-[#d8b4fe] shrink-0">
                 <UploadCloud className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -450,7 +450,7 @@ export default function PostProcessingSidebar({
                 e.stopPropagation();
                 handleSyncToBooth();
               }}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#8b3dff] hover:bg-[#7c3aed] text-white text-[11px] font-semibold shadow-md transition cursor-pointer"
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white text-[11px] font-semibold shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition cursor-pointer"
             >
               <RefreshCw
                 className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`}
@@ -471,7 +471,7 @@ export default function PostProcessingSidebar({
                   body: 'Di Webapp Cekreks, node Post Processing otomatis menjalankan Beauty Filter, Preset Filter/LUT, dan tonal auto-polish langsung di browser sebelum masuk Result Screen. Field Application & Droplet juga tersimpan untuk referensi/integrasi desktop booth.',
                 })
               }
-              className="text-purple-400 hover:text-purple-300 font-medium inline-flex items-center gap-1 cursor-pointer"
+              className="text-[#d8b4fe] hover:text-white font-medium inline-flex items-center gap-1 cursor-pointer"
             >
               <span>More Information</span>
               <ChevronRight className="w-3 h-3" />
@@ -568,7 +568,7 @@ export default function PostProcessingSidebar({
                   type="text"
                   value={settings.apiUrl}
                   onChange={(e) => update({ apiUrl: e.target.value })}
-                  className="flex-1 min-w-0 bg-[#131118] border border-[#2e2a3a] rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-200 font-mono focus:outline-none focus:border-purple-500"
+                  className="flex-1 min-w-0 bg-[#131118] border border-[#2e2a3a] rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-200 font-mono focus:outline-none focus:border-[#a753d8]"
                 />
                 <button
                   type="button"
@@ -588,7 +588,7 @@ export default function PostProcessingSidebar({
                   type="text"
                   value={settings.apiPassword}
                   onChange={(e) => update({ apiPassword: e.target.value })}
-                  className="flex-1 min-w-0 bg-[#131118] border border-[#2e2a3a] rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-200 font-mono focus:outline-none focus:border-purple-500"
+                  className="flex-1 min-w-0 bg-[#131118] border border-[#2e2a3a] rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-200 font-mono focus:outline-none focus:border-[#a753d8]"
                 />
                 <button
                   type="button"
@@ -612,7 +612,7 @@ export default function PostProcessingSidebar({
                   type="text"
                   value={settings.apiExampleUrl}
                   onChange={(e) => update({ apiExampleUrl: e.target.value })}
-                  className="flex-1 min-w-0 bg-[#131118] border border-[#2e2a3a] rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-200 font-mono focus:outline-none focus:border-purple-500"
+                  className="flex-1 min-w-0 bg-[#131118] border border-[#2e2a3a] rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-200 font-mono focus:outline-none focus:border-[#a753d8]"
                 />
                 <button
                   type="button"
@@ -640,7 +640,7 @@ export default function PostProcessingSidebar({
           <div className="bg-[#1a1822] border border-[#342f45] rounded-2xl w-full max-w-md p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-400" />
+                <Sparkles className="w-4 h-4 text-[#d8b4fe]" />
                 <span>Configure Beauty Filter</span>
               </h4>
               <button
@@ -656,7 +656,7 @@ export default function PostProcessingSidebar({
               <div>
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-zinc-300">Skin Smoothing</span>
-                  <span className="text-purple-400 font-mono">
+                  <span className="text-[#d8b4fe] font-mono">
                     {draftBeauty.smoothness}%
                   </span>
                 </div>
@@ -671,14 +671,14 @@ export default function PostProcessingSidebar({
                       smoothness: Number(e.target.value),
                     }))
                   }
-                  className="w-full accent-purple-500 cursor-pointer"
+                  className="w-full accent-[#a753d8] cursor-pointer"
                 />
               </div>
 
               <div>
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-zinc-300">Brightness / Whitening</span>
-                  <span className="text-purple-400 font-mono">
+                  <span className="text-[#d8b4fe] font-mono">
                     {draftBeauty.brightness}%
                   </span>
                 </div>
@@ -693,14 +693,14 @@ export default function PostProcessingSidebar({
                       brightness: Number(e.target.value),
                     }))
                   }
-                  className="w-full accent-purple-500 cursor-pointer"
+                  className="w-full accent-[#a753d8] cursor-pointer"
                 />
               </div>
 
               <div>
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-zinc-300">Sharpness</span>
-                  <span className="text-purple-400 font-mono">
+                  <span className="text-[#d8b4fe] font-mono">
                     {draftBeauty.sharpness}%
                   </span>
                 </div>
@@ -715,7 +715,7 @@ export default function PostProcessingSidebar({
                       sharpness: Number(e.target.value),
                     }))
                   }
-                  className="w-full accent-purple-500 cursor-pointer"
+                  className="w-full accent-[#a753d8] cursor-pointer"
                 />
               </div>
             </div>
@@ -731,7 +731,7 @@ export default function PostProcessingSidebar({
               <button
                 type="button"
                 onClick={handleSaveBeautyModal}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white transition cursor-pointer"
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white transition cursor-pointer"
               >
                 Simpan
               </button>
@@ -761,7 +761,7 @@ export default function PostProcessingSidebar({
               <button
                 type="button"
                 onClick={() => setInfoModal(null)}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white transition cursor-pointer"
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white transition cursor-pointer"
               >
                 Tutup
               </button>

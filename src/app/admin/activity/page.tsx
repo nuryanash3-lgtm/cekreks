@@ -60,7 +60,7 @@ export default function ActivityLogsPage() {
   };
 
   return (
-    <div className="p-4 md:p-8 text-white min-h-screen">
+    <div className="text-white min-h-[calc(100vh-5rem)]">
       
       {/* HEADER PAGE */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
@@ -74,7 +74,7 @@ export default function ActivityLogsPage() {
         </div>
         <button 
           onClick={handleExportCSV}
-          className="px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl transition flex items-center justify-center gap-2 self-start md:self-auto shadow-[0_0_20px_rgba(217,70,239,0.3)] cursor-pointer"
+          className="px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white rounded-xl transition flex items-center justify-center gap-2 self-start md:self-auto shadow-[0_2px_8px_rgba(141,82,253,0.14)] cursor-pointer"
         >
           <Download className="w-4 h-4 text-white" /> Ekspor Laporan (CSV)
         </button>

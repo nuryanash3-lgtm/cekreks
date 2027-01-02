@@ -8,6 +8,8 @@ import {
   LayoutDashboard,
   CalendarDays,
   Coins,
+  ScrollText,
+  BarChart3,
   Settings,
   Bot,
   ChevronLeft,
@@ -35,8 +37,8 @@ export default function Sidebar({
     { name: 'Manajemen Pengguna', href: '/admin', icon: LayoutDashboard },
     { name: 'Hak Akses & Peran', href: '/admin/hakakses', icon: CalendarDays },
     { name: 'Tambah & Kelola Token', href: '/admin/kelolatoken', icon: Coins },
-    { name: 'Rekapan & Activity Logs', href: '/admin/activity', icon: Settings },
-    { name: 'Statistik & Analitik', href: '/admin/statistics', icon: Settings },
+    { name: 'Rekapan & Activity Logs', href: '/admin/activity', icon: ScrollText },
+    { name: 'Statistik & Analitik', href: '/admin/statistics', icon: BarChart3 },
     { name: 'Pengaturan Sistem AI', href: '/admin/aisettings', icon: Settings },
     { name: 'Create Concept AI', href: '/admin/concepts', icon: Bot },
   ];
@@ -98,8 +100,8 @@ export default function Sidebar({
               title={isCollapsed ? item.name : undefined}
               className={`flex items-center space-x-3 px-3 py-3 rounded-xl text-xs font-semibold tracking-wider transition whitespace-nowrap ${
                 isActive
-                  ? 'bg-gradient-to-r from-[#ff4d6d]/20 via-[#d946ef]/20 to-[#8b5cf6]/20 border border-[#d946ef]/45 text-white shadow-[0_0_15px_rgba(217,70,239,0.15)]'
-                  : 'border border-transparent text-gray-400 hover:text-white hover:bg-white/5'
+                  ? 'bg-gradient-to-r from-[#ff4d6d]/20 via-[#d946ef]/20 to-[#8b5cf6]/20 text-white shadow-[0_0_15px_rgba(217,70,239,0.15)]'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
               }`}
             >
               <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-[#d946ef]' : 'text-gray-400'}`} />

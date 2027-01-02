@@ -643,7 +643,7 @@ export default function EventDashboardPage() {
                 <button
                   type="submit"
                   disabled={isCreatingEvent}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] text-white rounded-xl shadow-[0_0_15px_rgba(217,70,239,0.4)] hover:scale-105 transition transform cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white rounded-xl shadow-[0_2px_8px_rgba(141,82,253,0.14)] hover:opacity-90 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isCreatingEvent ? (
                     <>
@@ -663,18 +663,18 @@ export default function EventDashboardPage() {
       {/* TOP HEADER SECTION */}
       <header className="flex flex-col lg:flex-row items-start lg:items-center justify-between pb-6 mb-8 border-b border-white/10 gap-4">
         <div>
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-wider bg-gradient-to-r from-white via-purple-200 to-purple-400 bg-clip-text text-transparent">
+          <h1 className="text-3xl md:text-4xl font-extrabold tracking-wider text-white">
             DASHBOARD
           </h1>
           <p className="text-sm text-gray-400 mt-1">
-            Selamat datang kembali, <span className="text-purple-400 font-semibold">{userProfile?.name ?? 'User'}</span>
+            Selamat datang kembali, <span className="text-white font-semibold">{userProfile?.name ?? 'User'}</span>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => showToast('Membuka Info Harga')}
-            className="px-4 py-2 text-xs font-bold uppercase bg-[#13111c] border border-amber-500/50 text-amber-400 rounded-full hover:border-amber-500 hover:scale-105 transition shadow-[0_0_15px_rgba(245,158,11,0.2)] cursor-pointer"
+            className="px-4 py-2 text-xs font-bold uppercase bg-[#13111c] border border-amber-500/50 text-amber-400 rounded-full hover:border-amber-500 hover:scale-105 transition cursor-pointer"
           >
             Info Harga
           </button>
@@ -701,7 +701,7 @@ export default function EventDashboardPage() {
             </button>
           </div>
 
-          <div className="flex items-center space-x-2 px-4 py-2 bg-[#13111c] border border-purple-500/40 rounded-full shadow-[0_0_15px_rgba(168,85,247,0.15)]">
+          <div className="flex items-center space-x-2 px-4 py-2 bg-[#13111c] border border-purple-500/40 rounded-full">
             <Coins className="w-4 h-4 text-purple-400" />
             <span className="text-xs font-bold">{kredit} Kredit</span>
           </div>
@@ -733,9 +733,9 @@ export default function EventDashboardPage() {
           <span className="text-xs font-bold tracking-wider text-gray-400 uppercase">Total Event</span>
           <div className="text-4xl font-black mt-3 text-white tracking-widest">{events.length}</div>
         </div>
-        <div className="p-6 bg-[#0d0b14] border border-white/10 rounded-2xl shadow-lg flex flex-col justify-between">
+        <div className="p-6 bg-[#0d0b14] border border-white/10 rounded-2xl shadow-lg">
           <span className="text-xs font-bold tracking-wider text-gray-400 uppercase">Paket Saat Ini</span>
-          <div className="text-3xl font-black mt-3 bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent italic tracking-wider">
+          <div className="inline-block text-3xl font-black mt-3 bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] bg-clip-text text-transparent italic tracking-wider">
             {userProfile?.planName ?? 'Free'}
           </div>
         </div>
@@ -744,11 +744,10 @@ export default function EventDashboardPage() {
             <span className="text-xs font-bold tracking-wider text-gray-400 uppercase">Kredit Tersedia</span>
             <div className="text-3xl font-black mt-3 text-white tracking-wider">{kredit}</div>
           </div>
-          <div className="flex items-center justify-between mt-4 pt-3 border-t border-white/5">
-            <span className="text-[11px] text-purple-400 cursor-pointer hover:underline">Info Harga Credit</span>
+          <div className="mt-4 pt-3 border-t border-white/5 flex justify-end">
             <button
               onClick={() => showToast('Mengarahkan ke halaman Beli Kredit')}
-              className="px-4 py-1.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] text-white rounded-lg shadow-[0_0_15px_rgba(217,70,239,0.4)] hover:scale-105 transition transform cursor-pointer"
+              className="px-4 py-1.5 text-xs font-bold uppercase bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white rounded-lg shadow-[0_2px_8px_rgba(141,82,253,0.14)] hover:opacity-90 transition cursor-pointer"
             >
               Beli Kredit
             </button>
@@ -762,7 +761,7 @@ export default function EventDashboardPage() {
           <div className="mt-4 pt-3 border-t border-white/5 flex justify-end">
             <button
               onClick={() => showToast('Mengarahkan ke pembelian Unlimited')}
-              className="px-4 py-1.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] text-white rounded-lg shadow-[0_0_15px_rgba(217,70,239,0.4)] hover:scale-105 transition transform cursor-pointer"
+              className="px-4 py-1.5 text-xs font-bold uppercase bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white rounded-lg shadow-[0_2px_8px_rgba(141,82,253,0.14)] hover:opacity-90 transition cursor-pointer"
             >
               Buy Unlimited
             </button>
@@ -775,7 +774,7 @@ export default function EventDashboardPage() {
         <h2 className="text-xl font-bold tracking-wider">Event Anda</h2>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.4)] flex items-center gap-2 hover:scale-105 transition transform cursor-pointer"
+          className="px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white rounded-xl shadow-[0_2px_8px_rgba(141,82,253,0.14)] flex items-center gap-2 hover:opacity-90 transition cursor-pointer"
         >
           <Plus className="w-4 h-4" /> Buat Event
         </button>
@@ -786,12 +785,14 @@ export default function EventDashboardPage() {
         {/* CARD BUAT EVENT BARU */}
         <div
           onClick={() => setIsModalOpen(true)}
-          className="border-2 border-dashed border-white/10 hover:border-purple-500/50 rounded-2xl p-8 flex flex-col items-center justify-center text-center min-h-[420px] bg-[#0d0b14]/50 cursor-pointer group transition hover:scale-[1.01]"
+          className="border-2 border-dashed border-[#a753d8]/45 hover:border-[#8d52fd]/75 rounded-2xl p-8 flex flex-col items-center justify-center text-center min-h-[420px] bg-[#a753d8]/[0.04] hover:bg-[#a753d8]/[0.08] cursor-pointer group transition hover:scale-[1.01]"
         >
-          <div className="w-14 h-14 rounded-full bg-purple-500/10 group-hover:bg-purple-500/20 flex items-center justify-center text-purple-400 mb-4 transition shadow-[0_0_15px_rgba(168,85,247,0.15)] group-hover:scale-110">
+          <div className="w-14 h-14 rounded-full bg-gradient-to-r from-[#c654ab]/25 via-[#a753d8]/25 to-[#8d52fd]/25 border border-[#a753d8]/45 group-hover:from-[#c654ab] group-hover:via-[#a753d8] group-hover:to-[#8d52fd] flex items-center justify-center text-[#d8b4fe] group-hover:text-white mb-4 transition shadow-sm group-hover:scale-110">
             <Plus className="w-7 h-7" />
           </div>
-          <h3 className="font-bold text-base text-white tracking-wide">Buat event baru</h3>
+          <h3 className="font-bold text-base bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] bg-clip-text text-transparent tracking-wide">
+            Buat event baru
+          </h3>
           <p className="text-xs text-gray-400 mt-1">Mulai photobooth baru</p>
         </div>
 
@@ -814,7 +815,7 @@ export default function EventDashboardPage() {
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => handleToggleClick(ev)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${ev.isPublic ? 'bg-gradient-to-r from-pink-500 to-purple-600' : 'bg-gray-700'
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${ev.isPublic ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]' : 'bg-gray-700'
                     }`}
                 >
                   <span

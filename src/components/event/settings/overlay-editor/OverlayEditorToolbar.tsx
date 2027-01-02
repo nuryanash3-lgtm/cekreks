@@ -149,7 +149,7 @@ export function OverlayEditorToolbar({
         <button
           type="button"
           onClick={onExportOverlayPNG}
-          className="bg-[#d926ef] hover:bg-[#c026d3] active:scale-95 text-white font-bold text-[11px] tracking-wide px-4 py-2 rounded-lg shadow-lg shadow-fuchsia-950/50 flex items-center space-x-2 transition cursor-pointer"
+          className="bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 active:scale-95 text-white font-bold text-[11px] tracking-wide px-4 py-2 rounded-lg shadow-[0_2px_8px_rgba(141,82,253,0.14)] flex items-center space-x-2 transition cursor-pointer"
           title="Simpan Overlay ke Aplikasi"
         >
           <Save className="w-4 h-4 stroke-[2.5]" />

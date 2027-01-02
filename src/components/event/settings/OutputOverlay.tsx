@@ -923,15 +923,15 @@ export default function OutputOverlay({
       </div>
 
       {/* PANEL BARU: SCREEN OVERLAY TEMPLATE (V2) */}
-      <div className="rounded-xl bg-[#160d29] border border-[#321e59] p-4 sm:p-5 shadow-[0_0_24px_rgba(139,53,255,0.14)] space-y-4">
+      <div className="rounded-xl bg-[#160d29] border border-[#a753d8]/30 p-4 sm:p-5 space-y-4">
         {/* Top Row Label & Resolution Pill */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-purple-300">
+            <span className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-[#d8b4fe]">
               SCREEN OVERLAY TEMPLATE
             </span>
             {templateNotice && (
-              <span className="px-2.5 py-0.5 rounded-full bg-purple-600/25 border border-purple-400/40 text-[10px] font-medium text-purple-200">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#a753d8]/20 border border-[#a753d8]/40 text-[10px] font-medium text-[#d8b4fe]">
                 {templateNotice}
               </span>
             )}
@@ -951,7 +951,7 @@ export default function OutputOverlay({
         )}
 
         {isUploadingOverlay && (
-          <div className="rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-xs text-purple-200 flex items-center gap-2">
+          <div className="rounded-lg border border-[#a753d8]/35 bg-[#a753d8]/10 px-3 py-2 text-xs text-[#d8b4fe] flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             <span>
               {uploadProgressText || "Mengunggah PNG overlay ke Cloudflare R2..."}
@@ -963,7 +963,7 @@ export default function OutputOverlay({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Kolom Kiri: Kartu Preview Template */}
           <div className="lg:col-span-4 flex justify-center lg:justify-start">
-            <div className="relative w-full max-w-[260px] aspect-[3/4] rounded-xl overflow-hidden border-2 border-purple-500/70 shadow-[0_0_25px_rgba(147,51,234,0.2)] bg-[#0e091a] flex flex-col justify-between transition-all duration-300">
+            <div className="relative w-full max-w-[260px] aspect-[3/4] rounded-xl overflow-hidden border-2 border-[#a753d8]/65 bg-[#0e091a] flex flex-col justify-between transition-all duration-300">
               {/* Top Bar: Tombol Bintang Favorit & Badge */}
               <div className="p-3 z-20 flex justify-between items-start relative">
                 <button
@@ -997,7 +997,7 @@ export default function OutputOverlay({
                         AKTIF
                       </span>
                     )}
-                    <span className="px-2 py-0.5 rounded bg-purple-600/90 text-[10px] font-bold text-white shadow uppercase">
+                    <span className="px-2 py-0.5 rounded bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-[10px] font-bold text-white shadow-sm uppercase">
                       {previewItem.source === "editor" ? "EDITOR" : "UPLOAD"}
                     </span>
                   </div>
@@ -1022,7 +1022,7 @@ export default function OutputOverlay({
                         left: `${slot.x + slot.width / 2}%`,
                         top: `${slot.y + slot.height / 2}%`,
                       }}
-                      className="absolute -translate-x-1/2 -translate-y-1/2 z-20 w-6 h-6 rounded-full bg-purple-600/90 border border-white/80 text-white text-[10px] font-bold flex items-center justify-center shadow-lg"
+                      className="absolute -translate-x-1/2 -translate-y-1/2 z-20 w-6 h-6 rounded-full bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] border border-white/80 text-white text-[10px] font-bold flex items-center justify-center shadow-md"
                     >
                       {slot.slotIndex}
                     </div>
@@ -1049,7 +1049,7 @@ export default function OutputOverlay({
                         }`
                       : "BELUM ADA TEMPLATE"}
                   </p>
-                  <p className="text-[10px] text-purple-200/80 truncate mt-0.5">
+                  <p className="text-[10px] text-[#d8b4fe]/85 truncate mt-0.5">
                     {previewItem?.dimensions || ""}
                     {Array.isArray(previewItem?.photoSlots)
                       ? `${previewItem?.dimensions ? " • " : ""}${previewItem.photoSlots.length} Kotak Foto`
@@ -1062,7 +1062,7 @@ export default function OutputOverlay({
                     disabled={isScanningSlots}
                     onClick={() => void handleScanOverlaySlots(previewItem)}
                     title="Deteksi / Scan ulang jumlah kotak transparan"
-                    className="px-2 py-1 rounded-md bg-black/80 hover:bg-purple-700/80 border border-white/20 text-[10px] font-semibold text-purple-200 flex items-center gap-1 shrink-0 cursor-pointer transition disabled:opacity-50"
+                    className="px-2 py-1 rounded-md bg-black/80 hover:bg-[#a753d8]/40 border border-white/20 text-[10px] font-semibold text-[#d8b4fe] flex items-center gap-1 shrink-0 cursor-pointer transition disabled:opacity-50"
                   >
                     {isScanningSlots ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -1106,7 +1106,7 @@ export default function OutputOverlay({
                   }}
                   className={`w-full rounded px-3 py-1.5 text-xs sm:text-sm font-medium focus:outline-none transition ${
                     isEditingName
-                      ? "bg-[#120d1d] border border-purple-500 text-white"
+                      ? "bg-[#120d1d] border border-[#a753d8] text-white"
                       : "bg-[#151120] border border-white/15 text-gray-200"
                   }`}
                 />
@@ -1130,8 +1130,8 @@ export default function OutputOverlay({
                 onClick={() => void handleToggleEditName()}
                 className={`w-full sm:w-auto px-5 py-1.5 rounded-full border text-xs font-semibold tracking-wider transition cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
                   isEditingName
-                    ? "bg-purple-700 hover:bg-purple-600 border-purple-500 text-white"
-                    : "bg-[#231d33] hover:bg-[#2f2745] border-white/25 hover:border-purple-400 text-gray-200"
+                    ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] border-[#a753d8] text-white"
+                    : "bg-[#231d33] hover:bg-[#2f2745] border-white/25 hover:border-[#a753d8] text-gray-200"
                 }`}
               >
                 {isEditingName ? "SIMPAN NAMA" : "EDIT NAMA"}
@@ -1148,7 +1148,7 @@ export default function OutputOverlay({
                       onClick={() => setTemplateFilter("all")}
                       className={`px-2.5 py-0.5 rounded font-medium cursor-pointer transition ${
                         templateFilter === "all"
-                          ? "bg-purple-900/60 text-purple-200 border border-purple-600/60"
+                          ? "bg-gradient-to-r from-[#c654ab]/25 via-[#a753d8]/25 to-[#8d52fd]/25 text-[#d8b4fe] border border-[#a753d8]/50"
                           : "hover:bg-white/10 text-gray-400 border border-transparent"
                       }`}
                     >
@@ -1159,7 +1159,7 @@ export default function OutputOverlay({
                       onClick={() => setTemplateFilter("fav")}
                       className={`px-2.5 py-0.5 rounded font-medium cursor-pointer transition ${
                         templateFilter === "fav"
-                          ? "bg-purple-900/60 text-purple-200 border border-purple-600/60"
+                          ? "bg-gradient-to-r from-[#c654ab]/25 via-[#a753d8]/25 to-[#8d52fd]/25 text-[#d8b4fe] border border-[#a753d8]/50"
                           : "hover:bg-white/10 text-gray-400 border border-transparent"
                       }`}
                     >
@@ -1207,7 +1207,7 @@ export default function OutputOverlay({
                           }}
                           className={`group flex items-center gap-3 px-2.5 py-1.5 rounded-lg cursor-pointer transition-all select-none border ${
                             isSelected
-                              ? "bg-[#220a42] border-[#4c1d95] shadow-md"
+                              ? "bg-[#a753d8]/20 border-[#a753d8]/60 shadow-sm"
                               : "bg-transparent hover:bg-white/5 border-transparent"
                           }`}
                           title={`${item.name} — Klik untuk memilih template`}
@@ -1254,7 +1254,7 @@ export default function OutputOverlay({
                             <span
                               className={
                                 isSelected
-                                  ? "text-purple-300 font-semibold"
+                                  ? "text-[#d8b4fe] font-semibold"
                                   : "text-gray-400 font-normal"
                               }
                             >
@@ -1266,7 +1266,7 @@ export default function OutputOverlay({
                           <div className="flex items-center gap-1.5 shrink-0">
                             {Array.isArray(item.photoSlots) ? (
                               item.photoSlots.length > 0 ? (
-                                <span className="px-1.5 py-0.5 rounded bg-purple-950/80 border border-purple-500/40 text-[10px] font-semibold text-purple-200">
+                                <span className="px-1.5 py-0.5 rounded bg-[#a753d8]/20 border border-[#a753d8]/40 text-[10px] font-semibold text-[#d8b4fe]">
                                   {item.photoSlots.length} Kotak
                                 </span>
                               ) : (
@@ -1281,7 +1281,7 @@ export default function OutputOverlay({
                             {isApplied && (
                               <span
                                 title="Template aktif dipakai output"
-                                className="w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center shadow"
+                                className="w-5 h-5 rounded-full bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white flex items-center justify-center shadow-sm"
                               >
                                 <Check className="w-3 h-3 stroke-[3]" />
                               </span>
@@ -1312,11 +1312,11 @@ export default function OutputOverlay({
       </div>
 
       {overlayUrl && (
-        <div className="flex items-center justify-between p-3 rounded-xl bg-purple-950/40 border border-purple-500/40 text-xs">
+        <div className="flex items-center justify-between p-3 rounded-xl bg-[#a753d8]/15 border border-[#a753d8]/40 text-xs">
           <div className="flex items-center gap-2.5 truncate">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="text-gray-200 font-medium truncate">{overlayInfo.name}</span>
-            <span className="text-[10px] px-2 py-0.5 rounded bg-purple-600/30 text-purple-200 shrink-0">
+            <span className="text-[10px] px-2 py-0.5 rounded bg-[#a753d8]/25 text-[#d8b4fe] shrink-0">
               {overlayInfo.dimensions}
             </span>
           </div>
@@ -1345,18 +1345,18 @@ export default function OutputOverlay({
           disabled={isUploadingOverlay}
           onClick={() => document.getElementById("png-upload-input")?.click()}
           title="Pilih satu atau banyak file PNG sekaligus (Bulk Upload)"
-          className="flex-1 sm:flex-none min-w-[200px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#130d22] hover:bg-white/5 border border-white/10 hover:border-purple-500/50 text-white text-xs font-bold tracking-wider uppercase transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+          className="flex-1 sm:flex-none min-w-[200px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#130d22] hover:bg-white/5 border border-white/10 hover:border-[#a753d8]/50 text-white text-xs font-bold tracking-wider uppercase transition-all cursor-pointer active:scale-95 disabled:opacity-50"
         >
-          <Wand2 className="w-4 h-4 text-purple-400" />
+          <Wand2 className="w-4 h-4 text-[#d8b4fe]" />
           <span>UPLOAD PNG OVERLAY (BULK)</span>
         </button>
 
         <button
           type="button"
           onClick={() => setIsAdvancedEditorOpen(true)}
-          className="flex-1 sm:flex-none min-w-[200px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-purple-950/30 hover:bg-purple-900/40 border border-purple-500/40 hover:border-purple-400 text-purple-300 hover:text-white text-xs font-bold tracking-wider uppercase transition-all cursor-pointer active:scale-95"
+          className="flex-1 sm:flex-none min-w-[200px] flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#c654ab]/15 via-[#a753d8]/15 to-[#8d52fd]/15 hover:from-[#c654ab]/25 hover:via-[#a753d8]/25 hover:to-[#8d52fd]/25 border border-[#a753d8]/45 text-[#d8b4fe] hover:text-white text-xs font-bold tracking-wider uppercase transition-all cursor-pointer active:scale-95"
         >
-          <Sparkles className="w-4 h-4 text-purple-400" />
+          <Sparkles className="w-4 h-4 text-[#d8b4fe]" />
           <span>OVERLAY EDITOR</span>
         </button>
       </div>
@@ -1389,7 +1389,7 @@ export default function OutputOverlay({
           <div className="w-full max-w-2xl bg-[#0b061a] border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-400" />
+                <Sparkles className="w-4 h-4 text-[#d8b4fe]" />
                 <h3 className="text-sm font-bold text-white uppercase tracking-wide">
                   PNG Overlay Frame Designer
                 </h3>
@@ -1407,7 +1407,7 @@ export default function OutputOverlay({
               <div className="flex flex-col items-center justify-center bg-[#070312] border border-white/10 rounded-xl p-4">
                 <canvas
                   ref={canvasRef}
-                  className="rounded-lg shadow-lg border border-purple-500/30 bg-[#150B24]"
+                  className="rounded-lg shadow-lg border border-[#a753d8]/30 bg-[#150B24]"
                 />
                 <span className="text-[10px] text-gray-400 mt-2 font-mono">
                   Target: {outputWidth} x {outputHeight} px
@@ -1423,7 +1423,7 @@ export default function OutputOverlay({
                     type="text"
                     value={editorText}
                     onChange={(e) => setEditorText(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#130d22] border border-white/10 text-white focus:outline-none focus:border-purple-500"
+                    className="w-full px-3 py-2 rounded-lg bg-[#130d22] border border-white/10 text-white focus:outline-none focus:border-[#a753d8]"
                   />
                 </div>
 
@@ -1456,7 +1456,7 @@ export default function OutputOverlay({
                     max="24"
                     value={editorBorderWidth}
                     onChange={(e) => setEditorBorderWidth(Number(e.target.value))}
-                    className="w-full accent-purple-500 cursor-pointer"
+                    className="w-full accent-[#a753d8] cursor-pointer"
                   />
                 </div>
 
@@ -1464,7 +1464,7 @@ export default function OutputOverlay({
                   <button
                     type="button"
                     onClick={applyGeneratedOverlay}
-                    className="w-full py-2.5 rounded-xl bg-[#8b35ff] hover:bg-purple-500 text-white font-bold uppercase tracking-wider shadow-[0_0_15px_rgba(139,53,255,0.4)] transition-all cursor-pointer"
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white font-bold uppercase tracking-wider shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition-all cursor-pointer"
                   >
                     Apply Frame to Live Preview
                   </button>

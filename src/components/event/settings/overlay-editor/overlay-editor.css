@@ -30,18 +30,18 @@
 }
 .overlay-editor-root input[type='range']::-webkit-slider-thumb:hover {
   transform: scale(1.2);
-  background: #a855f7;
+  background: #a753d8;
 }
 
 /* Selected Element Outline & Handles */
 .element-selected {
-  outline: 1.5px solid #9333ea !important;
+  outline: 1.5px solid #a753d8 !important;
 }
 .resize-handle {
   width: 8px;
   height: 8px;
   background: #ffffff;
-  border: 1.5px solid #9333ea;
+  border: 1.5px solid #a753d8;
   position: absolute;
   z-index: 50;
   display: none;

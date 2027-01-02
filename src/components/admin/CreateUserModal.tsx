@@ -161,13 +161,13 @@ export default function CreateUserModal({ isOpen, onClose, onSave }: CreateUserM
             <button 
               type="button"
               onClick={onClose}
-              className="flex-1 py-3.5 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 text-gray-200 hover:text-white rounded-xl transition cursor-pointer"
+              className="flex-1 py-3.5 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#c654ab]/12 via-[#a753d8]/12 to-[#8d52fd]/12 hover:from-[#c654ab]/22 hover:via-[#a753d8]/22 hover:to-[#8d52fd]/22 border border-[#a753d8]/35 text-gray-200 hover:text-white rounded-xl transition cursor-pointer"
             >
               Batal
             </button>
             <button 
               type="submit"
-              className="flex-1 py-3.5 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.3)] transition cursor-pointer"
+              className="flex-1 py-3.5 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white rounded-xl shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition cursor-pointer"
             >
               Simpan Akun
             </button>

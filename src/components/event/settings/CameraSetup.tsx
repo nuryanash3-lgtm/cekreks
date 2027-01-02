@@ -383,7 +383,7 @@ export default function CameraSetup() {
           <button
             type="button"
             onClick={handleOpenScanner}
-            className="text-xs md:text-sm px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white flex items-center gap-2 font-bold transition-all active:scale-95 shadow-lg shadow-purple-900/30 cursor-pointer"
+            className="text-xs md:text-sm px-4 py-2 rounded-lg bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white flex items-center gap-2 font-bold transition-all active:scale-95 shadow-[0_2px_8px_rgba(141,82,253,0.14)] cursor-pointer"
           >
             <Search className="w-4 h-4" />
             <span>Cari Perangkat</span>
@@ -442,7 +442,7 @@ export default function CameraSetup() {
                 <p
                   className={`text-xs mt-1 ${
                     isCameraConnected
-                      ? 'text-purple-400 font-bold'
+                      ? 'text-[#d8b4fe] font-bold'
                       : 'text-gray-500 font-semibold'
                   }`}
                 >
@@ -455,7 +455,7 @@ export default function CameraSetup() {
               <div
                 className={`w-11 h-11 border-2 rounded flex items-center justify-center font-black text-base shadow-sm transition-colors ${
                   isCameraConnected
-                    ? 'border-purple-500 text-white bg-purple-950/40'
+                    ? 'border-[#a753d8] text-white bg-[#a753d8]/15'
                     : 'border-white/20 text-gray-600'
                 }`}
               >
@@ -472,7 +472,7 @@ export default function CameraSetup() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-gray-400">Shutter Count (SC):</span>
-                  <span className="text-purple-400">
+                  <span className="text-[#d8b4fe]">
                     {connectedCamera.shutterCount.toLocaleString()} shots
                   </span>
                 </div>
@@ -541,7 +541,7 @@ export default function CameraSetup() {
                   </div>
                   <input
                     type="range"
-                    className="purple-slider"
+                    className="purple-slider w-full accent-[#a753d8]"
                     disabled={!isCameraConnected}
                     min={0}
                     max={8}
@@ -566,7 +566,7 @@ export default function CameraSetup() {
                   </div>
                   <input
                     type="range"
-                    className="purple-slider"
+                    className="purple-slider w-full accent-[#a753d8]"
                     disabled={!isCameraConnected}
                     min={0}
                     max={7}
@@ -591,7 +591,7 @@ export default function CameraSetup() {
                   </div>
                   <input
                     type="range"
-                    className="purple-slider"
+                    className="purple-slider w-full accent-[#a753d8]"
                     disabled={!isCameraConnected}
                     min={0}
                     max={6}
@@ -620,7 +620,7 @@ export default function CameraSetup() {
                         setWhiteBalance(nextWb);
                         showToast('White Balance Updated', WB_PROFILES[nextWb]?.label);
                       }}
-                      className="w-full border border-[#3a3b3c] rounded-lg px-4 py-2.5 text-sm font-bold text-white appearance-none focus:outline-none focus:border-purple-500 cursor-pointer transition-colors pr-10 bg-transparent"
+                      className="w-full border border-[#3a3b3c] rounded-lg px-4 py-2.5 text-sm font-bold text-white appearance-none focus:outline-none focus:border-[#a753d8] cursor-pointer transition-colors pr-10 bg-transparent"
                     >
                       <option value="flash" className="bg-[#18191a]">
                         Flash (5500K)
@@ -663,7 +663,7 @@ export default function CameraSetup() {
                       />
                       <div
                         className={`w-11 h-6 rounded-full transition-colors duration-200 ${
-                          mirrorLiveView ? 'bg-purple-600' : 'bg-[#3a3b3c]'
+                          mirrorLiveView ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]' : 'bg-[#3a3b3c]'
                         }`}
                       />
                       <div
@@ -694,7 +694,7 @@ export default function CameraSetup() {
                           `Live view rotated to ${e.target.value}°`
                         );
                       }}
-                      className="w-full border border-[#3a3b3c] rounded-lg px-4 py-2.5 text-sm font-bold text-white appearance-none focus:outline-none focus:border-purple-500 cursor-pointer transition-colors pr-10 bg-transparent"
+                      className="w-full border border-[#3a3b3c] rounded-lg px-4 py-2.5 text-sm font-bold text-white appearance-none focus:outline-none focus:border-[#a753d8] cursor-pointer transition-colors pr-10 bg-transparent"
                     >
                       <option value="0" className="bg-[#18191a]">
                         0 degrees
@@ -724,7 +724,7 @@ export default function CameraSetup() {
               disabled={!isCameraConnected}
               className={`w-full border-2 rounded-xl py-3.5 text-sm font-black tracking-wider transition-all duration-200 ${
                 isCameraConnected
-                  ? 'border-purple-500 hover:bg-purple-600 text-white cursor-pointer active:scale-[0.98]'
+                  ? 'border-[#a753d8] hover:bg-gradient-to-r hover:from-[#c654ab] hover:via-[#a753d8] hover:to-[#8d52fd] text-white cursor-pointer active:scale-[0.98]'
                   : 'border-gray-700 text-gray-500 cursor-not-allowed opacity-50'
               }`}
             >
@@ -750,7 +750,7 @@ export default function CameraSetup() {
                   <p className="text-gray-400 text-xs md:text-sm max-w-md font-semibold leading-relaxed">
                     Sambungkan kabel USB kamera DSLR atau Mirrorless (Nikon, Canon,
                     Sony, Fujifilm, Panasonic) ke PC/Laptop, lalu tekan tombol{' '}
-                    <span className="text-purple-400 font-bold">
+                    <span className="text-[#d8b4fe] font-bold">
                       &quot;CARI PERANGKAT&quot;
                     </span>{' '}
                     di pojok kanan atas.
@@ -825,7 +825,7 @@ export default function CameraSetup() {
             <div className="text-sm font-bold text-gray-400 flex items-center gap-2">
               <Cpu
                 className={`w-5 h-5 ${
-                  isCameraConnected ? 'text-purple-400' : 'text-gray-500'
+                  isCameraConnected ? 'text-[#d8b4fe]' : 'text-gray-500'
                 }`}
               />
               <span
@@ -843,9 +843,9 @@ export default function CameraSetup() {
               type="button"
               onClick={handleTakePhoto}
               disabled={!isCameraConnected}
-              className={`text-base px-5 py-1 ml-3 rounded-full shadow-xl transition-all flex items-center gap-3 ${
+              className={`text-base px-5 py-1 ml-3 rounded-full shadow-md transition-all flex items-center gap-3 ${
                 isCameraConnected
-                  ? 'bg-purple-600 hover:bg-purple-700 text-white active:scale-95 cursor-pointer'
+                  ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white active:scale-95 cursor-pointer'
                   : 'bg-gray-800 text-gray-500 cursor-not-allowed opacity-50'
               }`}
             >
@@ -862,7 +862,7 @@ export default function CameraSetup() {
           <div className="border border-[#3a3b3c] rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 bg-[#18191a]">
             <div className="flex justify-between items-center border-b border-[#3a3b3c] pb-4">
               <div className="flex items-center gap-3">
-                <Usb className="w-6 h-6 text-purple-400" />
+                <Usb className="w-6 h-6 text-[#d8b4fe]" />
                 <h3 className="text-white text-base md:text-lg font-black tracking-wider">
                   USB CAMERA SCANNER
                 </h3>
@@ -877,9 +877,9 @@ export default function CameraSetup() {
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-center gap-3 p-3.5 rounded-xl border border-purple-500/30">
+              <div className="flex items-center gap-3 p-3.5 rounded-xl border border-[#a753d8]/35">
                 {isScanning ? (
-                  <Loader2 className="w-5 h-5 text-purple-400 animate-spin" />
+                  <Loader2 className="w-5 h-5 text-[#d8b4fe] animate-spin" />
                 ) : (
                   <CheckCircle2 className="w-5 h-5 text-green-400" />
                 )}
@@ -900,10 +900,10 @@ export default function CameraSetup() {
                       key={idx}
                       type="button"
                       onClick={() => handleConnectCamera(cam)}
-                      className="w-full text-left p-3.5 rounded-xl hover:bg-purple-950/40 border border-[#3a3b3c] hover:border-purple-500 transition-all flex items-center justify-between group cursor-pointer"
+                      className="w-full text-left p-3.5 rounded-xl hover:bg-[#a753d8]/15 border border-[#3a3b3c] hover:border-[#a753d8] transition-all flex items-center justify-between group cursor-pointer"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg border border-gray-700 group-hover:border-purple-500 flex items-center justify-center text-purple-400">
+                        <div className="w-10 h-10 rounded-lg border border-gray-700 group-hover:border-[#a753d8] flex items-center justify-center text-[#d8b4fe]">
                           <Camera className="w-5 h-5" />
                         </div>
                         <div>
@@ -915,7 +915,7 @@ export default function CameraSetup() {
                           </div>
                         </div>
                       </div>
-                      <span className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 text-white font-bold group-hover:bg-purple-500">
+                      <span className="text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white font-bold group-hover:opacity-90">
                         Hubungkan
                       </span>
                     </button>
@@ -930,7 +930,7 @@ export default function CameraSetup() {
                 <button
                   type="button"
                   onClick={handleNativeWebUSB}
-                  className="text-xs px-3.5 py-2 rounded-lg border border-gray-600 hover:border-purple-500 text-purple-300 font-bold transition-colors flex items-center gap-2 cursor-pointer"
+                  className="text-xs px-3.5 py-2 rounded-lg border border-gray-600 hover:border-[#a753d8] text-[#d8b4fe] font-bold transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   <Plug className="w-3.5 h-3.5" /> Pindai Port USB Browser
                 </button>

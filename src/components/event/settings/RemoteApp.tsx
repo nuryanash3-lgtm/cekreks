@@ -8,7 +8,7 @@ export default function RemoteApp() {
   return (
     <div className="space-y-6 pb-4 flex flex-col items-center justify-center h-full text-center">
       <div>
-        <h2 className="text-xs font-bold tracking-wider text-purple-400 uppercase mb-1">
+        <h2 className="text-xs font-bold tracking-wider text-[#d8b4fe] uppercase mb-1">
           REMOTE APP
         </h2>
         <p className="text-xs text-gray-400">
@@ -44,7 +44,7 @@ export default function RemoteApp() {
             href={remoteUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[11px] text-gray-400 hover:text-purple-300 break-all transition-colors underline decoration-white/20 hover:decoration-purple-300"
+            className="text-[11px] text-gray-400 hover:text-[#d8b4fe] break-all transition-colors underline decoration-white/20 hover:decoration-[#a753d8]"
           >
             {remoteUrl}
           </a>

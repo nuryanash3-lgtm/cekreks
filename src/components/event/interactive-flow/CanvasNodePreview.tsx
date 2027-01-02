@@ -156,7 +156,7 @@ export default function CanvasNodePreview({
           <div className="text-[9px] font-extrabold tracking-widest text-white uppercase drop-shadow-[0_0_8px_rgba(168,85,247,0.7)]">
             CHOOSE TEMPLATE
           </div>
-          <div className="text-[6px] tracking-widest text-purple-300/75 uppercase">
+          <div className="text-[6px] tracking-widest text-[#d8b4fe]/80 uppercase">
             SELECT YOUR TEMPLATE SCREEN
           </div>
         </div>
@@ -178,8 +178,8 @@ export default function CanvasNodePreview({
                         orientation === 'PORTRAIT' ? 'w-[76px]' : 'w-[62px]'
                       } rounded-lg overflow-hidden border bg-[#0e091a] flex flex-col justify-between text-left transition-all cursor-pointer ${
                         isSelected
-                          ? 'border-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.65)] ring-1 ring-purple-400/70'
-                          : 'border-white/15 hover:border-purple-400/60'
+                          ? 'border-[#a753d8] shadow-[0_2px_8px_rgba(141,82,253,0.22)] ring-1 ring-[#a753d8]/70'
+                          : 'border-white/15 hover:border-[#a753d8]/60'
                       }`}
                     >
                       {/* Overlay PNG Template */}
@@ -208,7 +208,7 @@ export default function CanvasNodePreview({
                           <span />
                         )}
                         {isSelected && (
-                          <span className="w-3 h-3 rounded-full bg-purple-600 text-white flex items-center justify-center shadow">
+                          <span className="w-3 h-3 rounded-full bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white flex items-center justify-center shadow">
                             <Check className="w-2 h-2 stroke-[3]" />
                           </span>
                         )}
@@ -220,7 +220,7 @@ export default function CanvasNodePreview({
                           {tpl.name}
                         </div>
                         {tpl.dimensions && (
-                          <div className="text-[4.5px] text-purple-300/85 truncate">
+                          <div className="text-[4.5px] text-[#d8b4fe]/85 truncate">
                             {tpl.dimensions}
                           </div>
                         )}
@@ -232,7 +232,7 @@ export default function CanvasNodePreview({
             </div>
 
             <div className="relative z-10 flex justify-center shrink-0 pt-0.5">
-              <span className="px-3 py-1 rounded bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] text-[6.5px] font-bold tracking-wider uppercase text-white shadow-[0_0_12px_rgba(217,70,239,0.45)] inline-flex items-center gap-1">
+              <span className="px-3 py-1 rounded bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-[6.5px] font-bold tracking-wider uppercase text-white shadow-sm inline-flex items-center gap-1">
                 <span>CONFIRM TEMPLATE</span>
                 <ArrowRight className="w-2 h-2" />
               </span>
@@ -240,7 +240,7 @@ export default function CanvasNodePreview({
           </>
         ) : (
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-2 gap-1.5">
-            <Layers className="w-5 h-5 text-purple-400" />
+            <Layers className="w-5 h-5 text-[#d8b4fe]" />
             <p className="text-[7px] text-zinc-300 leading-snug">
               Belum ada template Favorit (★) di Output &amp; Overlay
             </p>
@@ -257,13 +257,13 @@ export default function CanvasNodePreview({
           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/60 border border-white/15">
             <ArrowLeft className="w-2 h-2" /> BACK
           </span>
-          <span className="font-bold text-purple-300 tracking-wider">
+          <span className="font-bold text-[#d8b4fe] tracking-wider">
             STRIKE A POSE
           </span>
           <span className="w-8" />
         </div>
 
-        <div className="relative flex-1 min-h-0 rounded-xl overflow-hidden border border-purple-500/50 bg-black">
+        <div className="relative flex-1 min-h-0 rounded-xl overflow-hidden border border-[#a753d8]/50 bg-black">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={SAMPLE_CAMERA_PHOTO}
@@ -272,7 +272,7 @@ export default function CanvasNodePreview({
           />
           <div className="absolute bottom-2 inset-x-0 flex justify-center">
             <div className="bg-black/75 border border-white/15 rounded-lg px-2 py-1 flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-600 text-[6px] font-bold text-white">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-[6px] font-bold text-white">
                 <Camera className="w-2 h-2" /> TAKE PHOTO
               </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800 border border-white/15 text-[6px] font-bold text-zinc-200">
@@ -295,7 +295,7 @@ export default function CanvasNodePreview({
               'radial-gradient(circle at 50% 45%, rgba(99,102,241,0.45) 0%, transparent 70%)',
           }}
         />
-        <div className="relative z-10 w-10 h-10 rounded-xl bg-purple-600/20 border border-purple-500/40 flex items-center justify-center text-purple-300 shadow-[0_0_20px_rgba(168,85,247,0.35)]">
+        <div className="relative z-10 w-10 h-10 rounded-xl bg-[#a753d8]/20 border border-[#a753d8]/40 flex items-center justify-center text-[#d8b4fe]">
           <Sparkles className="w-5 h-5 animate-pulse" />
         </div>
         <div className="relative z-10 space-y-0.5">
@@ -307,12 +307,12 @@ export default function CanvasNodePreview({
           </div>
         </div>
         <div className="relative z-10 w-full max-w-[170px] space-y-1">
-          <div className="flex justify-between text-[7px] font-mono text-purple-300">
+          <div className="flex justify-between text-[7px] font-mono text-[#d8b4fe]">
             <span>PROGRESS</span>
             <span>68%</span>
           </div>
           <div className="w-full h-2 rounded-full bg-black/80 border border-white/15 p-0.5">
-            <div className="h-full w-[68%] rounded-full bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6]" />
+            <div className="h-full w-[68%] rounded-full bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" />
           </div>
         </div>
       </div>
@@ -430,7 +430,7 @@ export default function CanvasNodePreview({
         <span className="text-[8px] text-zinc-300 tracking-wider uppercase">
           {selectedNode?.label || 'PREVIEW'}
         </span>
-        <span className="mt-1 px-2.5 py-1 rounded bg-purple-600 text-[7px] font-bold tracking-wider uppercase text-white shadow">
+        <span className="mt-1 px-2.5 py-1 rounded bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-[7px] font-bold tracking-wider uppercase text-white shadow-sm">
           {selectedNode?.subtitle || 'NODE'}
         </span>
       </div>

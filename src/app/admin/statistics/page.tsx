@@ -10,7 +10,7 @@ import {
 
 export default function StatisticsPage() {
   return (
-    <div className="p-4 md:p-8 text-white min-h-screen">
+    <div className="text-white min-h-[calc(100vh-5rem)]">
       
       {/* HEADER PAGE */}
       <div className="mb-8">

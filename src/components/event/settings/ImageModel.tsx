@@ -37,7 +37,7 @@ export default function ImageModel() {
   return (
     <div className="space-y-6 pb-4">
       <div>
-        <h2 className="text-xs font-bold tracking-wider text-purple-400 uppercase mb-4">
+        <h2 className="text-xs font-bold tracking-wider text-[#d8b4fe] uppercase mb-4">
           IMAGE AI MODEL
         </h2>
 
@@ -46,7 +46,7 @@ export default function ImageModel() {
           <select
             value={selectedModel}
             onChange={(e) => setSelectedModel(e.target.value)}
-            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3.5 text-sm font-semibold text-white focus:outline-none focus:border-[#8b35ff] appearance-none transition-colors cursor-pointer"
+            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3.5 text-sm font-semibold text-white focus:outline-none focus:border-[#a753d8] appearance-none transition-colors cursor-pointer"
           >
             {models.map((m) => (
               <option key={m.id} value={m.id} className="bg-[#130d22] text-white">
@@ -68,7 +68,7 @@ export default function ImageModel() {
               onClick={() => setSelectedModel(model.id)}
               className={`p-5 rounded-2xl border transition-all cursor-pointer ${
                 isSelected
-                  ? "bg-[#130d22] border-[#8b35ff] shadow-[0_0_15px_rgba(139,53,255,0.25)]"
+                  ? "bg-[#130d22] border-[#a753d8] shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
                   : "bg-[#130d22]/60 border-white/10 hover:border-white/20"
               }`}
             >
@@ -77,7 +77,7 @@ export default function ImageModel() {
                   {model.title}
                 </h3>
                 {isSelected && (
-                  <span className="bg-[#8b35ff]/20 text-purple-300 border border-purple-500/30 px-2.5 py-0.5 rounded-full text-[10px] font-bold">
+                  <span className="bg-gradient-to-r from-[#c654ab]/20 via-[#a753d8]/20 to-[#8d52fd]/20 text-[#d8b4fe] border border-[#a753d8]/40 px-2.5 py-0.5 rounded-full text-[10px] font-bold">
                     ACTIVE
                   </span>
                 )}

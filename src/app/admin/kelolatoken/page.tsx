@@ -187,7 +187,7 @@ export default function TokenManagementPage() {
   };
 
   return (
-    <div className="p-4 md:p-8 text-white min-h-screen">
+    <div className="text-white min-h-[calc(100vh-5rem)]">
       {/* HEADER PAGE */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
@@ -202,7 +202,7 @@ export default function TokenManagementPage() {
           type="button"
           onClick={() => void fetchTokenData()}
           disabled={isLoading}
-          className="px-4 py-2.5 text-xs font-semibold bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 hover:border-[#d946ef]/60 text-white rounded-xl transition flex items-center gap-2 self-start md:self-auto disabled:opacity-50 cursor-pointer"
+          className="px-4 py-2.5 text-xs font-semibold bg-gradient-to-r from-[#c654ab]/12 via-[#a753d8]/12 to-[#8d52fd]/12 hover:from-[#c654ab]/22 hover:via-[#a753d8]/22 hover:to-[#8d52fd]/22 border border-[#a753d8]/35 hover:border-[#a753d8]/60 text-white rounded-xl transition flex items-center gap-2 self-start md:self-auto disabled:opacity-50 cursor-pointer"
         >
           <RefreshCw className={`w-4 h-4 text-[#e879f9] ${isLoading ? 'animate-spin' : ''}`} />
           Muat Ulang
@@ -331,7 +331,7 @@ export default function TokenManagementPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || isLoading}
-                className="w-full py-3.5 mt-2 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.3)] transition disabled:opacity-50 cursor-pointer"
+                className="w-full py-3.5 mt-2 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white rounded-xl shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? 'Memproses...' : 'Proses Tambah Token'}
               </button>
