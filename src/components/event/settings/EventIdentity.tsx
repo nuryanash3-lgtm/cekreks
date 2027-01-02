@@ -473,7 +473,7 @@ export default function EventIdentity({
     <div className="space-y-6 pb-8">
       {/* 1. EVENT IDENTITY INPUTS */}
       <div>
-        <h2 className="text-xs font-bold tracking-wider text-purple-400 uppercase mb-4">
+        <h2 className="text-xs font-bold tracking-wider text-[#d8b4fe] uppercase mb-4">
           Event Identity
         </h2>
 
@@ -487,7 +487,7 @@ export default function EventIdentity({
             disabled={isLoading}
             placeholder={isLoading ? "Memuat nama event..." : "Masukkan nama event"}
             onChange={(e) => setEventName(e.target.value)}
-            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#8b35ff] transition-colors disabled:opacity-60"
+            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#a753d8] transition-colors disabled:opacity-60"
           />
         </div>
 
@@ -501,7 +501,7 @@ export default function EventIdentity({
             disabled={isLoading}
             placeholder={isLoading ? "Memuat deskripsi event..." : "Masukkan deskripsi event"}
             onChange={(e) => setEventDesc(e.target.value)}
-            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#8b35ff] transition-colors disabled:opacity-60"
+            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#a753d8] transition-colors disabled:opacity-60"
           />
         </div>
       </div>
@@ -509,7 +509,7 @@ export default function EventIdentity({
       {/* 2. INACTIVITY AUTO-RESET */}
       <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 flex items-center justify-between">
         <div className="flex items-start space-x-3">
-          <Info className="w-5 h-5 text-purple-400 mt-0.5 shrink-0" />
+          <Info className="w-5 h-5 text-[#d8b4fe] mt-0.5 shrink-0" />
           <div>
             <h3 className="text-sm font-bold text-white">INACTIVITY AUTO-RESET</h3>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -521,7 +521,7 @@ export default function EventIdentity({
           type="button"
           onClick={() => updateField("autoReset", !autoReset)}
           className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
-            autoReset ? "bg-[#8b35ff]" : "bg-gray-700"
+            autoReset ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" : "bg-gray-700"
           }`}
         >
           <div
@@ -542,7 +542,7 @@ export default function EventIdentity({
           <label className="text-[11px] font-bold tracking-wider text-gray-400 uppercase">
             Auto-Reset Countdown Duration
           </label>
-          <span className="bg-[#8b35ff]/20 text-purple-300 border border-purple-500/30 px-3 py-1 rounded-full text-xs font-bold">
+          <span className="bg-[#a753d8]/20 text-[#d8b4fe] border border-[#a753d8]/35 px-3 py-1 rounded-full text-xs font-bold">
             {autoResetSeconds} Seconds
           </span>
         </div>
@@ -553,7 +553,7 @@ export default function EventIdentity({
           max="120"
           value={autoResetSeconds}
           onChange={(e) => updateField("autoResetSeconds", Number(e.target.value))}
-          className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer mb-3"
+          className="w-full accent-[#a753d8] bg-gray-700 h-2 rounded-lg cursor-pointer mb-3"
         />
 
         <div className="grid grid-cols-5 gap-3">
@@ -566,7 +566,7 @@ export default function EventIdentity({
                 onClick={() => updateField("autoResetSeconds", opt)}
                 className={`py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                   isActive
-                    ? "bg-[#8b35ff] border-purple-400 text-white shadow-[0_0_10px_rgba(139,53,255,0.4)]"
+                    ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] border-[#a753d8] text-white shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
                     : "bg-[#130d22] border-white/10 text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >
@@ -590,7 +590,7 @@ export default function EventIdentity({
               <span className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
                 VIDEO TEMPLATES
               </span>
-              <span className="text-[10px] text-purple-400 font-mono">LOOP MP4</span>
+              <span className="text-[10px] text-[#d8b4fe] font-mono">LOOP MP4</span>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               {DEFAULT_VIDEO_TEMPLATES.map((tpl) => {
@@ -604,7 +604,7 @@ export default function EventIdentity({
                     title={tpl.label}
                     className={`group relative aspect-video rounded-lg overflow-hidden border-2 transition-all cursor-pointer bg-black ${
                       isSelected
-                        ? "border-purple-500 shadow-[0_0_12px_rgba(139,53,255,0.4)] ring-2 ring-purple-500/50"
+                        ? "border-[#a753d8] ring-2 ring-[#a753d8]/45"
                         : "border-white/10 hover:border-white/30"
                     }`}
                   >
@@ -628,7 +628,7 @@ export default function EventIdentity({
                     key={item.id}
                     className={`group relative aspect-video rounded-lg overflow-hidden border-2 transition-all bg-black ${
                       isSelected
-                        ? "border-purple-500 shadow-[0_0_12px_rgba(139,53,255,0.4)] ring-2 ring-purple-500/50"
+                        ? "border-[#a753d8] ring-2 ring-[#a753d8]/45"
                         : "border-white/10 hover:border-white/30"
                     }`}
                   >
@@ -688,7 +688,7 @@ export default function EventIdentity({
                   onClick={() => handleSelectTemplate(item.cls)}
                   className={`group relative aspect-video rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
                     backgroundType === "preset" && backgroundValue === item.cls
-                      ? "border-purple-500 shadow-[0_0_12px_rgba(139,53,255,0.4)] ring-2 ring-purple-500/50"
+                      ? "border-[#a753d8] ring-2 ring-[#a753d8]/45"
                       : "border-white/10 hover:border-white/30"
                   }`}
                 >
@@ -705,7 +705,7 @@ export default function EventIdentity({
                     key={item.id}
                     className={`group relative aspect-video rounded-lg overflow-hidden border-2 transition-all bg-black ${
                       isSelected
-                        ? "border-purple-500 shadow-[0_0_12px_rgba(139,53,255,0.4)] ring-2 ring-purple-500/50"
+                        ? "border-[#a753d8] ring-2 ring-[#a753d8]/45"
                         : "border-white/10 hover:border-white/30"
                     }`}
                   >
@@ -768,7 +768,7 @@ export default function EventIdentity({
                 </button>
               </div>
             ) : (
-              <span className="text-[11px] font-mono text-purple-300">
+              <span className="text-[11px] font-mono text-[#d8b4fe]">
                 Template:{" "}
                 {backgroundName ||
                   backgroundValue ||
@@ -778,7 +778,7 @@ export default function EventIdentity({
           </div>
 
           {isCustomUploadedActive && backgroundValue && (
-            <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#09090b] border border-purple-500/30">
+            <div className="flex items-center gap-3 p-2.5 rounded-xl bg-[#09090b] border border-[#a753d8]/35">
               <div className="relative w-24 aspect-video rounded-lg overflow-hidden border border-white/10 bg-black shrink-0">
                 {backgroundType === "image" ? (
                   <NextImage
@@ -844,12 +844,12 @@ export default function EventIdentity({
               type="button"
               disabled={uploadingKind !== null || isLoading}
               onClick={() => document.getElementById("upload-video-input")?.click()}
-              className="py-3 px-4 rounded-xl bg-[#18181b] hover:bg-zinc-800 disabled:opacity-60 border border-white/10 hover:border-purple-500/60 text-white font-bold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+              className="py-3 px-4 rounded-xl bg-[#18181b] hover:bg-zinc-800 disabled:opacity-60 border border-white/10 hover:border-[#a753d8]/60 text-white font-bold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
             >
               {uploadingKind === "video" ? (
-                <Loader2 className="w-4 h-4 text-purple-400 animate-spin" />
+                <Loader2 className="w-4 h-4 text-[#d8b4fe] animate-spin" />
               ) : (
-                <Film className="w-4 h-4 text-purple-400" />
+                <Film className="w-4 h-4 text-[#d8b4fe]" />
               )}
               <span>
                 {uploadingKind === "video" ? "UPLOADING VIDEO..." : "UPLOAD VIDEO (8MB)"}
@@ -859,12 +859,12 @@ export default function EventIdentity({
               type="button"
               disabled={uploadingKind !== null || isLoading}
               onClick={() => document.getElementById("upload-image-input")?.click()}
-              className="py-3 px-4 rounded-xl bg-[#18181b] hover:bg-zinc-800 disabled:opacity-60 border border-white/10 hover:border-purple-500/60 text-white font-bold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+              className="py-3 px-4 rounded-xl bg-[#18181b] hover:bg-zinc-800 disabled:opacity-60 border border-white/10 hover:border-[#a753d8]/60 text-white font-bold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
             >
               {uploadingKind === "image" ? (
-                <Loader2 className="w-4 h-4 text-purple-400 animate-spin" />
+                <Loader2 className="w-4 h-4 text-[#d8b4fe] animate-spin" />
               ) : (
-                <ImagePlus className="w-4 h-4 text-purple-400" />
+                <ImagePlus className="w-4 h-4 text-[#d8b4fe]" />
               )}
               <span>
                 {uploadingKind === "image" ? "UPLOADING IMAGE..." : "UPLOAD IMAGE (2MB)"}
@@ -878,12 +878,12 @@ export default function EventIdentity({
       <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-purple-400" />
+            <SlidersHorizontal className="w-4 h-4 text-[#d8b4fe]" />
             <h3 className="font-bold text-xs tracking-wider text-white uppercase">
               BACKGROUND DIMMER / OVERLAY
             </h3>
           </div>
-          <span className="bg-[#8b35ff]/20 text-purple-300 border border-purple-500/30 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold">
+          <span className="bg-[#a753d8]/20 text-[#d8b4fe] border border-[#a753d8]/35 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold">
             {backgroundDimmer}%
           </span>
         </div>
@@ -896,7 +896,7 @@ export default function EventIdentity({
               onClick={() => updateField("backgroundDimmer", dim)}
               className={`py-2 rounded-xl text-xs font-mono border transition cursor-pointer ${
                 backgroundDimmer === dim
-                  ? "bg-[#8b35ff] border-purple-400 text-white font-bold shadow-[0_0_10px_rgba(139,53,255,0.4)]"
+                  ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] border-[#a753d8] text-white font-bold shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
                   : "bg-[#09090b] border-white/10 text-gray-400 hover:text-white hover:bg-white/5"
               }`}
             >
@@ -912,7 +912,7 @@ export default function EventIdentity({
       {/* 5. LAUNCH SCREEN VISIBILITY, LAYOUT & BUTTON LABELS */}
       <div className="bg-[#130d22] border border-white/10 rounded-2xl p-5 space-y-5">
         <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400">
+          <div className="p-1.5 rounded-lg bg-[#a753d8]/15 border border-[#a753d8]/35 text-[#d8b4fe]">
             <Smartphone className="w-4 h-4" />
           </div>
           <div>
@@ -938,13 +938,13 @@ export default function EventIdentity({
           ).map((item) => (
             <label
               key={item.key}
-              className="flex items-center gap-3 bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 cursor-pointer hover:border-purple-500/40 transition"
+              className="flex items-center gap-3 bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 cursor-pointer hover:border-[#a753d8]/45 transition"
             >
               <input
                 type="checkbox"
                 checked={identityConfig[item.key]}
                 onChange={(e) => updateField(item.key, e.target.checked)}
-                className="w-4 h-4 rounded accent-[#8b35ff] cursor-pointer"
+                className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
               />
               <span className="text-xs font-medium text-gray-200">{item.label}</span>
             </label>
@@ -973,7 +973,7 @@ export default function EventIdentity({
                   onClick={() => updateField("launchLayout", lay.id as LaunchLayoutType)}
                   className={`text-left py-3 px-3.5 rounded-xl text-[11px] font-bold tracking-wider uppercase border transition cursor-pointer ${
                     isSelected
-                      ? "border-purple-400 bg-[#8b35ff]/20 text-white shadow-[0_0_12px_rgba(139,53,255,0.3)]"
+                      ? "border-[#a753d8] bg-gradient-to-r from-[#c654ab]/20 via-[#a753d8]/20 to-[#8d52fd]/20 text-white shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
                       : "border-white/10 bg-[#09090b] text-gray-400 hover:text-white hover:bg-white/5"
                   }`}
                 >
@@ -987,7 +987,7 @@ export default function EventIdentity({
         {/* Custom Start Prompt Text */}
         {identityConfig.launchLayout === "custom-text" && (
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-bold tracking-wider text-purple-300 uppercase">
+            <label className="block text-[11px] font-bold tracking-wider text-[#d8b4fe] uppercase">
               CUSTOM START PROMPT TEXT
             </label>
             <input
@@ -995,7 +995,7 @@ export default function EventIdentity({
               value={identityConfig.customStartText}
               onChange={(e) => updateField("customStartText", e.target.value)}
               placeholder="TAP SCREEN TO START"
-              className="w-full bg-[#09090b] border border-purple-500/40 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#8b35ff]"
+              className="w-full bg-[#09090b] border border-[#a753d8]/40 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#a753d8]"
             />
           </div>
         )}
@@ -1011,7 +1011,7 @@ export default function EventIdentity({
               value={identityConfig.launchLabel}
               onChange={(e) => updateField("launchLabel", e.target.value)}
               placeholder="LAUNCH"
-              className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white focus:outline-none focus:border-[#8b35ff] transition"
+              className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white focus:outline-none focus:border-[#a753d8] transition"
             />
           </div>
           <div className="space-y-1.5">
@@ -1023,7 +1023,7 @@ export default function EventIdentity({
               value={identityConfig.galleryLabel}
               onChange={(e) => updateField("galleryLabel", e.target.value)}
               placeholder="GALLERY"
-              className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white focus:outline-none focus:border-[#8b35ff] transition"
+              className="w-full bg-[#09090b] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white focus:outline-none focus:border-[#a753d8] transition"
             />
           </div>
         </div>
@@ -1039,7 +1039,7 @@ export default function EventIdentity({
             }
             className="flex items-start gap-3 text-left flex-1 cursor-pointer"
           >
-            <div className="p-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 mt-0.5">
+            <div className="p-1.5 rounded-lg bg-[#a753d8]/15 border border-[#a753d8]/35 text-[#d8b4fe] mt-0.5">
               <Type className="w-4 h-4" />
             </div>
             <div>
@@ -1048,7 +1048,7 @@ export default function EventIdentity({
                   EVENT NAME &amp; DESCRIPTION TYPOGRAPHY
                 </h3>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-purple-400 transition-transform ${
+                  className={`w-3.5 h-3.5 text-[#d8b4fe] transition-transform ${
                     identityConfig.typographyEnabled ? "" : "-rotate-90"
                   }`}
                 />
@@ -1062,7 +1062,7 @@ export default function EventIdentity({
           <div className="flex items-center gap-2 shrink-0">
             <span
               className={`text-[10px] font-mono font-bold uppercase ${
-                identityConfig.typographyEnabled ? "text-purple-400" : "text-gray-500"
+                identityConfig.typographyEnabled ? "text-[#d8b4fe]" : "text-gray-500"
               }`}
             >
               {identityConfig.typographyEnabled ? "ON" : "OFF"}
@@ -1074,7 +1074,7 @@ export default function EventIdentity({
               }
               aria-label="Toggle Typography Section"
               className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
-                identityConfig.typographyEnabled ? "bg-[#8b35ff]" : "bg-gray-700"
+                identityConfig.typographyEnabled ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" : "bg-gray-700"
               }`}
             >
               <div
@@ -1099,7 +1099,7 @@ export default function EventIdentity({
                     type="checkbox"
                     checked={identityConfig.titleGlow}
                     onChange={(e) => updateField("titleGlow", e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#8b35ff] cursor-pointer"
+                    className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
                   />
                   <span className="text-[11px] text-gray-300">Neon Glow</span>
                 </label>
@@ -1169,7 +1169,7 @@ export default function EventIdentity({
                     onChange={(e) =>
                       updateField("titleFont", e.target.value as TitleFontType)
                     }
-                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#a753d8]"
                   >
                     <option value="font-display" className="bg-[#130d22]">
                       Orbitron (Cyber)
@@ -1197,7 +1197,7 @@ export default function EventIdentity({
                     onChange={(e) =>
                       updateField("titleVPos", e.target.value as TitleVPosType)
                     }
-                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#a753d8]"
                   >
                     <option value="top" className="bg-[#130d22]">
                       Top / Upper
@@ -1229,7 +1229,7 @@ export default function EventIdentity({
                         onClick={() => updateField("titleAlign", id as AlignType)}
                         className={`py-1.5 rounded-md flex items-center justify-center transition cursor-pointer ${
                           identityConfig.titleAlign === id
-                            ? "bg-[#8b35ff] text-white shadow"
+                            ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-sm"
                             : "text-gray-400 hover:text-white"
                         }`}
                       >
@@ -1270,7 +1270,7 @@ export default function EventIdentity({
                     <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
                       TEXT OPACITY
                     </label>
-                    <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-mono bg-[#a753d8]/20 text-[#d8b4fe] px-2 py-0.5 rounded">
                       {identityConfig.titleOpacity}%
                     </span>
                   </div>
@@ -1280,7 +1280,7 @@ export default function EventIdentity({
                     max={100}
                     value={identityConfig.titleOpacity}
                     onChange={(e) => updateField("titleOpacity", Number(e.target.value))}
-                    className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                    className="w-full accent-[#a753d8] bg-gray-700 h-2 rounded-lg cursor-pointer"
                   />
                 </div>
               </div>
@@ -1356,7 +1356,7 @@ export default function EventIdentity({
                     onChange={(e) =>
                       updateField("descFont", e.target.value as DescFontType)
                     }
-                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#a753d8]"
                   >
                     <option value="font-sans" className="bg-[#130d22]">
                       Inter (Clean Sans)
@@ -1382,7 +1382,7 @@ export default function EventIdentity({
                   <select
                     value={identityConfig.descSpacing}
                     onChange={(e) => updateField("descSpacing", e.target.value)}
-                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#a753d8]"
                   >
                     <option value="0.02em" className="bg-[#130d22]">
                       Normal (0.02em)
@@ -1414,7 +1414,7 @@ export default function EventIdentity({
                         onClick={() => updateField("descAlign", id as AlignType)}
                         className={`py-1.5 rounded-md flex items-center justify-center transition cursor-pointer ${
                           identityConfig.descAlign === id
-                            ? "bg-[#8b35ff] text-white shadow"
+                            ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-sm"
                             : "text-gray-400 hover:text-white"
                         }`}
                       >
@@ -1455,7 +1455,7 @@ export default function EventIdentity({
                     <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
                       TEXT OPACITY
                     </label>
-                    <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-mono bg-[#a753d8]/20 text-[#d8b4fe] px-2 py-0.5 rounded">
                       {identityConfig.descOpacity}%
                     </span>
                   </div>
@@ -1465,7 +1465,7 @@ export default function EventIdentity({
                     max={100}
                     value={identityConfig.descOpacity}
                     onChange={(e) => updateField("descOpacity", Number(e.target.value))}
-                    className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                    className="w-full accent-[#a753d8] bg-gray-700 h-2 rounded-lg cursor-pointer"
                   />
                 </div>
               </div>
@@ -1482,7 +1482,7 @@ export default function EventIdentity({
             onClick={() => updateField("logoEnabled", !identityConfig.logoEnabled)}
             className="flex items-start gap-3 text-left flex-1 cursor-pointer"
           >
-            <div className="p-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 mt-0.5">
+            <div className="p-1.5 rounded-lg bg-[#a753d8]/15 border border-[#a753d8]/35 text-[#d8b4fe] mt-0.5">
               <BadgeCheck className="w-4 h-4" />
             </div>
             <div>
@@ -1491,7 +1491,7 @@ export default function EventIdentity({
                   LOGO (OPTIONAL) CONFIGURATION
                 </h3>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-purple-400 transition-transform ${
+                  className={`w-3.5 h-3.5 text-[#d8b4fe] transition-transform ${
                     identityConfig.logoEnabled ? "" : "-rotate-90"
                   }`}
                 />
@@ -1505,7 +1505,7 @@ export default function EventIdentity({
           <div className="flex items-center gap-2 shrink-0">
             <span
               className={`text-[10px] font-mono font-bold uppercase ${
-                identityConfig.logoEnabled ? "text-purple-400" : "text-gray-500"
+                identityConfig.logoEnabled ? "text-[#d8b4fe]" : "text-gray-500"
               }`}
             >
               {identityConfig.logoEnabled ? "ON" : "OFF"}
@@ -1515,7 +1515,7 @@ export default function EventIdentity({
               onClick={() => updateField("logoEnabled", !identityConfig.logoEnabled)}
               aria-label="Toggle Logo Section"
               className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
-                identityConfig.logoEnabled ? "bg-[#8b35ff]" : "bg-gray-700"
+                identityConfig.logoEnabled ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" : "bg-gray-700"
               }`}
             >
               <div
@@ -1563,7 +1563,7 @@ export default function EventIdentity({
                   type="button"
                   disabled={uploadingKind !== null || isLoading}
                   onClick={() => logoInputRef.current?.click()}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#8b35ff]/20 hover:bg-[#8b35ff]/30 disabled:opacity-60 border border-purple-500/40 text-purple-200 text-xs font-bold tracking-wider uppercase flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#c654ab]/15 via-[#a753d8]/15 to-[#8d52fd]/15 hover:from-[#c654ab]/25 hover:via-[#a753d8]/25 hover:to-[#8d52fd]/25 disabled:opacity-60 border border-[#a753d8]/40 text-[#d8b4fe] text-xs font-bold tracking-wider uppercase flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   {uploadingKind === "logo" ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1591,7 +1591,7 @@ export default function EventIdentity({
                         setLogoError(null);
                         updateField("logoUrl", e.target.value);
                       }}
-                      className="w-full bg-[#09090b] border border-white/10 rounded-lg px-3 py-2 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#8b35ff]"
+                      className="w-full bg-[#09090b] border border-white/10 rounded-lg px-3 py-2 text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#a753d8]"
                     />
                     <button
                       type="button"
@@ -1684,7 +1684,7 @@ export default function EventIdentity({
                   onChange={(e) =>
                     updateField("logoPos", e.target.value as LogoPositionType)
                   }
-                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#a753d8]"
                 >
                   <option value="top" className="bg-[#130d22]">
                     Top (Above Title)
@@ -1718,7 +1718,7 @@ export default function EventIdentity({
                       onClick={() => updateField("logoAlign", id as AlignType)}
                       className={`py-1.5 rounded-md flex items-center justify-center transition cursor-pointer ${
                         identityConfig.logoAlign === id
-                          ? "bg-[#8b35ff] text-white shadow"
+                          ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-sm"
                           : "text-gray-400 hover:text-white"
                       }`}
                     >
@@ -1733,7 +1733,7 @@ export default function EventIdentity({
                   <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
                     LOGO OPACITY
                   </label>
-                  <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                  <span className="text-[10px] font-mono bg-[#a753d8]/20 text-[#d8b4fe] px-2 py-0.5 rounded">
                     {identityConfig.logoOpacity}%
                   </span>
                 </div>
@@ -1743,7 +1743,7 @@ export default function EventIdentity({
                   max={100}
                   value={identityConfig.logoOpacity}
                   onChange={(e) => updateField("logoOpacity", Number(e.target.value))}
-                  className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                  className="w-full accent-[#a753d8] bg-gray-700 h-2 rounded-lg cursor-pointer"
                 />
               </div>
             </div>
@@ -1761,7 +1761,7 @@ export default function EventIdentity({
             }
             className="flex items-start gap-3 text-left flex-1 cursor-pointer"
           >
-            <div className="p-1.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 mt-0.5">
+            <div className="p-1.5 rounded-lg bg-[#a753d8]/15 border border-[#a753d8]/35 text-[#d8b4fe] mt-0.5">
               <MousePointerClick className="w-4 h-4" />
             </div>
             <div>
@@ -1770,7 +1770,7 @@ export default function EventIdentity({
                   BUTTONS STYLING &amp; SHAPE
                 </h3>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-purple-400 transition-transform ${
+                  className={`w-3.5 h-3.5 text-[#d8b4fe] transition-transform ${
                     identityConfig.buttonsEnabled ? "" : "-rotate-90"
                   }`}
                 />
@@ -1784,7 +1784,7 @@ export default function EventIdentity({
           <div className="flex items-center gap-2 shrink-0">
             <span
               className={`text-[10px] font-mono font-bold uppercase ${
-                identityConfig.buttonsEnabled ? "text-purple-400" : "text-gray-500"
+                identityConfig.buttonsEnabled ? "text-[#d8b4fe]" : "text-gray-500"
               }`}
             >
               {identityConfig.buttonsEnabled ? "ON" : "OFF"}
@@ -1796,7 +1796,7 @@ export default function EventIdentity({
               }
               aria-label="Toggle Buttons Section"
               className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
-                identityConfig.buttonsEnabled ? "bg-[#8b35ff]" : "bg-gray-700"
+                identityConfig.buttonsEnabled ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" : "bg-gray-700"
               }`}
             >
               <div
@@ -1873,7 +1873,7 @@ export default function EventIdentity({
                   onChange={(e) =>
                     updateField("btnWidth", e.target.value as ButtonWidthType)
                   }
-                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#a753d8]"
                 >
                   <option value="auto" className="bg-[#130d22]">
                     Auto Fit
@@ -1901,7 +1901,7 @@ export default function EventIdentity({
                   onChange={(e) =>
                     updateField("btnShape", e.target.value as ButtonShapeType)
                   }
-                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#a753d8]"
                 >
                   <option value="sharp" className="bg-[#130d22]">
                     Sharp / Cyber (4px)
@@ -1927,7 +1927,7 @@ export default function EventIdentity({
                   onChange={(e) =>
                     updateField("btnPos", e.target.value as ButtonPositionType)
                   }
-                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                  className="w-full bg-[#09090b] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#a753d8]"
                 >
                   <option value="below-title" className="bg-[#130d22]">
                     Center (Below Title)
@@ -1950,7 +1950,7 @@ export default function EventIdentity({
                     type="checkbox"
                     checked={identityConfig.btnGlow}
                     onChange={(e) => updateField("btnGlow", e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#8b35ff] cursor-pointer"
+                    className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
                   />
                   <span className="text-[11px] text-gray-300">Button Glow</span>
                 </label>
@@ -2012,7 +2012,7 @@ export default function EventIdentity({
                     <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
                       BACKGROUND OPACITY
                     </label>
-                    <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-mono bg-[#a753d8]/20 text-[#d8b4fe] px-2 py-0.5 rounded">
                       {identityConfig.primaryOpacity}%
                     </span>
                   </div>
@@ -2024,7 +2024,7 @@ export default function EventIdentity({
                     onChange={(e) =>
                       updateField("primaryOpacity", Number(e.target.value))
                     }
-                    className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                    className="w-full accent-[#a753d8] bg-gray-700 h-2 rounded-lg cursor-pointer"
                   />
                 </div>
 
@@ -2037,7 +2037,7 @@ export default function EventIdentity({
                     onChange={(e) =>
                       updateField("primaryBorder", Number(e.target.value))
                     }
-                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#8b35ff]"
+                    className="w-full bg-[#130d22] border border-white/10 rounded-lg text-xs text-gray-200 px-3 py-2 focus:outline-none focus:border-[#a753d8]"
                   >
                     <option value={0} className="bg-[#130d22]">
                       None (0px)
@@ -2116,7 +2116,7 @@ export default function EventIdentity({
                   <label className="text-[10px] font-bold tracking-wider text-gray-400 uppercase">
                     BACKGROUND OPACITY
                   </label>
-                  <span className="text-[10px] font-mono bg-[#8b35ff]/20 text-purple-300 px-2 py-0.5 rounded">
+                  <span className="text-[10px] font-mono bg-[#a753d8]/20 text-[#d8b4fe] px-2 py-0.5 rounded">
                     {identityConfig.secondaryOpacity}%
                   </span>
                 </div>
@@ -2128,7 +2128,7 @@ export default function EventIdentity({
                   onChange={(e) =>
                     updateField("secondaryOpacity", Number(e.target.value))
                   }
-                  className="w-full accent-[#8b35ff] bg-gray-700 h-2 rounded-lg cursor-pointer"
+                  className="w-full accent-[#a753d8] bg-gray-700 h-2 rounded-lg cursor-pointer"
                 />
               </div>
             </div>

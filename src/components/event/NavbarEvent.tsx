@@ -30,7 +30,7 @@ function NavLinks() {
             href={item.href}
             className={`px-5 py-2 rounded-full text-xs font-bold tracking-wider transition-all duration-200 ${
               isActive
-                ? "bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] text-white shadow-[0_0_15px_rgba(157,78,221,0.5)]"
+                ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
                 : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
           >
@@ -98,7 +98,7 @@ export default function NavbarEvent() {
               showAppToast("Settings context belum tersedia.", "error");
             }
           }}
-          className="flex items-center space-x-2 bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] hover:opacity-90 disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-xs font-bold tracking-wider shadow-[0_0_20px_rgba(157,78,221,0.4)] transition-all cursor-pointer disabled:cursor-not-allowed"
+          className="flex items-center space-x-2 bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-xs font-bold tracking-wider shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition-all cursor-pointer disabled:cursor-not-allowed"
         >
           {isSaving ? (
             <Loader2 className="w-4 h-4 animate-spin" />

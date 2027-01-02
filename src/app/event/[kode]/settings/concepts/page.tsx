@@ -641,12 +641,12 @@ export default function ConceptsSettingsPage() {
           background-attachment: fixed;
         }
         .btn-neon-purple {
-          background: linear-gradient(135deg, #a855f7 0%, #d946ef 100%);
-          box-shadow: 0 0 15px rgba(217, 70, 239, 0.4);
+          background: linear-gradient(135deg, #c654ab 0%, #a753d8 50%, #8d52fd 100%);
+          box-shadow: 0 2px 8px rgba(141, 82, 253, 0.14);
           transition: all 0.3s ease;
         }
         .btn-neon-purple:hover {
-          box-shadow: 0 0 25px rgba(217, 70, 239, 0.7);
+          opacity: 0.92;
           transform: translateY(-1px);
         }
       `}</style>
@@ -654,7 +654,7 @@ export default function ConceptsSettingsPage() {
       {/* MAIN CONTENT CONTAINER */}
       <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
         {isLoadingConcepts && (
-          <div className="mb-4 flex items-center gap-2 text-xs text-purple-300">
+          <div className="mb-4 flex items-center gap-2 text-xs text-[#d8b4fe]">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span>Memuat daftar konsep event...</span>
           </div>
@@ -663,9 +663,9 @@ export default function ConceptsSettingsPage() {
           {/* ADD CONCEPT CARD */}
           <div
             onClick={() => setIsAddModalOpen(true)}
-            className="border-2 border-dashed border-zinc-800 hover:border-purple-500/60 rounded-xl h-[320px] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all duration-300 bg-zinc-950/40 hover:bg-purple-950/10 group"
+            className="border-2 border-dashed border-[#a753d8]/45 hover:border-[#8d52fd]/75 rounded-xl h-[320px] flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all duration-300 bg-[#a753d8]/[0.04] hover:bg-[#a753d8]/[0.08] group"
           >
-            <div className="w-12 h-12 rounded-full bg-zinc-900 group-hover:bg-purple-600/20 text-gray-400 group-hover:text-purple-400 flex items-center justify-center mb-3 transition">
+            <div className="w-12 h-12 rounded-full bg-gradient-to-r from-[#c654ab]/25 via-[#a753d8]/25 to-[#8d52fd]/25 border border-[#a753d8]/45 group-hover:from-[#c654ab] group-hover:via-[#a753d8] group-hover:to-[#8d52fd] text-[#d8b4fe] group-hover:text-white flex items-center justify-center mb-3 transition">
               <svg
                 className="w-6 h-6"
                 fill="none"
@@ -680,7 +680,7 @@ export default function ConceptsSettingsPage() {
                 />
               </svg>
             </div>
-            <span className="font-bold text-sm tracking-wider text-white group-hover:text-purple-300 transition">
+            <span className="font-bold text-sm tracking-wider bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] bg-clip-text text-transparent transition">
               ADD CONCEPT
             </span>
             <span className="text-[11px] text-gray-500 mt-1">Choose method</span>
@@ -690,7 +690,7 @@ export default function ConceptsSettingsPage() {
             <div
               key={concept.id}
               onClick={() => handleOpenEditModal(concept)}
-              className="relative rounded-xl overflow-hidden flex flex-col h-[320px] bg-[#12141c] border border-white/10 hover:border-fuchsia-500/50 hover:-translate-y-1 transition-all duration-300 shadow-lg hover:shadow-[0_10px_25px_-5px_rgba(0,0,0,0.6),0_0_15px_rgba(168,85,247,0.2)] group select-none cursor-pointer"
+              className="relative rounded-xl overflow-hidden flex flex-col h-[320px] bg-[#12141c] border border-white/10 hover:border-[#a753d8]/60 hover:-translate-y-1 transition-all duration-300 shadow-lg group select-none cursor-pointer"
             >
               {/* Background Image */}
               <div className="absolute inset-0 z-0">
@@ -759,10 +759,10 @@ export default function ConceptsSettingsPage() {
       {/* MODAL 1: ADD CONCEPT SELECTION */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#121319] border border-purple-500/30 rounded-2xl w-full max-w-md p-6 shadow-[0_0_50px_rgba(168,85,247,0.15)] relative">
+          <div className="bg-[#121319] border border-[#a753d8]/35 rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-fuchsia-500 shadow-[0_0_8px_#d946ef]" />
+                <span className="w-2 h-2 rounded-full bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" />
                 <h3 className="text-base font-bold text-white tracking-wider">
                   ADD CONCEPT
                 </h3>
@@ -781,9 +781,9 @@ export default function ConceptsSettingsPage() {
               <button
                 type="button"
                 onClick={() => handleSelectAddOption('CREATE YOUR OWN CONCEPT')}
-                className="w-full text-left bg-[#181a24] hover:bg-[#202330] border border-zinc-800 hover:border-purple-500/50 rounded-xl p-4 transition group flex items-start gap-4"
+                className="w-full text-left bg-[#181a24] hover:bg-[#202330] border border-zinc-800 hover:border-[#a753d8]/55 rounded-xl p-4 transition group flex items-start gap-4"
               >
-                <div className="w-10 h-10 rounded-lg bg-zinc-900/80 border border-zinc-700/60 flex items-center justify-center text-gray-300 group-hover:text-purple-400 group-hover:border-purple-500/40 transition shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-zinc-900/80 border border-zinc-700/60 flex items-center justify-center text-gray-300 group-hover:text-[#d8b4fe] group-hover:border-[#a753d8]/45 transition shrink-0">
                   <svg
                     className="w-5 h-5"
                     fill="none"
@@ -799,7 +799,7 @@ export default function ConceptsSettingsPage() {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-white tracking-wider group-hover:text-purple-300 transition">
+                  <h4 className="text-xs font-bold text-white tracking-wider group-hover:text-[#d8b4fe] transition">
                     CREATE YOUR OWN CONCEPT
                   </h4>
                   <p className="text-[11px] text-gray-400 mt-1 leading-snug">
@@ -812,9 +812,9 @@ export default function ConceptsSettingsPage() {
               <button
                 type="button"
                 onClick={() => handleSelectAddOption('CREATE BY AI IMAGE')}
-                className="w-full text-left bg-[#181a24] hover:bg-[#202330] border border-zinc-800 hover:border-purple-500/50 rounded-xl p-4 transition group flex items-start gap-4"
+                className="w-full text-left bg-[#181a24] hover:bg-[#202330] border border-zinc-800 hover:border-[#a753d8]/55 rounded-xl p-4 transition group flex items-start gap-4"
               >
-                <div className="w-10 h-10 rounded-lg bg-zinc-900/80 border border-zinc-700/60 flex items-center justify-center text-gray-300 group-hover:text-purple-400 group-hover:border-purple-500/40 transition shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-zinc-900/80 border border-zinc-700/60 flex items-center justify-center text-gray-300 group-hover:text-[#d8b4fe] group-hover:border-[#a753d8]/45 transition shrink-0">
                   <svg
                     className="w-5 h-5"
                     fill="none"
@@ -830,7 +830,7 @@ export default function ConceptsSettingsPage() {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-white tracking-wider group-hover:text-purple-300 transition">
+                  <h4 className="text-xs font-bold text-white tracking-wider group-hover:text-[#d8b4fe] transition">
                     CREATE BY AI IMAGE
                   </h4>
                   <p className="text-[11px] text-gray-400 mt-1 leading-snug">
@@ -843,9 +843,9 @@ export default function ConceptsSettingsPage() {
               <button
                 type="button"
                 onClick={() => handleSelectAddOption('SELECT BY TEMPLATE')}
-                className="w-full text-left bg-[#181a24] hover:bg-[#202330] border border-zinc-800 hover:border-purple-500/50 rounded-xl p-4 transition group flex items-start gap-4"
+                className="w-full text-left bg-[#181a24] hover:bg-[#202330] border border-zinc-800 hover:border-[#a753d8]/55 rounded-xl p-4 transition group flex items-start gap-4"
               >
-                <div className="w-10 h-10 rounded-lg bg-zinc-900/80 border border-zinc-700/60 flex items-center justify-center text-gray-300 group-hover:text-purple-400 group-hover:border-purple-500/40 transition shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-zinc-900/80 border border-zinc-700/60 flex items-center justify-center text-gray-300 group-hover:text-[#d8b4fe] group-hover:border-[#a753d8]/45 transition shrink-0">
                   <svg
                     className="w-5 h-5"
                     fill="none"
@@ -861,7 +861,7 @@ export default function ConceptsSettingsPage() {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-white tracking-wider group-hover:text-purple-300 transition">
+                  <h4 className="text-xs font-bold text-white tracking-wider group-hover:text-[#d8b4fe] transition">
                     SELECT BY TEMPLATE
                   </h4>
                   <p className="text-[11px] text-gray-400 mt-1 leading-snug">
@@ -877,10 +877,10 @@ export default function ConceptsSettingsPage() {
       {/* MODAL 2: EDIT CONCEPT */}
       {isEditModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#121319] border border-purple-500/30 rounded-2xl w-full max-w-xl p-6 shadow-[0_0_50px_rgba(168,85,247,0.15)] relative max-h-[92vh] overflow-y-auto">
+          <div className="bg-[#121319] border border-[#a753d8]/35 rounded-2xl w-full max-w-xl p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-fuchsia-500 shadow-[0_0_8px_#d946ef]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" />
                 <h3 className="text-base font-bold text-white tracking-wider">
                   EDIT CONCEPT
                 </h3>
@@ -897,21 +897,21 @@ export default function ConceptsSettingsPage() {
             <div className="space-y-5 text-left">
               {/* CONCEPT NAME */}
               <div>
-                <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase mb-2">
+                <label className="inline-block text-[10px] font-bold bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] bg-clip-text text-transparent tracking-wider uppercase mb-2">
                   CONCEPT NAME
                 </label>
                 <input
                   type="text"
                   value={conceptName}
                   onChange={(e) => setConceptName(e.target.value)}
-                  className="w-full bg-[#181a24] border border-zinc-800 rounded-xl px-4 py-3 text-sm tracking-wider text-white focus:outline-none focus:border-purple-500 transition"
+                  className="w-full bg-[#181a24] border border-zinc-800 rounded-xl px-4 py-3 text-sm tracking-wider text-white focus:outline-none focus:border-[#a753d8] transition"
                 />
               </div>
 
               {/* THUMBNAIL & REFERENCES */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
                 <div className="sm:col-span-4">
-                  <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase mb-2">
+                  <label className="inline-block text-[10px] font-bold bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] bg-clip-text text-transparent tracking-wider uppercase mb-2">
                     THUMBNAIL
                   </label>
                   <div
@@ -942,7 +942,7 @@ export default function ConceptsSettingsPage() {
                 </div>
 
                 <div className="sm:col-span-8">
-                  <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase mb-1">
+                  <label className="inline-block text-[10px] font-bold bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] bg-clip-text text-transparent tracking-wider uppercase mb-1">
                     REFERENCES (OPTIONAL)
                   </label>
                   <p className="text-[10px] text-gray-400 mb-2 leading-tight">
@@ -953,13 +953,13 @@ export default function ConceptsSettingsPage() {
                   <div className="flex items-center gap-2">
                     <div
                       onClick={() => !isUploadingRef && refInputRef.current?.click()}
-                      className="w-20 h-24 rounded-xl border border-zinc-800 bg-[#181a24] flex flex-col items-center justify-center cursor-pointer hover:border-purple-500/50 transition relative overflow-hidden group"
+                      className="w-20 h-24 rounded-xl border border-zinc-800 bg-[#181a24] flex flex-col items-center justify-center cursor-pointer hover:border-[#a753d8]/50 transition relative overflow-hidden group"
                     >
                       <span className="text-[8px] font-bold text-gray-500 absolute top-1 left-2 z-10">
                         REF 1
                       </span>
                       {isUploadingRef ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                        <Loader2 className="w-4 h-4 animate-spin text-[#d8b4fe]" />
                       ) : refImg ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -984,7 +984,7 @@ export default function ConceptsSettingsPage() {
                     <button
                       type="button"
                       onClick={() => refInputRef.current?.click()}
-                      className="w-20 h-24 rounded-xl border border-dashed border-zinc-800 hover:border-purple-500/50 bg-[#181a24]/50 flex items-center justify-center text-gray-400 hover:text-white transition"
+                      className="w-20 h-24 rounded-xl border border-dashed border-zinc-800 hover:border-[#a753d8]/50 bg-[#181a24]/50 flex items-center justify-center text-gray-400 hover:text-white transition"
                     >
                       <span className="text-xl">+</span>
                     </button>
@@ -995,11 +995,11 @@ export default function ConceptsSettingsPage() {
               {/* PROMPT INSTRUCTIONS */}
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase">
+                  <label className="inline-block text-[10px] font-bold bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] bg-clip-text text-transparent tracking-wider uppercase">
                     PROMPT INSTRUCTIONS
                   </label>
                   {isOptimizing && (
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-purple-300 animate-pulse">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-[#d8b4fe] animate-pulse">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       <span>AI sedang menganalisis gambar...</span>
                     </span>
@@ -1013,11 +1013,11 @@ export default function ConceptsSettingsPage() {
                     setPromptText(e.target.value);
                     setIsPromptAutoGenerated(false);
                   }}
-                  className={`w-full bg-[#181a24] border rounded-xl p-3 text-xs text-gray-200 placeholder-gray-500 leading-relaxed focus:outline-none focus:border-purple-500 transition resize-y ${
+                  className={`w-full bg-[#181a24] border rounded-xl p-3 text-xs text-gray-200 placeholder-gray-500 leading-relaxed focus:outline-none focus:border-[#a753d8] transition resize-y ${
                     isOptimizing
-                      ? 'border-purple-500/60 ring-2 ring-purple-500/30'
+                      ? 'border-[#a753d8]/60 ring-2 ring-[#a753d8]/30'
                       : isPromptHighlighted
-                        ? 'border-zinc-800 ring-2 ring-purple-500/50'
+                        ? 'border-zinc-800 ring-2 ring-[#a753d8]/50'
                         : 'border-zinc-800'
                   }`}
                   placeholder="Unggah thumbnail/referensi agar terisi otomatis, atau tulis catatan lalu klik OPTIMIZE..."
@@ -1035,7 +1035,7 @@ export default function ConceptsSettingsPage() {
                     type="button"
                     disabled={isOptimizing}
                     onClick={handleOptimizePrompt}
-                    className="bg-zinc-800 hover:bg-purple-900/40 border border-purple-500/30 text-purple-300 hover:text-white disabled:opacity-60 text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+                    className="bg-gradient-to-r from-[#c654ab]/15 via-[#a753d8]/15 to-[#8d52fd]/15 hover:from-[#c654ab]/25 hover:via-[#a753d8]/25 hover:to-[#8d52fd]/25 border border-[#a753d8]/40 text-[#d8b4fe] hover:text-white disabled:opacity-60 text-[10px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
                   >
                     {isOptimizing ? (
                       <>
@@ -1044,7 +1044,7 @@ export default function ConceptsSettingsPage() {
                       </>
                     ) : (
                       <>
-                        <span className="text-purple-400">✦</span>
+                        <span className="text-[#d8b4fe]">✦</span>
                         <span>OPTIMIZE</span>
                       </>
                     )}
@@ -1054,13 +1054,13 @@ export default function ConceptsSettingsPage() {
 
               {/* AI MODEL OVERRIDE */}
               <div>
-                <label className="block text-[10px] font-bold text-fuchsia-400 tracking-wider uppercase mb-1">
+                <label className="inline-block text-[10px] font-bold bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] bg-clip-text text-transparent tracking-wider uppercase mb-1">
                   AI MODEL OVERRIDE
                 </label>
                 <select
                   value={modelOverride}
                   onChange={(e) => setModelOverride(e.target.value)}
-                  className="w-full bg-[#181a24] border border-zinc-800 rounded-xl px-4 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-purple-500 transition"
+                  className="w-full bg-[#181a24] border border-zinc-800 rounded-xl px-4 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-[#a753d8] transition"
                 >
                   <option value="default">Default (Matches Main App Settings)</option>
                   <option value="flux-pro">FLUX.1 Pro (Photorealistic Booth)</option>
@@ -1082,7 +1082,7 @@ export default function ConceptsSettingsPage() {
                   type="button"
                   disabled={isUploadingThumb || isUploadingRef || isOptimizing}
                   onClick={handleSaveEditedConcept}
-                  className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl text-xs tracking-wider flex items-center justify-center gap-2 transition shadow-lg shadow-blue-900/20 cursor-pointer"
+                  className="w-full bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl text-xs tracking-wider flex items-center justify-center gap-2 transition shadow-[0_2px_8px_rgba(141,82,253,0.14)] cursor-pointer"
                 >
                   SAVE TO MY CONCEPTS
                 </button>
@@ -1102,10 +1102,10 @@ export default function ConceptsSettingsPage() {
       {/* MODAL 3: LOAD TEMPLATES */}
       {isTemplateModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#121319] border border-purple-500/30 rounded-2xl w-full max-w-4xl p-6 shadow-[0_0_50px_rgba(168,85,247,0.15)] relative max-h-[90vh] flex flex-col">
+          <div className="bg-[#121319] border border-[#a753d8]/35 rounded-2xl w-full max-w-4xl p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-fuchsia-500 shadow-[0_0_8px_#d946ef]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" />
                 <h3 className="text-lg font-bold text-white tracking-wider">
                   LOAD TEMPLATES
                 </h3>
@@ -1148,7 +1148,7 @@ export default function ConceptsSettingsPage() {
             {/* Template Cards Grid */}
             <div className="overflow-y-auto pr-1 flex-1">
               {templateTab === 'global' && isLoadingGlobalTemplates ? (
-                <div className="flex items-center justify-center gap-2 py-12 text-xs text-purple-300">
+                <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#d8b4fe]">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Memuat Global Pre-Ready Concepts...</span>
                 </div>
@@ -1163,7 +1163,7 @@ export default function ConceptsSettingsPage() {
                   {currentTemplatesList.map((tpl, idx) => (
                     <div
                       key={tpl.id ?? idx}
-                      className="bg-[#181a24] border border-zinc-800/80 rounded-xl p-2 flex flex-col items-center hover:border-purple-500/40 transition group"
+                      className="bg-[#181a24] border border-zinc-800/80 rounded-xl p-2 flex flex-col items-center hover:border-[#a753d8]/45 transition group"
                     >
                       <div className="relative w-full aspect-square rounded-lg overflow-hidden mb-2 bg-zinc-900">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1179,7 +1179,7 @@ export default function ConceptsSettingsPage() {
                         {tpl.isPremium && (
                           <span
                             title="Template Premium (Berbayar)"
-                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-black/65 backdrop-blur-md border border-fuchsia-500/45 flex items-center justify-center shadow-[0_0_12px_rgba(217,70,239,0.45)]"
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-black/65 backdrop-blur-md border border-[#a753d8]/45 flex items-center justify-center"
                           >
                             <CekreksDiamondIcon className="w-3.5 h-3.5" />
                           </span>
@@ -1189,14 +1189,14 @@ export default function ConceptsSettingsPage() {
                         <h5 className="font-bold text-white text-[11px] tracking-wide truncate">
                           {tpl.title}
                         </h5>
-                        <span className="text-[9px] font-bold text-fuchsia-500 tracking-tight uppercase truncate mt-0.5">
+                        <span className="text-[9px] font-bold text-[#d8b4fe] tracking-tight uppercase truncate mt-0.5">
                           {tpl.tag}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleLoadTemplate(tpl)}
-                        className="w-full bg-[#232733] hover:bg-purple-600 text-gray-200 hover:text-white text-[10px] font-bold py-1.5 rounded-md tracking-wider transition border border-zinc-700/50 hover:border-purple-500"
+                        className="w-full bg-[#232733] hover:bg-gradient-to-r hover:from-[#c654ab] hover:via-[#a753d8] hover:to-[#8d52fd] text-gray-200 hover:text-white text-[10px] font-bold py-1.5 rounded-md tracking-wider transition border border-zinc-700/50 hover:border-[#a753d8] cursor-pointer"
                       >
                         LOAD
                       </button>
@@ -1212,7 +1212,7 @@ export default function ConceptsSettingsPage() {
       {/* MODAL 4: PREMIUM TEMPLATE INFO POPUP */}
       {pendingPremiumTemplate && (
         <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#121319] border border-fuchsia-500/40 rounded-2xl w-full max-w-sm p-6 shadow-[0_0_45px_rgba(217,70,239,0.22)] relative text-center">
+          <div className="bg-[#121319] border border-[#a753d8]/40 rounded-2xl w-full max-w-sm p-6 shadow-2xl relative text-center">
             <button
               type="button"
               onClick={() => setPendingPremiumTemplate(null)}
@@ -1222,11 +1222,11 @@ export default function ConceptsSettingsPage() {
               ✕
             </button>
 
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#ff4d6d]/20 via-[#d946ef]/20 to-[#8b5cf6]/20 border border-fuchsia-500/40 flex items-center justify-center mx-auto mb-4 shadow-[0_0_20px_rgba(217,70,239,0.25)]">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#c654ab]/20 via-[#a753d8]/20 to-[#8d52fd]/20 border border-[#a753d8]/40 flex items-center justify-center mx-auto mb-4">
               <CekreksDiamondIcon className="w-6 h-6" />
             </div>
 
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-fuchsia-500/15 border border-fuchsia-500/30 text-[10px] font-bold tracking-wider text-fuchsia-300 uppercase mb-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#a753d8]/15 border border-[#a753d8]/30 text-[10px] font-bold tracking-wider text-[#d8b4fe] uppercase mb-2">
               Template Premium (Berbayar)
             </span>
 
@@ -1236,7 +1236,7 @@ export default function ConceptsSettingsPage() {
 
             <p className="text-xs text-gray-400 mt-2 leading-relaxed">
               Template konsep ini merupakan template{' '}
-              <span className="text-fuchsia-300 font-semibold">Premium / Berbayar</span>.
+              <span className="text-[#d8b4fe] font-semibold">Premium / Berbayar</span>.
               Silakan hubungi Admin Cekreks atau tunggu fitur aktivasi berbayar tersedia untuk menggunakan template ini.
             </p>
 
@@ -1244,7 +1244,7 @@ export default function ConceptsSettingsPage() {
               <button
                 type="button"
                 onClick={() => setPendingPremiumTemplate(null)}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white text-xs font-bold tracking-wider uppercase shadow-[0_0_20px_rgba(217,70,239,0.35)] transition cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white text-xs font-bold tracking-wider uppercase shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition cursor-pointer"
               >
                 Mengerti
               </button>

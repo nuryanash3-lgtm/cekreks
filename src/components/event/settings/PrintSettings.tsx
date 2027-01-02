@@ -267,14 +267,14 @@ export default function PrintSettings({
   })();
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-20 selection:bg-purple-500/30">
+    <div className="max-w-4xl mx-auto space-y-6 pb-20 selection:bg-[#a753d8]/30">
       {/* HEADER */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span
             className={`text-[10px] px-2.5 py-0.5 rounded-full border font-bold ${
               config.enablePrinting
-                ? "bg-purple-500/10 border-purple-500/30 text-purple-400"
+                ? "bg-[#a753d8]/15 border-[#a753d8]/35 text-[#d8b4fe]"
                 : "bg-zinc-800 border-white/10 text-zinc-500"
             }`}
           >
@@ -291,7 +291,7 @@ export default function PrintSettings({
             type="button"
             disabled={isScanningPrinters}
             onClick={() => void scanPrinters(true)}
-            className="flex items-center gap-1.5 text-xs font-bold text-purple-300 hover:text-white transition-colors px-3 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/20 hover:bg-purple-500/20 cursor-pointer disabled:opacity-60"
+            className="flex items-center gap-1.5 text-xs font-bold text-[#d8b4fe] hover:text-white transition-colors px-3 py-1.5 rounded-lg bg-[#a753d8]/10 border border-[#a753d8]/25 hover:bg-[#a753d8]/20 cursor-pointer disabled:opacity-60"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${isScanningPrinters ? "animate-spin" : ""}`}
@@ -311,7 +311,7 @@ export default function PrintSettings({
               type="button"
               disabled={saveCtx.isSaving}
               onClick={() => void saveCtx.triggerSave()}
-              className="flex items-center gap-1.5 text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-bold text-white bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 disabled:opacity-60 px-3.5 py-1.5 rounded-lg shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition-all cursor-pointer"
             >
               {saveCtx.isSaving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -342,7 +342,7 @@ export default function PrintSettings({
             showToast(`Printing: ${next ? "ON" : "OFF"}`);
           }}
           className={`relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none cursor-pointer ${
-            config.enablePrinting ? "bg-purple-600" : "bg-zinc-700"
+            config.enablePrinting ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" : "bg-zinc-700"
           }`}
         >
           <div
@@ -422,7 +422,7 @@ export default function PrintSettings({
                       setPrintedCount(0);
                       showToast("Counter cetak event di-reset ke 0", "info");
                     }}
-                    className="text-[10px] font-bold text-purple-300 hover:text-white px-2 py-1 rounded bg-white/5 hover:bg-white/10 cursor-pointer"
+                    className="text-[10px] font-bold text-[#d8b4fe] hover:text-white px-2 py-1 rounded bg-white/5 hover:bg-white/10 cursor-pointer"
                   >
                     Reset Counter
                   </button>
@@ -449,7 +449,7 @@ export default function PrintSettings({
                     sharpening: e.target.value as PrintSharpeningLevel,
                   })
                 }
-                className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500"
+                className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#a753d8]"
               >
                 {(["None", "Low", "Medium", "High"] as const).map((s) => (
                   <option key={s} value={s}>
@@ -470,13 +470,16 @@ export default function PrintSettings({
                 key={tab}
                 type="button"
                 onClick={() => setActiveTab(tab)}
-                className={`flex-1 py-4 text-xs font-black uppercase tracking-widest transition-all cursor-pointer ${
+                className={`relative flex-1 py-4 text-xs font-black uppercase tracking-widest transition-all cursor-pointer ${
                   activeTab === tab
-                    ? "text-white bg-white/5 border-b-2 border-purple-500"
+                    ? "text-white bg-white/5"
                     : "text-zinc-500 hover:text-zinc-300"
                 }`}
               >
                 {tab} printer
+                {activeTab === tab && (
+                  <span className="absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" />
+                )}
               </button>
             ))}
           </div>
@@ -517,13 +520,13 @@ export default function PrintSettings({
               {/* ORIENTATION */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-black text-purple-400 tracking-widest uppercase">
+                  <label className="text-[10px] font-black text-[#d8b4fe] tracking-widest uppercase">
                     Hardware Orientation
                   </label>
                   <button
                     type="button"
                     onClick={() => setModals((prev) => ({ ...prev, props: true }))}
-                    className="flex items-center gap-1.5 text-[10px] font-black text-purple-300 bg-purple-500/10 px-3 py-1.5 rounded-lg border border-purple-500/20 hover:bg-purple-500/20 transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 text-[10px] font-black text-[#d8b4fe] bg-[#a753d8]/15 px-3 py-1.5 rounded-lg border border-[#a753d8]/30 hover:bg-[#a753d8]/25 transition-all cursor-pointer"
                   >
                     <SlidersHorizontal className="w-3 h-3" />
                     PRINTER SETTING
@@ -538,7 +541,7 @@ export default function PrintSettings({
                         onClick={() => updatePrinter("orientation", o)}
                         className={`py-2.5 rounded-xl border text-[10px] font-black transition-all cursor-pointer ${
                           activeP.orientation === o
-                            ? "bg-purple-500/20 border-purple-500 text-purple-300 shadow-[inset_0_0_10px_rgba(168,85,247,0.1)]"
+                            ? "bg-gradient-to-r from-[#c654ab]/20 via-[#a753d8]/20 to-[#8d52fd]/20 border-[#a753d8] text-white"
                             : "bg-white/5 border-transparent text-zinc-500 hover:text-zinc-300"
                         }`}
                       >
@@ -552,7 +555,7 @@ export default function PrintSettings({
               {/* FINE TUNING */}
               <div className="space-y-4 pt-2 border-t border-white/5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-black text-purple-400 tracking-widest uppercase">
+                  <label className="text-[10px] font-black text-[#d8b4fe] tracking-widest uppercase">
                     Color &amp; Layout Fine-Tuning
                   </label>
                   <button
@@ -564,7 +567,7 @@ export default function PrintSettings({
                       )
                     }
                     className={`relative w-10 h-5 rounded-full transition-colors duration-200 cursor-pointer ${
-                      activeP.fineTuningEnabled ? "bg-purple-600" : "bg-zinc-700"
+                      activeP.fineTuningEnabled ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" : "bg-zinc-700"
                     }`}
                   >
                     <div
@@ -655,7 +658,7 @@ export default function PrintSettings({
           <div className="bg-[#141129] border border-white/10 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl">
             <div className="flex justify-between items-center border-b border-white/5 pb-4">
               <div className="flex items-center gap-2">
-                <Settings2 className="w-5 h-5 text-purple-400" />
+                <Settings2 className="w-5 h-5 text-[#d8b4fe]" />
                 <h3 className="text-base font-black text-white uppercase">
                   Configure {activeTab} Printer
                 </h3>
@@ -679,7 +682,7 @@ export default function PrintSettings({
                     type="button"
                     disabled={isScanningPrinters}
                     onClick={() => void scanPrinters(true)}
-                    className="text-[11px] font-bold text-purple-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                    className="text-[11px] font-bold text-[#d8b4fe] hover:text-white flex items-center gap-1 cursor-pointer"
                   >
                     <RefreshCw
                       className={`w-3 h-3 ${isScanningPrinters ? "animate-spin" : ""}`}
@@ -700,7 +703,7 @@ export default function PrintSettings({
                         setCustomPrinterInput(e.target.value);
                       }
                     }}
-                    className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-purple-500"
+                    className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#a753d8]"
                   >
                     {detectedPrinters.map((printer) => (
                       <option key={printer.name} value={printer.name}>
@@ -726,7 +729,7 @@ export default function PrintSettings({
                   value={customPrinterInput}
                   onChange={(e) => setCustomPrinterInput(e.target.value)}
                   placeholder="Contoh: EPSON L360 Series / HiTi P525L"
-                  className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#a753d8]"
                 />
               </div>
 
@@ -738,7 +741,7 @@ export default function PrintSettings({
                   <select
                     value={activeP.paper}
                     onChange={(e) => updatePrinter("paper", e.target.value)}
-                    className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500"
+                    className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#a753d8]"
                   >
                     {paperOptions.map((paper) => (
                       <option key={paper} value={paper}>
@@ -754,7 +757,7 @@ export default function PrintSettings({
                   <select
                     value={activeP.finish}
                     onChange={(e) => updatePrinter("finish", e.target.value)}
-                    className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500"
+                    className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#a753d8]"
                   >
                     {FINISH_PRESETS.map((finish) => (
                       <option key={finish} value={finish}>
@@ -776,7 +779,7 @@ export default function PrintSettings({
                 setModals((prev) => ({ ...prev, config: false }));
                 showToast(`Printer ${activeTab} diperbarui`, "success");
               }}
-              className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-black rounded-xl text-sm cursor-pointer transition-colors"
+              className="w-full py-3 bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white font-black rounded-xl text-sm cursor-pointer transition-all shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
             >
               APPLY PRINTER
             </button>
@@ -790,7 +793,7 @@ export default function PrintSettings({
           <div className="bg-[#141129] border border-white/10 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl">
             <div className="flex justify-between items-center border-b border-white/5 pb-4">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-5 h-5 text-purple-400" />
+                <SlidersHorizontal className="w-5 h-5 text-[#d8b4fe]" />
                 <h3 className="text-base font-black text-white uppercase">
                   Printer Properties ({activeTab})
                 </h3>
@@ -824,7 +827,7 @@ export default function PrintSettings({
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-zinc-400">Status:</span>
-                  <span className="font-bold text-purple-300">{printerBadge.label}</span>
+                  <span className="font-bold text-[#d8b4fe]">{printerBadge.label}</span>
                 </div>
               </div>
 
@@ -835,7 +838,7 @@ export default function PrintSettings({
                 <select
                   value={activeP.paper}
                   onChange={(e) => updatePrinter("paper", e.target.value)}
-                  className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#a753d8]"
                 >
                   {paperOptions.map((paper) => (
                     <option key={paper} value={paper}>
@@ -852,7 +855,7 @@ export default function PrintSettings({
                 <select
                   value={activeP.finish}
                   onChange={(e) => updatePrinter("finish", e.target.value)}
-                  className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-[#0b091a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#a753d8]"
                 >
                   {FINISH_PRESETS.map((finish) => (
                     <option key={finish} value={finish}>
@@ -866,7 +869,7 @@ export default function PrintSettings({
             <button
               type="button"
               onClick={() => setModals((prev) => ({ ...prev, props: false }))}
-              className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-black rounded-xl text-sm cursor-pointer"
+              className="w-full py-3 bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white font-black rounded-xl text-sm cursor-pointer shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition-all"
             >
               DONE
             </button>
@@ -901,7 +904,7 @@ function ToggleRow({
           type="button"
           onClick={() => onChange(!active)}
           className={`relative w-11 h-6 rounded-full transition-all duration-200 cursor-pointer ${
-            active ? "bg-purple-600" : "bg-zinc-700"
+            active ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" : "bg-zinc-700"
           }`}
         >
           <div
@@ -955,7 +958,7 @@ function CounterInput({
           onChange={(e) =>
             onChange(Math.max(min, parseInt(e.target.value, 10) || min))
           }
-          className="w-16 h-8 bg-transparent border border-white/10 rounded-lg text-center text-xs font-bold text-white focus:outline-none focus:border-purple-500"
+          className="w-16 h-8 bg-transparent border border-white/10 rounded-lg text-center text-xs font-bold text-white focus:outline-none focus:border-[#a753d8]"
         />
         <button
           type="button"
@@ -987,7 +990,7 @@ function FineTuneRow({
       <div>
         <div className="text-[11px] font-bold text-white flex items-center gap-2">
           {label}{" "}
-          <span className="text-purple-400 font-black">{value.toFixed(1)}</span>
+          <span className="text-[#d8b4fe] font-black">{value.toFixed(1)}</span>
         </div>
         <p className="text-[9px] text-zinc-500 mt-0.5">{sub}</p>
       </div>

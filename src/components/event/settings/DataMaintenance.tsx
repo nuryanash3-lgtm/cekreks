@@ -698,7 +698,7 @@ export default function DataMaintenance({
         {/* Card 1: Data Management & Storage */}
         <div className="mt-5 p-6 border border-[#2a1f2b]/40 rounded-2xl bg-[#100d1a]/60">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-[#221c2e] border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0 mt-1">
+            <div className="w-12 h-12 rounded-xl bg-[#221c2e] border border-[#a753d8]/35 flex items-center justify-center text-[#d8b4fe] shrink-0 mt-1">
               <HardDrive className="w-6 h-6" />
             </div>
 
@@ -749,9 +749,9 @@ export default function DataMaintenance({
               type="button"
               disabled={isBulkDownloading}
               onClick={() => void handleBulkDownload()}
-              className="flex items-center gap-3 p-3.5 bg-[#121217] hover:bg-[#1c1c24] border border-[#24242f] hover:border-purple-500/40 rounded-xl text-left transition-all group cursor-pointer disabled:opacity-60"
+              className="flex items-center gap-3 p-3.5 bg-[#121217] hover:bg-[#1c1c24] border border-[#24242f] hover:border-[#a753d8]/45 rounded-xl text-left transition-all group cursor-pointer disabled:opacity-60"
             >
-              <div className="text-purple-400 group-hover:scale-110 transition-transform">
+              <div className="text-[#d8b4fe] group-hover:scale-110 transition-transform">
                 {isBulkDownloading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
@@ -810,7 +810,7 @@ export default function DataMaintenance({
               onClick={() => setIsShareModalOpen(true)}
               className="flex items-center justify-center gap-2.5 py-3.5 px-5 bg-[#202028] hover:bg-[#2a2a35] active:scale-[0.99] text-gray-200 border border-[#32323e] font-bold text-xs tracking-wider uppercase rounded-xl transition-all cursor-pointer"
             >
-              <Share2 className="w-4 h-4 text-purple-400" />
+              <Share2 className="w-4 h-4 text-[#d8b4fe]" />
               <span>SHARE DRIVE ACCESS</span>
             </button>
           </div>
@@ -872,7 +872,7 @@ export default function DataMaintenance({
                 onClick={handleToggleSecurityPin}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${
                   securityPinEnabled
-                    ? "bg-gradient-to-r from-[#8b35ff] to-[#7b2cbf] shadow-[0_0_12px_rgba(139,53,255,0.45)]"
+                    ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
                     : "bg-[#2a2738]"
                 }`}
               >
@@ -900,7 +900,7 @@ export default function DataMaintenance({
                   }}
                   placeholder="123456"
                   aria-label="Security Pin"
-                  className={`w-40 sm:w-44 bg-[#100c1f] border border-[#362c59] focus:border-purple-500 rounded-xl pl-3.5 pr-10 py-2 text-sm font-mono tracking-widest text-white placeholder-gray-500 outline-none transition-all ${
+                  className={`w-40 sm:w-44 bg-[#100c1f] border border-[#362c59] focus:border-[#a753d8] rounded-xl pl-3.5 pr-10 py-2 text-sm font-mono tracking-widest text-white placeholder-gray-500 outline-none transition-all ${
                     !securityPinEnabled ? "opacity-60" : ""
                   }`}
                 />
@@ -923,7 +923,7 @@ export default function DataMaintenance({
                   type="button"
                   disabled={isSavingSettings}
                   onClick={() => void saveCtx.triggerSave()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#8b35ff] to-[#7b2cbf] hover:opacity-90 disabled:opacity-60 text-white text-xs font-bold tracking-wider uppercase shadow-[0_0_14px_rgba(139,53,255,0.4)] transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 disabled:opacity-60 text-white text-xs font-bold tracking-wider uppercase shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition-all cursor-pointer"
                 >
                   {isSavingSettings ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1001,7 +1001,7 @@ export default function DataMaintenance({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search files, guest leads, concepts, session code..."
-                  className="w-full bg-[#1b1b22] border border-[#2b2b36] focus:border-purple-500 rounded-xl pl-10 pr-8 py-2 text-xs text-gray-200 placeholder-gray-500 outline-none transition-colors"
+                  className="w-full bg-[#1b1b22] border border-[#2b2b36] focus:border-[#a753d8] rounded-xl pl-10 pr-8 py-2 text-xs text-gray-200 placeholder-gray-500 outline-none transition-colors"
                 />
                 {searchQuery && (
                   <button
@@ -1021,7 +1021,7 @@ export default function DataMaintenance({
                   onClick={() => setIsShareModalOpen(true)}
                   className="flex items-center gap-1.5 px-3 py-2 bg-[#1e1e26] hover:bg-[#282833] border border-[#2f2f3c] rounded-xl text-xs font-medium text-gray-200 transition-colors cursor-pointer"
                 >
-                  <Share2 className="w-3.5 h-3.5 text-purple-400" />
+                  <Share2 className="w-3.5 h-3.5 text-[#d8b4fe]" />
                   <span className="hidden sm:inline">Share Link</span>
                 </button>
 
@@ -1148,7 +1148,7 @@ export default function DataMaintenance({
                 <select
                   value={conceptFilter}
                   onChange={(e) => setConceptFilter(e.target.value)}
-                  className="bg-[#1b1b22] border border-[#2c2c38] text-gray-200 text-xs rounded-lg px-3 py-1.5 outline-none focus:border-purple-500 cursor-pointer"
+                  className="bg-[#1b1b22] border border-[#2c2c38] text-gray-200 text-xs rounded-lg px-3 py-1.5 outline-none focus:border-[#a753d8] cursor-pointer"
                 >
                   <option value="ALL">All Concepts</option>
                   {availableConcepts.map((concept) => (
@@ -1205,7 +1205,7 @@ export default function DataMaintenance({
               <div className="flex-1 overflow-y-auto p-4 sm:p-6">
                 {isLoading ? (
                   <div className="h-full min-h-[320px] flex flex-col items-center justify-center gap-3 text-gray-400">
-                    <Loader2 className="w-7 h-7 animate-spin text-purple-400" />
+                    <Loader2 className="w-7 h-7 animate-spin text-[#d8b4fe]" />
                     <span className="text-xs font-medium">
                       Memuat data event dari database...
                     </span>
@@ -1269,7 +1269,7 @@ export default function DataMaintenance({
                                     }}
                                     className={`hover:bg-[#1e1e28] cursor-pointer ${
                                       linkedFile && linkedFile.id === selectedFileId
-                                        ? "bg-purple-500/15"
+                                        ? "bg-[#a753d8]/15"
                                         : ""
                                     }`}
                                   >
@@ -1283,7 +1283,7 @@ export default function DataMaintenance({
                                       {sessionItem.guestEmail || "—"}
                                     </td>
                                     <td className="py-3 px-3">
-                                      <span className="px-2 py-0.5 bg-[#252532] rounded text-[11px] font-semibold text-purple-300">
+                                      <span className="px-2 py-0.5 bg-[#252532] rounded text-[11px] font-semibold text-[#d8b4fe]">
                                         {sessionItem.concept}
                                       </span>
                                     </td>
@@ -1298,7 +1298,7 @@ export default function DataMaintenance({
                                             e.stopPropagation();
                                             setPreviewFile(linkedFile);
                                           }}
-                                          className="text-xs text-purple-400 hover:underline font-medium cursor-pointer"
+                                          className="text-xs text-[#d8b4fe] hover:underline font-medium cursor-pointer"
                                         >
                                           View Photo ({sessionItem.mediaCount})
                                         </button>
@@ -1370,7 +1370,7 @@ export default function DataMaintenance({
                                 onClick={() => setSelectedFileId(file.id)}
                                 className={`cursor-pointer transition-colors ${
                                   isSelected
-                                    ? "bg-purple-500/15"
+                                    ? "bg-[#a753d8]/15"
                                     : "hover:bg-[#1e1e27]"
                                 }`}
                               >
@@ -1797,7 +1797,7 @@ export default function DataMaintenance({
           <div className="max-w-3xl w-full bg-[#16161d] border border-[#2d2d3a] rounded-2xl overflow-hidden shadow-2xl">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#262632]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="px-2 py-0.5 bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded text-[10px] font-bold uppercase">
+                <span className="px-2 py-0.5 bg-[#a753d8]/20 text-[#d8b4fe] border border-[#a753d8]/35 rounded text-[10px] font-bold uppercase">
                   {previewFile.type}
                 </span>
                 <span className="text-xs font-mono text-gray-200 truncate">
@@ -1871,7 +1871,7 @@ export default function DataMaintenance({
           <div className="w-full max-w-md bg-[#16161d] border border-[#2c2c38] rounded-2xl p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-lg bg-[#a753d8]/15 text-[#d8b4fe] flex items-center justify-center">
                   <Share2 className="w-5 h-5" />
                 </div>
                 <div>
@@ -1902,7 +1902,7 @@ export default function DataMaintenance({
                     type="button"
                     disabled={isRegeneratingLink || !eventCode}
                     onClick={() => void handleRegenerateShareToken()}
-                    className="text-[11px] text-purple-400 hover:text-purple-300 font-medium flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    className="text-[11px] text-[#d8b4fe] hover:text-white font-medium flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`w-3 h-3 ${isRegeneratingLink ? "animate-spin" : ""}`}
@@ -1929,7 +1929,7 @@ export default function DataMaintenance({
                         "success"
                       );
                     }}
-                    className="px-3.5 py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shrink-0"
+                    className="px-3.5 py-2.5 bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition-all cursor-pointer shrink-0"
                   >
                     Copy
                   </button>
@@ -1948,7 +1948,7 @@ export default function DataMaintenance({
                     onChange={(e) =>
                       void updateDriveShareSetting({ enabled: e.target.checked })
                     }
-                    className="accent-purple-500 w-4 h-4 cursor-pointer"
+                    className="accent-[#a753d8] w-4 h-4 cursor-pointer"
                   />
                 </label>
 
@@ -1965,7 +1965,7 @@ export default function DataMaintenance({
                         allowBulkZip: e.target.checked,
                       })
                     }
-                    className="accent-purple-500 w-4 h-4 cursor-pointer"
+                    className="accent-[#a753d8] w-4 h-4 cursor-pointer"
                   />
                 </label>
 
@@ -1982,7 +1982,7 @@ export default function DataMaintenance({
                         showOriginalCaptures: e.target.checked,
                       })
                     }
-                    className="accent-purple-500 w-4 h-4 cursor-pointer"
+                    className="accent-[#a753d8] w-4 h-4 cursor-pointer"
                   />
                 </label>
 
@@ -1999,7 +1999,7 @@ export default function DataMaintenance({
                         hideGuestLeads: e.target.checked,
                       })
                     }
-                    className="accent-purple-500 w-4 h-4 cursor-pointer"
+                    className="accent-[#a753d8] w-4 h-4 cursor-pointer"
                   />
                 </label>
               </div>
@@ -2011,7 +2011,7 @@ export default function DataMaintenance({
                   href={shareUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-4 py-2 bg-[#20202b] hover:bg-[#2a2a38] text-purple-300 text-xs font-semibold rounded-xl flex items-center gap-1.5"
+                  className="px-4 py-2 bg-[#20202b] hover:bg-[#2a2a38] text-[#d8b4fe] text-xs font-semibold rounded-xl flex items-center gap-1.5"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>Open Drive</span>

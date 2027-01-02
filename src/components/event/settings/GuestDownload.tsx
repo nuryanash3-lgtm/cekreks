@@ -169,7 +169,7 @@ export default function GuestDownload({
   };
 
   const activePillClass =
-    "bg-[#8b35ff]/25 border-purple-500 text-white shadow-[0_0_12px_rgba(139,53,255,0.35)]";
+    "bg-gradient-to-r from-[#c654ab]/20 via-[#a753d8]/20 to-[#8d52fd]/20 border-[#a753d8] text-white shadow-[0_2px_8px_rgba(141,82,253,0.14)]";
   const inactivePillClass =
     "bg-[#130d22] border-white/10 text-zinc-300 hover:border-white/30 hover:text-white";
 
@@ -178,9 +178,9 @@ export default function GuestDownload({
       {/* Format Info Modal */}
       {formatModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="bg-[#13131a] border border-purple-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+          <div className="bg-[#13131a] border border-[#a753d8]/40 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2 text-purple-400">
+              <div className="flex items-center gap-2 text-[#d8b4fe]">
                 <Info className="w-5 h-5" />
                 <h3 className="text-sm tracking-wider uppercase font-bold">
                   File Name Pattern Variables
@@ -205,7 +205,7 @@ export default function GuestDownload({
                   key={v.tag}
                   type="button"
                   onClick={() => insertVariable(v.tag)}
-                  className="text-left px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-purple-500 text-xs font-mono text-purple-300 cursor-pointer"
+                  className="text-left px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-[#a753d8] text-xs font-mono text-[#d8b4fe] cursor-pointer"
                 >
                   {v.tag}
                   <span className="block text-[10px] [font-family:Arial,Helvetica,sans-serif] text-zinc-500">
@@ -218,7 +218,7 @@ export default function GuestDownload({
               <button
                 type="button"
                 onClick={() => setFormatModalOpen(false)}
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                className="px-4 py-2 bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white text-xs font-semibold rounded-lg cursor-pointer"
               >
                 Selesai
               </button>
@@ -254,7 +254,7 @@ export default function GuestDownload({
             <div className="bg-[#0b061a] border border-white/10 rounded-xl p-3.5 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-zinc-400">URL Pengaturan:</span>
-                <code className="text-purple-300 bg-purple-950/50 px-2 py-0.5 rounded">
+                <code className="text-[#d8b4fe] bg-[#a753d8]/15 px-2 py-0.5 rounded">
                   chrome://settings/downloads
                 </code>
               </div>
@@ -294,7 +294,7 @@ export default function GuestDownload({
         <button
           type="button"
           onClick={resetToDefaults}
-          className="text-xs text-zinc-400 hover:text-purple-300 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 cursor-pointer shrink-0"
+          className="text-xs text-zinc-400 hover:text-[#d8b4fe] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 cursor-pointer shrink-0"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span>Reset</span>
@@ -306,7 +306,7 @@ export default function GuestDownload({
       {/* ================================================================= */}
       <div className="space-y-6">
         <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-full border-2 border-purple-500 flex items-center justify-center text-purple-400 shadow-[0_0_10px_rgba(168,85,247,0.35)]">
+          <div className="w-6 h-6 rounded-full border-2 border-[#a753d8] flex items-center justify-center text-[#d8b4fe]">
             <Check className="w-3.5 h-3.5 stroke-[3]" />
           </div>
           <h2 className="text-sm font-bold tracking-wider uppercase text-white">
@@ -322,7 +322,7 @@ export default function GuestDownload({
                 type="button"
                 onClick={() => fileInputImageRef.current?.click()}
                 title="Klik untuk ganti background image"
-                className="w-9 h-9 rounded-lg bg-purple-950/60 border border-purple-500/40 flex items-center justify-center text-purple-400 hover:bg-purple-600 hover:text-white transition-all cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-lg bg-[#a753d8]/15 border border-[#a753d8]/40 flex items-center justify-center text-[#d8b4fe] hover:bg-gradient-to-r hover:from-[#c654ab] hover:via-[#a753d8] hover:to-[#8d52fd] hover:text-white transition-all cursor-pointer shrink-0"
               >
                 <ImagePlus className="w-4 h-4" />
               </button>
@@ -345,7 +345,7 @@ export default function GuestDownload({
           {/* Background Dimmer Overlay */}
           <div className="space-y-2 pt-1">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold tracking-wider text-purple-400 uppercase">
+              <span className="text-[11px] font-semibold tracking-wider text-[#d8b4fe] uppercase">
                 BACKGROUND DIMMER OVERLAY
               </span>
               <span className="text-xs font-bold text-white">
@@ -474,12 +474,12 @@ export default function GuestDownload({
           </div>
 
           {/* Regenerate Button */}
-          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-[#a753d8]/45 rounded-xl p-3.5 cursor-pointer transition-colors">
             <input
               type="checkbox"
               checked={config.showRegenerateBtn}
               onChange={(e) => update({ showRegenerateBtn: e.target.checked })}
-              className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+              className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
             />
             <span className="text-xs font-bold tracking-wider text-white uppercase">
               REGENERATE BUTTON
@@ -508,18 +508,18 @@ export default function GuestDownload({
                     ),
                   })
                 }
-                className="w-full bg-[#0b061a] border border-white/10 focus:border-purple-500 focus:outline-none rounded-lg px-3.5 py-2.5 text-sm font-semibold text-white"
+                className="w-full bg-[#0b061a] border border-white/10 focus:border-[#a753d8] focus:outline-none rounded-lg px-3.5 py-2.5 text-sm font-semibold text-white"
               />
             </div>
           )}
 
           {/* Print Button */}
-          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-[#a753d8]/45 rounded-xl p-3.5 cursor-pointer transition-colors">
             <input
               type="checkbox"
               checked={config.showPrintBtn}
               onChange={(e) => update({ showPrintBtn: e.target.checked })}
-              className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+              className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
             />
             <span className="text-xs font-bold tracking-wider text-white uppercase">
               PRINT BUTTON
@@ -535,7 +535,7 @@ export default function GuestDownload({
                   onChange={(e) =>
                     update({ printOriginalPhoto: e.target.checked })
                   }
-                  className="w-4 h-4 rounded accent-purple-600 mt-0.5 cursor-pointer"
+                  className="w-4 h-4 rounded accent-[#a753d8] mt-0.5 cursor-pointer"
                 />
                 <div>
                   <span className="block text-xs font-bold tracking-wider text-white uppercase">
@@ -557,7 +557,7 @@ export default function GuestDownload({
                     onChange={(e) =>
                       update({ autoReturnAfterPrint: e.target.checked })
                     }
-                    className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+                    className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
                   />
                   <span className="text-xs font-bold tracking-wider text-white uppercase">
                     AUTO RETURN AFTER PRINT
@@ -568,12 +568,12 @@ export default function GuestDownload({
           )}
 
           {/* Generate Video Button */}
-          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-[#a753d8]/45 rounded-xl p-3.5 cursor-pointer transition-colors">
             <input
               type="checkbox"
               checked={config.showVideoBtn}
               onChange={(e) => update({ showVideoBtn: e.target.checked })}
-              className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+              className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
             />
             <span className="text-xs font-bold tracking-wider text-white uppercase">
               GENERATE VIDEO BUTTON
@@ -581,12 +581,12 @@ export default function GuestDownload({
           </label>
 
           {/* Original Image Button */}
-          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-[#a753d8]/45 rounded-xl p-3.5 cursor-pointer transition-colors">
             <input
               type="checkbox"
               checked={config.showOriginalBtn}
               onChange={(e) => update({ showOriginalBtn: e.target.checked })}
-              className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+              className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
             />
             <span className="text-xs font-bold tracking-wider text-white uppercase">
               ORIGINAL IMAGE BUTTON
@@ -594,12 +594,12 @@ export default function GuestDownload({
           </label>
 
           {/* Download Button */}
-          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-[#a753d8]/45 rounded-xl p-3.5 cursor-pointer transition-colors">
             <input
               type="checkbox"
               checked={config.showDownloadBtn}
               onChange={(e) => update({ showDownloadBtn: e.target.checked })}
-              className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+              className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
             />
             <span className="text-xs font-bold tracking-wider text-white uppercase">
               DOWNLOAD BUTTON
@@ -607,12 +607,12 @@ export default function GuestDownload({
           </label>
 
           {/* Share Button */}
-          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-[#a753d8]/45 rounded-xl p-3.5 cursor-pointer transition-colors">
             <input
               type="checkbox"
               checked={config.showShareBtn}
               onChange={(e) => update({ showShareBtn: e.target.checked })}
-              className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+              className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
             />
             <span className="text-xs font-bold tracking-wider text-white uppercase">
               SHARE BUTTON
@@ -620,12 +620,12 @@ export default function GuestDownload({
           </label>
 
           {/* QR Code */}
-          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-[#a753d8]/45 rounded-xl p-3.5 cursor-pointer transition-colors">
             <input
               type="checkbox"
               checked={config.showQrCode}
               onChange={(e) => update({ showQrCode: e.target.checked })}
-              className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+              className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
             />
             <span className="text-xs font-bold tracking-wider text-white uppercase">
               QR CODE
@@ -639,12 +639,12 @@ export default function GuestDownload({
             Auto Process Settings
           </h3>
 
-          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-purple-500/40 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <label className="flex items-center gap-3.5 bg-[#130d22] border border-white/10 hover:border-[#a753d8]/45 rounded-xl p-3.5 cursor-pointer transition-colors">
             <input
               type="checkbox"
               checked={config.autoSaveToPc}
               onChange={(e) => update({ autoSaveToPc: e.target.checked })}
-              className="w-4 h-4 rounded accent-purple-600 cursor-pointer"
+              className="w-4 h-4 rounded accent-[#a753d8] cursor-pointer"
             />
             <span className="text-xs font-bold tracking-wider text-white uppercase">
               AUTO SAVE IMAGE TO PC
@@ -665,7 +665,7 @@ export default function GuestDownload({
               onChange={(e) =>
                 update({ autoSaveFormat: e.target.value as AutoSaveFormat })
               }
-              className="bg-[#0b061a] border border-white/15 hover:border-purple-500 rounded-lg px-3.5 py-1.5 text-xs font-bold text-white focus:outline-none cursor-pointer"
+              className="bg-[#0b061a] border border-white/15 hover:border-[#a753d8] rounded-lg px-3.5 py-1.5 text-xs font-bold text-white focus:outline-none cursor-pointer"
             >
               <option value="JPG">JPG</option>
               <option value="PNG">PNG</option>
@@ -688,7 +688,7 @@ export default function GuestDownload({
       {/* SECTION B: GUEST QR DOWNLOAD PAGE & BACKGROUND TEMPLATES          */}
       {/* ================================================================= */}
       <div className="space-y-5 pt-4 border-t border-white/10">
-        <h2 className="text-xs font-bold tracking-wider uppercase text-purple-300">
+        <h2 className="text-xs font-bold tracking-wider uppercase text-[#d8b4fe]">
           GUEST QR PAGE &amp; BACKGROUND TEMPLATES
         </h2>
 
@@ -712,7 +712,7 @@ export default function GuestDownload({
                 }
                 className={`h-12 rounded-lg border transition cursor-pointer relative overflow-hidden ${tpl.id} ${
                   !config.customBgUrl && config.bgClass === tpl.id
-                    ? "border-purple-500 shadow-[0_0_12px_rgba(168,85,247,0.45)]"
+                    ? "border-[#a753d8] ring-2 ring-[#a753d8]/40"
                     : "border-white/10"
                 }`}
               >
@@ -783,7 +783,7 @@ export default function GuestDownload({
             type="text"
             value={config.headerText}
             onChange={(e) => update({ headerText: e.target.value })}
-            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-purple-500 outline-none"
+            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-[#a753d8] outline-none"
           />
         </div>
 
@@ -796,7 +796,7 @@ export default function GuestDownload({
             type="text"
             value={config.subText}
             onChange={(e) => update({ subText: e.target.value })}
-            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-purple-500 outline-none"
+            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-[#a753d8] outline-none"
           />
         </div>
 
@@ -807,7 +807,7 @@ export default function GuestDownload({
               type="checkbox"
               checked={config.welcomeEnabled}
               onChange={(e) => update({ welcomeEnabled: e.target.checked })}
-              className="w-4 h-4 rounded accent-purple-600 mt-0.5 cursor-pointer"
+              className="w-4 h-4 rounded accent-[#a753d8] mt-0.5 cursor-pointer"
             />
             <div>
               <label className="text-xs font-semibold text-white cursor-pointer">
@@ -825,13 +825,13 @@ export default function GuestDownload({
                 rows={2}
                 value={config.popupMessage}
                 onChange={(e) => update({ popupMessage: e.target.value })}
-                className="w-full bg-[#0b061a] border border-white/10 rounded-xl p-3 text-xs text-white focus:border-purple-500 outline-none"
+                className="w-full bg-[#0b061a] border border-white/10 rounded-xl p-3 text-xs text-white focus:border-[#a753d8] outline-none"
               />
               <input
                 type="text"
                 value={config.popupButtonText}
                 onChange={(e) => update({ popupButtonText: e.target.value })}
-                className="w-full bg-[#0b061a] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:border-purple-500 outline-none"
+                className="w-full bg-[#0b061a] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:border-[#a753d8] outline-none"
               />
             </div>
           )}
@@ -846,7 +846,7 @@ export default function GuestDownload({
             <button
               type="button"
               onClick={() => setFormatModalOpen(true)}
-              className="text-xs text-purple-400 hover:underline cursor-pointer"
+              className="text-xs text-[#d8b4fe] hover:underline cursor-pointer"
             >
               Format Info
             </button>
@@ -856,7 +856,7 @@ export default function GuestDownload({
             value={config.filePattern}
             onChange={(e) => update({ filePattern: e.target.value })}
             placeholder="e.g. [EventName]_[Nama]"
-            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-purple-500 outline-none"
+            className="w-full bg-[#130d22] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-[#a753d8] outline-none"
           />
         </div>
 
@@ -876,7 +876,7 @@ export default function GuestDownload({
               update({ originalPhotoEnabled: !config.originalPhotoEnabled })
             }
             className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer ${
-              config.originalPhotoEnabled ? "bg-purple-600" : "bg-zinc-700"
+              config.originalPhotoEnabled ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]" : "bg-zinc-700"
             }`}
           >
             <span
@@ -893,13 +893,13 @@ export default function GuestDownload({
             type="text"
             value={config.dlPhotoText}
             onChange={(e) => update({ dlPhotoText: e.target.value })}
-            className="bg-[#130d22] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:border-purple-500 outline-none"
+            className="bg-[#130d22] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:border-[#a753d8] outline-none"
           />
           <input
             type="text"
             value={config.dlVideoText}
             onChange={(e) => update({ dlVideoText: e.target.value })}
-            className="bg-[#130d22] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:border-purple-500 outline-none"
+            className="bg-[#130d22] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:border-[#a753d8] outline-none"
           />
         </div>
 
@@ -910,7 +910,7 @@ export default function GuestDownload({
             onClick={() => update({ layoutStyle: "neon" })}
             className={`py-2.5 rounded-xl text-xs font-bold cursor-pointer ${
               config.layoutStyle === "neon"
-                ? "bg-purple-600 text-white"
+                ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
                 : "bg-white/5 text-zinc-400"
             }`}
           >
@@ -921,7 +921,7 @@ export default function GuestDownload({
             onClick={() => update({ layoutStyle: "minimal" })}
             className={`py-2.5 rounded-xl text-xs font-bold cursor-pointer ${
               config.layoutStyle === "minimal"
-                ? "bg-purple-600 text-white"
+                ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
                 : "bg-white/5 text-zinc-400"
             }`}
           >
@@ -941,7 +941,7 @@ export default function GuestDownload({
             showToast("Pengaturan Guest Download diperbarui!");
           }
         }}
-        className="w-full py-3 rounded-xl bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] hover:opacity-95 disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider shadow-[0_0_20px_rgba(157,78,221,0.35)] flex items-center justify-center gap-2 cursor-pointer"
+        className="w-full py-3 rounded-xl bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider shadow-[0_2px_8px_rgba(141,82,253,0.14)] flex items-center justify-center gap-2 cursor-pointer"
       >
         {saveCtx?.isSaving ? (
           <Loader2 className="w-4 h-4 animate-spin" />

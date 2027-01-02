@@ -833,7 +833,7 @@ export default function InteractiveFlowPage() {
         >
           {/* Loading / Error Banner */}
           {isLoadingFlow && (
-            <div className="absolute top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 rounded-full bg-[#18181f]/95 border border-purple-500/40 text-xs text-purple-200 shadow-lg">
+            <div className="absolute top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 rounded-full bg-[#18181f]/95 border border-[#a753d8]/40 text-xs text-[#d8b4fe] shadow-lg">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               <span>Memuat Interactive Flow...</span>
             </div>
@@ -852,7 +852,7 @@ export default function InteractiveFlowPage() {
             className="absolute top-5 left-5 z-20 w-64 bg-[#1c1c21]/95 backdrop-blur-md border border-white/10 rounded-2xl p-4 shadow-2xl"
           >
             <div className="flex items-center gap-2 mb-3">
-              <Settings className="w-4 h-4 text-purple-400" />
+              <Settings className="w-4 h-4 text-[#a753d8]" />
               <span className="text-xs font-bold tracking-wider text-white">
                 INTERACTIVE FLOW
               </span>
@@ -880,9 +880,9 @@ export default function InteractiveFlowPage() {
             <button
               type="button"
               onClick={() => setIsAddMenuOpen((prev) => !prev)}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#27272d] hover:bg-[#32323a] border border-white/10 hover:border-purple-500/50 text-white text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-inner"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#27272d] hover:bg-[#32323a] border border-white/10 hover:border-[#a753d8]/50 text-white text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-inner"
             >
-              <Plus className="w-4 h-4 text-purple-400" />
+              <Plus className="w-4 h-4 text-[#d8b4fe]" />
               <span>ADD NODE</span>
             </button>
 
@@ -895,7 +895,7 @@ export default function InteractiveFlowPage() {
                       key={item.type}
                       type="button"
                       onClick={() => handleAddNode(item)}
-                      className="w-full px-4 py-3 flex items-center gap-3 hover:bg-purple-600/20 text-left transition-colors group cursor-pointer"
+                      className="w-full px-4 py-3 flex items-center gap-3 hover:bg-[#a753d8]/15 text-left transition-colors group cursor-pointer"
                     >
                       <IconComponent
                         className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110"
@@ -929,7 +929,7 @@ export default function InteractiveFlowPage() {
             className="hidden lg:flex flex-col items-center absolute top-5 right-5 z-20 pointer-events-auto"
           >
             <div
-              className={`relative rounded-2xl border-2 border-purple-500/40 bg-[#0d0d12] overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-all duration-300 flex flex-col items-center justify-center ${
+              className={`relative rounded-2xl border-2 border-[#a753d8]/45 bg-[#0d0d12] overflow-hidden shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-all duration-300 flex flex-col items-center justify-center ${
                 previewOrientation === 'PORTRAIT'
                   ? 'w-[210px] h-[360px]'
                   : 'w-[320px] h-[200px]'
@@ -959,7 +959,7 @@ export default function InteractiveFlowPage() {
                 onClick={() => setPreviewOrientation('PORTRAIT')}
                 className={`px-2.5 py-1 rounded-full text-[9px] font-bold tracking-wider transition-all cursor-pointer ${
                   previewOrientation === 'PORTRAIT'
-                    ? 'bg-purple-600 text-white shadow'
+                    ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-sm'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
@@ -970,7 +970,7 @@ export default function InteractiveFlowPage() {
                 onClick={() => setPreviewOrientation('LANDSCAPE')}
                 className={`px-2.5 py-1 rounded-full text-[9px] font-bold tracking-wider transition-all cursor-pointer ${
                   previewOrientation === 'LANDSCAPE'
-                    ? 'bg-purple-600 text-white shadow'
+                    ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-sm'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
@@ -1020,7 +1020,7 @@ export default function InteractiveFlowPage() {
               title={isLocked ? 'Unlock Canvas' : 'Lock Canvas'}
               className={`p-2.5 transition-colors cursor-pointer ${
                 isLocked
-                  ? 'bg-purple-600/30 text-purple-400'
+                  ? 'bg-[#a753d8]/25 text-[#d8b4fe]'
                   : 'hover:bg-white/10 text-zinc-300 hover:text-white'
               }`}
             >
@@ -1037,8 +1037,13 @@ export default function InteractiveFlowPage() {
           >
             <svg className="w-[4000px] h-[4000px] absolute top-0 left-0 pointer-events-none overflow-visible">
               <defs>
+                <linearGradient id="brandCableGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#c654ab" />
+                  <stop offset="50%" stopColor="#a753d8" />
+                  <stop offset="100%" stopColor="#8d52fd" />
+                </linearGradient>
                 <filter id="cableGlow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feGaussianBlur stdDeviation="3" result="blur" />
+                  <feGaussianBlur stdDeviation="2.5" result="blur" />
                   <feComposite in="SourceGraphic" in2="blur" operator="over" />
                 </filter>
               </defs>
@@ -1065,7 +1070,7 @@ export default function InteractiveFlowPage() {
                     <path
                       d={pathData}
                       fill="none"
-                      stroke="#d946ef"
+                      stroke="url(#brandCableGrad)"
                       strokeWidth="4"
                       strokeLinecap="round"
                       filter="url(#cableGlow)"
@@ -1094,7 +1099,7 @@ export default function InteractiveFlowPage() {
                     <path
                       d={pathData}
                       fill="none"
-                      stroke="#a855f7"
+                      stroke="#a753d8"
                       strokeWidth="3.5"
                       strokeDasharray="6 6"
                     />
@@ -1240,7 +1245,7 @@ export default function InteractiveFlowPage() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold tracking-wider text-purple-400 uppercase">
+                    <span className="text-[10px] font-bold tracking-wider text-[#d8b4fe] uppercase">
                       RINGKASAN KONFIGURASI (READ-ONLY)
                     </span>
                     <span className="text-[9px] px-2 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-400">
@@ -1253,7 +1258,7 @@ export default function InteractiveFlowPage() {
                 {settingsTargetHref && (
                   <Link
                     href={settingsTargetHref}
-                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] hover:opacity-95 text-white text-[11px] font-bold tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(157,78,221,0.35)] transition"
+                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white text-[11px] font-bold tracking-wider flex items-center justify-center gap-2 shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition"
                   >
                     <span>{selectedLinkInfo.label}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -1267,7 +1272,7 @@ export default function InteractiveFlowPage() {
             </>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-zinc-500">
-              <Sliders className="w-10 h-10 mb-3 text-purple-500/40" />
+              <Sliders className="w-10 h-10 mb-3 text-[#a753d8]/45" />
               <p className="text-xs font-bold tracking-wider text-zinc-300">
                 NO NODE SELECTED
               </p>

@@ -683,9 +683,9 @@ export function OverlayEditorRightSidebar({
             <span className="font-semibold text-zinc-100">Drop Shadow</span>
             <span
               className={
-                isShadowActive
-                  ? 'text-[10px] px-1.5 py-0.5 rounded bg-purple-600/30 text-purple-300 border border-purple-500/40'
-                  : 'text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400'
+                  isShadowActive
+                    ? 'text-[10px] px-1.5 py-0.5 rounded bg-[#a753d8]/25 text-[#d8b4fe] border border-[#a753d8]/40'
+                    : 'text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400'
               }
             >
               {isShadowActive ? 'On' : 'Off'}
@@ -707,7 +707,7 @@ export function OverlayEditorRightSidebar({
                   type="button"
                   onClick={onToggleDropShadow}
                   className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
-                    isShadowActive ? 'bg-purple-600' : 'bg-zinc-700'
+                    isShadowActive ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]' : 'bg-zinc-700'
                   }`}
                 >
                   <span
@@ -864,7 +864,7 @@ export function OverlayEditorRightSidebar({
               <button
                 type="button"
                 onClick={() => onAlignElement('top')}
-                className="p-2 rounded hover:bg-purple-600/20 hover:text-purple-400 flex items-center justify-center text-zinc-300 transition"
+                className="p-2 rounded hover:bg-[#a753d8]/15 hover:text-[#d8b4fe] flex items-center justify-center text-zinc-300 transition"
                 title="Align Top"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -876,7 +876,7 @@ export function OverlayEditorRightSidebar({
               <button
                 type="button"
                 onClick={() => onAlignElement('middle-v')}
-                className="p-2 rounded hover:bg-purple-600/20 hover:text-purple-400 flex items-center justify-center text-zinc-300 transition"
+                className="p-2 rounded hover:bg-[#a753d8]/15 hover:text-[#d8b4fe] flex items-center justify-center text-zinc-300 transition"
                 title="Align Vertical Middle"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -888,7 +888,7 @@ export function OverlayEditorRightSidebar({
               <button
                 type="button"
                 onClick={() => onAlignElement('bottom')}
-                className="p-2 rounded hover:bg-purple-600/20 hover:text-purple-400 flex items-center justify-center text-zinc-300 transition"
+                className="p-2 rounded hover:bg-[#a753d8]/15 hover:text-[#d8b4fe] flex items-center justify-center text-zinc-300 transition"
                 title="Align Bottom"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -900,7 +900,7 @@ export function OverlayEditorRightSidebar({
               <button
                 type="button"
                 onClick={() => onAlignElement('distribute-v')}
-                className="p-2 rounded hover:bg-purple-600/20 hover:text-purple-400 flex items-center justify-center text-zinc-300 transition"
+                className="p-2 rounded hover:bg-[#a753d8]/15 hover:text-[#d8b4fe] flex items-center justify-center text-zinc-300 transition"
                 title="Center Vertically on Canvas"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -915,7 +915,7 @@ export function OverlayEditorRightSidebar({
               <button
                 type="button"
                 onClick={() => onAlignElement('left')}
-                className="p-2 rounded hover:bg-purple-600/20 hover:text-purple-400 flex items-center justify-center text-zinc-300 transition"
+                className="p-2 rounded hover:bg-[#a753d8]/15 hover:text-[#d8b4fe] flex items-center justify-center text-zinc-300 transition"
                 title="Align Left"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -927,7 +927,7 @@ export function OverlayEditorRightSidebar({
               <button
                 type="button"
                 onClick={() => onAlignElement('center-h')}
-                className="p-2 rounded hover:bg-purple-600/20 hover:text-purple-400 flex items-center justify-center text-zinc-300 transition"
+                className="p-2 rounded hover:bg-[#a753d8]/15 hover:text-[#d8b4fe] flex items-center justify-center text-zinc-300 transition"
                 title="Align Horizontal Center"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -939,7 +939,7 @@ export function OverlayEditorRightSidebar({
               <button
                 type="button"
                 onClick={() => onAlignElement('right')}
-                className="p-2 rounded hover:bg-purple-600/20 hover:text-purple-400 flex items-center justify-center text-zinc-300 transition"
+                className="p-2 rounded hover:bg-[#a753d8]/15 hover:text-[#d8b4fe] flex items-center justify-center text-zinc-300 transition"
                 title="Align Right"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -951,7 +951,7 @@ export function OverlayEditorRightSidebar({
               <button
                 type="button"
                 onClick={() => onAlignElement('center-both')}
-                className="p-2 rounded hover:bg-purple-600/20 hover:text-purple-400 flex items-center justify-center text-zinc-300 transition"
+                className="p-2 rounded hover:bg-[#a753d8]/15 hover:text-[#d8b4fe] flex items-center justify-center text-zinc-300 transition"
                 title="Center Both (Canvas Center)"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
@@ -1000,7 +1000,7 @@ export function OverlayEditorRightSidebar({
                     }}
                     className={`flex items-center justify-between px-3 py-2 cursor-pointer transition ${
                       isSelected
-                        ? 'bg-purple-600 text-white shadow-inner'
+                        ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-inner'
                         : 'hover:bg-[#2d2d32] text-zinc-300'
                     }`}
                   >

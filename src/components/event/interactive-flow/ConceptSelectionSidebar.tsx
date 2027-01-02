@@ -169,7 +169,7 @@ export default function ConceptSelectionSidebar({
   };
 
   const activeNeonClass =
-    'border-purple-500 bg-purple-600/15 shadow-[0_0_16px_rgba(168,85,247,0.22)] text-white';
+    'border-[#a753d8] bg-gradient-to-r from-[#c654ab]/15 via-[#a753d8]/15 to-[#8d52fd]/15 shadow-[0_2px_8px_rgba(141,82,253,0.14)] text-white';
   const inactiveBoxClass =
     'border-zinc-800 bg-[#18181c] text-zinc-300 hover:border-zinc-600 hover:text-white';
 
@@ -228,7 +228,7 @@ export default function ConceptSelectionSidebar({
                 <span
                   className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
                     settings.autoRandom
-                      ? 'bg-purple-600/30 text-purple-300 border-purple-500/50'
+                      ? 'bg-[#a753d8]/20 text-[#d8b4fe] border-[#a753d8]/50'
                       : 'bg-zinc-800 text-zinc-400 border-zinc-700'
                   }`}
                 >
@@ -247,7 +247,7 @@ export default function ConceptSelectionSidebar({
             aria-checked={settings.autoRandom}
             onClick={() => update({ autoRandom: !settings.autoRandom })}
             className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-              settings.autoRandom ? 'bg-purple-600' : 'bg-zinc-700'
+              settings.autoRandom ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd]' : 'bg-zinc-700'
             }`}
           >
             <span
@@ -274,7 +274,7 @@ export default function ConceptSelectionSidebar({
             <span
               className={`w-4 h-4 rounded border flex items-center justify-center transition ${
                 settings.showFullscreen
-                  ? 'bg-purple-600 border-purple-500 text-white'
+                  ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] border-[#a753d8] text-white'
                   : 'bg-zinc-900 border-zinc-600 text-transparent'
               }`}
             >
@@ -295,7 +295,7 @@ export default function ConceptSelectionSidebar({
             <span
               className={`w-4 h-4 rounded border flex items-center justify-center transition ${
                 settings.showGallery
-                  ? 'bg-purple-600 border-purple-500 text-white'
+                  ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] border-[#a753d8] text-white'
                   : 'bg-zinc-900 border-zinc-600 text-transparent'
               }`}
             >
@@ -340,7 +340,7 @@ export default function ConceptSelectionSidebar({
                 </div>
               </div>
               <div className="py-2 px-2 bg-[#16161a] border-t border-zinc-800/80 flex items-center justify-center gap-1.5">
-                <LayoutGrid className="w-3 h-3 text-purple-400" />
+                <LayoutGrid className="w-3 h-3 text-[#d8b4fe]" />
                 <span className="text-[10px] font-extrabold tracking-wider uppercase text-white">
                   GRID LAYOUT
                 </span>
@@ -363,14 +363,14 @@ export default function ConceptSelectionSidebar({
               <div className="h-20 w-full bg-[#0d0d11] p-2 relative overflow-hidden flex items-center justify-center">
                 <div className="flex items-center justify-center gap-1.5 w-full">
                   <div className="w-7 h-11 rounded bg-zinc-800/80 border border-white/10 -rotate-6 opacity-60" />
-                  <div className="w-9 h-14 rounded-md bg-gradient-to-b from-purple-600/40 to-zinc-900 border-2 border-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.45)] z-10 flex flex-col justify-end p-1">
+                  <div className="w-9 h-14 rounded-md bg-gradient-to-b from-[#a753d8]/40 to-zinc-900 border-2 border-[#a753d8] z-10 flex flex-col justify-end p-1">
                     <div className="h-1 w-6 bg-white/80 rounded mx-auto" />
                   </div>
                   <div className="w-7 h-11 rounded bg-zinc-800/80 border border-white/10 rotate-6 opacity-60" />
                 </div>
               </div>
               <div className="py-2 px-2 bg-[#16161a] border-t border-zinc-800/80 flex items-center justify-center gap-1.5">
-                <GalleryHorizontal className="w-3 h-3 text-purple-400" />
+                <GalleryHorizontal className="w-3 h-3 text-[#d8b4fe]" />
                 <span className="text-[10px] font-extrabold tracking-wider uppercase text-white">
                   CAROUSEL
                 </span>
@@ -381,7 +381,7 @@ export default function ConceptSelectionSidebar({
 
         {/* 3B. GRID COLUMNS (2 TO 6 ACROSS) */}
         {settings.selectorStyle === 'grid' && (
-          <div className="space-y-2.5 p-3.5 rounded-xl bg-[#151519] border border-purple-500/30">
+          <div className="space-y-2.5 p-3.5 rounded-xl bg-[#151519] border border-[#a753d8]/35">
             <div className="flex items-center justify-between">
               <h3 className="text-[10px] font-bold tracking-wider uppercase text-zinc-300">
                 GRID COLUMNS (2 TO 6)
@@ -429,7 +429,7 @@ export default function ConceptSelectionSidebar({
           <div>
             <div className="flex items-center justify-between text-[10px] font-semibold mb-1">
               <span className="text-zinc-500">140px</span>
-              <span className="text-purple-400 font-bold">{settings.cardWidth}px</span>
+              <span className="text-[#d8b4fe] font-bold">{settings.cardWidth}px</span>
               <span className="text-zinc-500">420px</span>
             </div>
             <input
@@ -439,7 +439,7 @@ export default function ConceptSelectionSidebar({
               step={10}
               value={settings.cardWidth}
               onChange={(e) => update({ cardWidth: Number(e.target.value) })}
-              className="w-full accent-purple-500 cursor-pointer"
+              className="w-full accent-[#a753d8] cursor-pointer"
             />
           </div>
           <div className="grid grid-cols-4 gap-1.5">
@@ -460,7 +460,7 @@ export default function ConceptSelectionSidebar({
 
         {/* 5. CARD ASPECT RATIO */}
         <div className="space-y-2">
-          <h3 className="text-[10px] font-bold tracking-wider uppercase text-purple-400">
+          <h3 className="text-[10px] font-bold tracking-wider uppercase text-[#d8b4fe]">
             CARD ASPECT RATIO
           </h3>
           <div className="grid grid-cols-2 gap-1.5">
@@ -483,7 +483,7 @@ export default function ConceptSelectionSidebar({
 
         {/* 6. CARD CORNER ROUNDING */}
         <div className="space-y-2">
-          <h3 className="text-[10px] font-bold tracking-wider uppercase text-purple-400">
+          <h3 className="text-[10px] font-bold tracking-wider uppercase text-[#d8b4fe]">
             CARD CORNER ROUNDING
           </h3>
           <div className="grid grid-cols-4 gap-1.5">
@@ -568,12 +568,12 @@ export default function ConceptSelectionSidebar({
               type="button"
               disabled={isUploadingImage}
               onClick={() => imgInputRef.current?.click()}
-              className="w-full py-2.5 px-3 rounded-xl border border-dashed border-zinc-700 hover:border-purple-500 bg-[#18181c] hover:bg-purple-950/15 flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
+              className="w-full py-2.5 px-3 rounded-xl border border-dashed border-zinc-700 hover:border-[#a753d8] bg-[#18181c] hover:bg-[#a753d8]/10 flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
             >
               {isUploadingImage ? (
-                <Loader2 className="w-3.5 h-3.5 text-purple-400 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 text-[#d8b4fe] animate-spin" />
               ) : (
-                <Upload className="w-3.5 h-3.5 text-purple-400" />
+                <Upload className="w-3.5 h-3.5 text-[#d8b4fe]" />
               )}
               <span className="text-[11px] font-semibold text-zinc-200 truncate max-w-[210px]">
                 {isUploadingImage
@@ -601,12 +601,12 @@ export default function ConceptSelectionSidebar({
               type="button"
               disabled={isUploadingVideo}
               onClick={() => vidInputRef.current?.click()}
-              className="w-full py-2.5 px-3 rounded-xl border border-dashed border-zinc-700 hover:border-purple-500 bg-[#18181c] hover:bg-purple-950/15 flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
+              className="w-full py-2.5 px-3 rounded-xl border border-dashed border-zinc-700 hover:border-[#a753d8] bg-[#18181c] hover:bg-[#a753d8]/10 flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
             >
               {isUploadingVideo ? (
-                <Loader2 className="w-3.5 h-3.5 text-purple-400 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 text-[#d8b4fe] animate-spin" />
               ) : (
-                <Upload className="w-3.5 h-3.5 text-purple-400" />
+                <Upload className="w-3.5 h-3.5 text-[#d8b4fe]" />
               )}
               <span className="text-[11px] font-semibold text-zinc-200 truncate max-w-[210px]">
                 {isUploadingVideo
@@ -635,7 +635,7 @@ export default function ConceptSelectionSidebar({
               step={5}
               value={settings.dimmerOpacity}
               onChange={(e) => update({ dimmerOpacity: Number(e.target.value) })}
-              className="w-full accent-purple-500 cursor-pointer"
+              className="w-full accent-[#a753d8] cursor-pointer"
             />
           </div>
         </div>
@@ -655,7 +655,7 @@ export default function ConceptSelectionSidebar({
             <span
               className={`w-4 h-4 rounded border flex items-center justify-center transition ${
                 settings.animationEnabled
-                  ? 'bg-purple-600 border-purple-500 text-white'
+                  ? 'bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] border-[#a753d8] text-white'
                   : 'bg-zinc-900 border-zinc-600 text-transparent'
               }`}
             >
@@ -674,7 +674,7 @@ export default function ConceptSelectionSidebar({
             }`}
           >
             <div className="space-y-1.5">
-              <h4 className="text-[10px] font-bold tracking-wider uppercase text-purple-400">
+              <h4 className="text-[10px] font-bold tracking-wider uppercase text-[#d8b4fe]">
                 ANIMATION IN
               </h4>
               <div className="grid grid-cols-2 gap-1.5">
@@ -699,7 +699,7 @@ export default function ConceptSelectionSidebar({
             </div>
 
             <div className="space-y-1.5">
-              <h4 className="text-[10px] font-bold tracking-wider uppercase text-purple-400">
+              <h4 className="text-[10px] font-bold tracking-wider uppercase text-[#d8b4fe]">
                 ANIMATION OUT
               </h4>
               <div className="grid grid-cols-1 gap-1.5">
@@ -750,7 +750,7 @@ export default function ConceptSelectionSidebar({
           <div className="pt-2 border-t border-white/10 space-y-2">
             <Link
               href={`/event/${encodeURIComponent(eventCode)}/settings/concepts`}
-              className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] hover:opacity-95 text-white text-[10px] font-bold tracking-wider flex items-center justify-center gap-2 shadow-[0_0_16px_rgba(157,78,221,0.3)] transition"
+              className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white text-[10px] font-bold tracking-wider flex items-center justify-center gap-2 shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition"
             >
               <span>
                 Kelola Daftar Konsep

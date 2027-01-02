@@ -280,7 +280,7 @@ export default function CanvasConceptPreview({
                 onClick={() =>
                   setActiveIndex((prev) => (prev - 1 + list.length) % list.length)
                 }
-                className="absolute left-0 z-30 w-5 h-5 rounded-full bg-black/65 hover:bg-purple-600 border border-white/20 text-white flex items-center justify-center cursor-pointer"
+                className="absolute left-0 z-30 w-5 h-5 rounded-full bg-black/65 hover:bg-[#a753d8] border border-white/20 text-white flex items-center justify-center cursor-pointer"
               >
                 <ChevronLeft className="w-3 h-3" />
               </button>
@@ -309,7 +309,7 @@ export default function CanvasConceptPreview({
                 <div
                   onClick={() => onToast(`Konsep aktif: ${list[safeIdx].title}`)}
                   style={{ width: `${centerW}px` }}
-                  className={`${aspectClass} ${roundClass} ${animClass} relative overflow-hidden border-2 border-purple-400 shadow-[0_0_16px_rgba(168,85,247,0.65)] z-20 cursor-pointer shrink-0`}
+                  className={`${aspectClass} ${roundClass} ${animClass} relative overflow-hidden border-2 border-[#a753d8] shadow-sm z-20 cursor-pointer shrink-0`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -348,7 +348,7 @@ export default function CanvasConceptPreview({
               <button
                 type="button"
                 onClick={() => setActiveIndex((prev) => (prev + 1) % list.length)}
-                className="absolute right-0 z-30 w-5 h-5 rounded-full bg-black/65 hover:bg-purple-600 border border-white/20 text-white flex items-center justify-center cursor-pointer"
+                className="absolute right-0 z-30 w-5 h-5 rounded-full bg-black/65 hover:bg-[#a753d8] border border-white/20 text-white flex items-center justify-center cursor-pointer"
               >
                 <ChevronRight className="w-3 h-3" />
               </button>
@@ -378,7 +378,7 @@ export default function CanvasConceptPreview({
                       }
                       className={`${aspectClass} ${roundClass} ${animClass} relative overflow-hidden bg-zinc-900 cursor-pointer transition-all ${
                         isSelected
-                          ? 'border-2 border-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.7)]'
+                          ? 'border-2 border-[#a753d8]'
                           : 'border border-white/20'
                       }`}
                     >
@@ -427,7 +427,7 @@ export default function CanvasConceptPreview({
               type="button"
               onClick={onReplayAnimation}
               title="Replay Animation"
-              className="p-1 rounded bg-black/60 hover:bg-purple-600/60 border border-white/15 text-purple-300 cursor-pointer"
+              className="p-1 rounded bg-black/60 hover:bg-[#a753d8]/40 border border-white/15 text-[#d8b4fe] cursor-pointer"
             >
               <Play className="w-2 h-2" />
             </button>
@@ -439,7 +439,7 @@ export default function CanvasConceptPreview({
                 onToast(`Random pick: ${list[rand].title}`);
               }}
               title="Random Pick"
-              className="p-1 rounded bg-black/60 hover:bg-purple-600/60 border border-white/15 text-zinc-300 cursor-pointer"
+              className="p-1 rounded bg-black/60 hover:bg-[#a753d8]/40 border border-white/15 text-zinc-300 cursor-pointer"
             >
               <Shuffle className="w-2 h-2" />
             </button>

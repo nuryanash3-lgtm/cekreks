@@ -518,7 +518,7 @@ export default function EventSettingsPage() {
                       : "justify-between px-3.5"
                   } ${
                     isActive
-                      ? "bg-gradient-to-r from-[#8b35ff] to-[#7b2cbf] text-white shadow-[0_0_15px_rgba(139,53,255,0.4)]"
+                      ? "bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] text-white shadow-[0_2px_8px_rgba(141,82,253,0.14)]"
                       : "text-gray-400 hover:text-white hover:bg-white/5"
                   }`}
                 >
@@ -557,7 +557,7 @@ export default function EventSettingsPage() {
               {getActiveTitle()}
             </h1>
             {kode && (
-              <span className="text-xs font-mono font-bold tracking-wider text-purple-300 bg-[#130d22] border border-white/10 px-3 py-1 rounded-lg">
+              <span className="text-xs font-mono font-bold tracking-wider text-[#d8b4fe] bg-[#130d22] border border-white/10 px-3 py-1 rounded-lg">
                 {eventName ? `${eventName} (${kode})` : kode}
               </span>
             )}
