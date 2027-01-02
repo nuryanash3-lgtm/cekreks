@@ -49,7 +49,7 @@ export default function RoleMatrixPage() {
   };
 
   return (
-    <div className="p-4 md:p-8 text-white min-h-screen">
+    <div className="text-white min-h-[calc(100vh-5rem)]">
       
       {/* HEADER PAGE */}
       <div className="mb-8">
@@ -102,7 +102,7 @@ export default function RoleMatrixPage() {
             {/* Action Button */}
             <button 
               onClick={() => handleEditMatrix(role.title)}
-              className="w-full py-3 bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(217,70,239,0.3)] transition cursor-pointer"
+              className="w-full py-3 bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5 text-white" /> Edit Matriks Akses
             </button>

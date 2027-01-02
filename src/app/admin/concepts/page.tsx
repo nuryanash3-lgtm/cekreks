@@ -511,7 +511,7 @@ export default function AdminMasterConceptsPage() {
                 `Berhasil menyimpan ${concepts.length} Master Concept ke sistem!`
               )
             }
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold shadow-[0_0_20px_rgba(217,70,239,0.3)] active:scale-95 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold shadow-[0_2px_8px_rgba(141,82,253,0.14)] active:scale-95 transition-all cursor-pointer"
           >
             {isSavingAll ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -524,7 +524,7 @@ export default function AdminMasterConceptsPage() {
           <button
             type="button"
             onClick={() => router.push('/admin')}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 hover:border-[#d946ef]/60 text-white text-xs sm:text-sm font-medium active:scale-95 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#c654ab]/12 via-[#a753d8]/12 to-[#8d52fd]/12 hover:from-[#c654ab]/22 hover:via-[#a753d8]/22 hover:to-[#8d52fd]/22 border border-[#a753d8]/35 hover:border-[#a753d8]/60 text-white text-xs sm:text-sm font-medium active:scale-95 transition-all cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 text-[#e879f9]" />
             <span>Back</span>
@@ -545,13 +545,13 @@ export default function AdminMasterConceptsPage() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="aspect-[3/4.1] rounded-2xl border-2 border-dashed border-[#d946ef]/45 hover:border-[#ff4d6d]/75 bg-[#d946ef]/[0.04] hover:bg-[#d946ef]/[0.1] hover:shadow-[0_0_25px_rgba(217,70,239,0.2)] flex flex-col items-center justify-center gap-2 transition-all duration-300 group active:scale-[0.98] cursor-pointer"
+              className="aspect-[3/4.1] rounded-2xl border-2 border-dashed border-[#a753d8]/45 hover:border-[#8d52fd]/75 bg-[#a753d8]/[0.04] hover:bg-[#a753d8]/[0.1] hover:shadow-md flex flex-col items-center justify-center gap-2 transition-all duration-300 group active:scale-[0.98] cursor-pointer"
             >
-              <div className="w-11 h-11 rounded-full bg-gradient-to-r from-[#ff4d6d]/25 via-[#d946ef]/25 to-[#8b5cf6]/25 border border-[#d946ef]/45 flex items-center justify-center text-[#f472b6] group-hover:scale-110 group-hover:from-[#ff4d6d] group-hover:via-[#d946ef] group-hover:to-[#8b5cf6] group-hover:text-white transition-all shadow-lg">
+              <div className="w-11 h-11 rounded-full bg-gradient-to-r from-[#c654ab]/25 via-[#a753d8]/25 to-[#8d52fd]/25 border border-[#a753d8]/45 flex items-center justify-center text-[#e879f9] group-hover:scale-110 group-hover:from-[#c654ab] group-hover:via-[#a753d8] group-hover:to-[#8d52fd] group-hover:text-white transition-all shadow-sm">
                 <Plus className="w-5 h-5" />
               </div>
               <div className="text-center mt-1">
-                <div className="text-sm font-bold bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] bg-clip-text text-transparent transition-colors">
+                <div className="text-sm font-bold bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] bg-clip-text text-transparent transition-colors">
                   Create Concept
                 </div>
                 <div className="text-[10px] text-gray-500 mt-0.5">
@@ -865,7 +865,7 @@ export default function AdminMasterConceptsPage() {
                   <button
                     type="button"
                     onClick={focusPromptEditor}
-                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 text-[10px] font-bold tracking-wider text-gray-200 hover:text-white uppercase transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#c654ab]/12 via-[#a753d8]/12 to-[#8d52fd]/12 hover:from-[#c654ab]/22 hover:via-[#a753d8]/22 hover:to-[#8d52fd]/22 border border-[#a753d8]/35 text-[10px] font-bold tracking-wider text-gray-200 hover:text-white uppercase transition-colors cursor-pointer"
                   >
                     EDIT THIS PROMPT CONCEPT
                   </button>
@@ -882,8 +882,8 @@ export default function AdminMasterConceptsPage() {
                       }
                       className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border text-[10px] font-bold tracking-wider uppercase transition-all active:scale-95 cursor-pointer ${
                         isPremium
-                          ? 'bg-gradient-to-r from-[#ff4d6d]/25 via-[#d946ef]/25 to-[#8b5cf6]/25 border-[#d946ef]/60 text-white shadow-[0_0_15px_rgba(217,70,239,0.3)]'
-                          : 'bg-gradient-to-r from-[#ff4d6d]/10 via-[#d946ef]/10 to-[#8b5cf6]/10 hover:from-[#ff4d6d]/20 hover:via-[#d946ef]/20 hover:to-[#8b5cf6]/20 border-[#d946ef]/35 text-gray-200 hover:text-white'
+                          ? 'bg-gradient-to-r from-[#c654ab]/25 via-[#a753d8]/25 to-[#8d52fd]/25 border-[#a753d8]/60 text-white shadow-[0_2px_8px_rgba(141,82,253,0.14)]'
+                          : 'bg-gradient-to-r from-[#c654ab]/10 via-[#a753d8]/10 to-[#8d52fd]/10 hover:from-[#c654ab]/20 hover:via-[#a753d8]/20 hover:to-[#8d52fd]/20 border-[#a753d8]/35 text-gray-200 hover:text-white'
                       }`}
                     >
                       <CekreksDiamondIcon className="w-3.5 h-3.5" />
@@ -894,7 +894,7 @@ export default function AdminMasterConceptsPage() {
                       type="button"
                       disabled={isOptimizing}
                       onClick={optimizePrompt}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#ff4d6d]/15 via-[#d946ef]/15 to-[#8b5cf6]/15 hover:from-[#ff4d6d]/25 hover:via-[#d946ef]/25 hover:to-[#8b5cf6]/25 border border-[#d946ef]/40 text-[10px] font-bold tracking-wider text-[#f0abfc] hover:text-white uppercase transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#c654ab]/15 via-[#a753d8]/15 to-[#8d52fd]/15 hover:from-[#c654ab]/25 hover:via-[#a753d8]/25 hover:to-[#8d52fd]/25 border border-[#a753d8]/40 text-[10px] font-bold tracking-wider text-[#f0abfc] hover:text-white uppercase transition-all active:scale-95 cursor-pointer disabled:opacity-60"
                     >
                       {isOptimizing ? (
                         <>
@@ -962,7 +962,7 @@ export default function AdminMasterConceptsPage() {
                     isOptimizing
                   }
                   onClick={() => void handleSaveConceptModal()}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 disabled:opacity-60 text-white text-xs font-bold tracking-wider uppercase shadow-[0_0_20px_rgba(217,70,239,0.3)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 disabled:opacity-60 text-white text-xs font-bold tracking-wider uppercase shadow-[0_2px_8px_rgba(141,82,253,0.14)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isSavingModal && (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -973,7 +973,7 @@ export default function AdminMasterConceptsPage() {
                 <button
                   type="button"
                   onClick={() => setIsConceptModalOpen(false)}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 text-gray-200 hover:text-white text-xs font-bold tracking-wider uppercase active:scale-[0.98] transition-all cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#c654ab]/12 via-[#a753d8]/12 to-[#8d52fd]/12 hover:from-[#c654ab]/22 hover:via-[#a753d8]/22 hover:to-[#8d52fd]/22 border border-[#a753d8]/35 text-gray-200 hover:text-white text-xs font-bold tracking-wider uppercase active:scale-[0.98] transition-all cursor-pointer"
                 >
                   DONE EDITING
                 </button>

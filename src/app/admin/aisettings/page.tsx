@@ -14,7 +14,7 @@ export default function AISettingsPage() {
   };
 
   return (
-    <div className="p-4 md:p-8 text-white min-h-screen">
+    <div className="text-white min-h-[calc(100vh-5rem)]">
       
       {/* HEADER PAGE */}
       <div className="mb-8">
@@ -72,7 +72,7 @@ export default function AISettingsPage() {
           <div className="pt-2">
             <button 
               type="submit"
-              className="px-6 py-3 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.3)] transition flex items-center gap-2 cursor-pointer"
+              className="px-6 py-3 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white rounded-xl shadow-[0_2px_8px_rgba(141,82,253,0.14)] transition flex items-center gap-2 cursor-pointer"
             >
               <Save className="w-4 h-4" /> Simpan Perubahan
             </button>

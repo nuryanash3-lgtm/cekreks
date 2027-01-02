@@ -320,7 +320,7 @@ export default function UserManagementPage() {
   );
 
   return (
-    <div className="p-4 md:p-8 text-white min-h-screen">
+    <div className="text-white min-h-[calc(100vh-5rem)]">
       {/* HEADER PAGE */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
@@ -336,7 +336,7 @@ export default function UserManagementPage() {
             type="button"
             onClick={() => void fetchUsers()}
             disabled={isLoading}
-            className="px-4 py-2.5 text-xs font-semibold bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 hover:border-[#d946ef]/60 text-white rounded-xl transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2.5 text-xs font-semibold bg-gradient-to-r from-[#c654ab]/12 via-[#a753d8]/12 to-[#8d52fd]/12 hover:from-[#c654ab]/22 hover:via-[#a753d8]/22 hover:to-[#8d52fd]/22 border border-[#a753d8]/35 hover:border-[#a753d8]/60 text-white rounded-xl transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 text-[#e879f9] ${isLoading ? 'animate-spin' : ''}`} />
             Muat Ulang
@@ -345,7 +345,7 @@ export default function UserManagementPage() {
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
             disabled={isCreating}
-            className="px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.3)] hover:scale-105 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#c654ab] via-[#a753d8] to-[#8d52fd] hover:opacity-90 text-white rounded-xl shadow-[0_2px_8px_rgba(141,82,253,0.14)] hover:scale-[1.02] transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
             <UserPlus className="w-4 h-4" /> Tambah Pengguna Baru
           </button>
@@ -504,7 +504,7 @@ export default function UserManagementPage() {
                             }}
                             disabled={isRowBusy}
                             title="Top-up Token"
-                            className="p-2 bg-gradient-to-r from-[#ff4d6d]/15 via-[#d946ef]/15 to-[#8b5cf6]/15 hover:from-[#ff4d6d]/25 hover:via-[#d946ef]/25 hover:to-[#8b5cf6]/25 border border-[#d946ef]/30 rounded-lg text-[#f0abfc] transition disabled:opacity-50 cursor-pointer"
+                            className="p-2 bg-gradient-to-r from-[#c654ab]/15 via-[#a753d8]/15 to-[#8d52fd]/15 hover:from-[#c654ab]/25 hover:via-[#a753d8]/25 hover:to-[#8d52fd]/25 border border-[#a753d8]/30 rounded-lg text-[#f0abfc] transition disabled:opacity-50 cursor-pointer"
                           >
                             <Coins className="w-4 h-4" />
                           </button>
