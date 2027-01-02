@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Sparkles, Key, ChevronDown, Save } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 export default function AISettingsPage() {
   const [selectedModel, setSelectedModel] = useState('sdxl-turbo');
@@ -9,7 +10,7 @@ export default function AISettingsPage() {
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    alert('Konfigurasi Sistem AI berhasil disimpan!');
+    showAppToast('Konfigurasi Sistem AI berhasil disimpan!', 'success');
   };
 
   return (
@@ -39,7 +40,7 @@ export default function AISettingsPage() {
               <select 
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
-                className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-purple-500 appearance-none transition cursor-pointer"
+                className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-[#d946ef] appearance-none transition cursor-pointer"
               >
                 <option value="sdxl-turbo">Stable Diffusion XL (SDXL Turbo)</option>
                 <option value="gemini-flash">Google Gemini 3.1 Flash Lite</option>
@@ -62,7 +63,7 @@ export default function AISettingsPage() {
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder="Masukkan API Key..."
-                className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white font-mono tracking-widest focus:outline-none focus:border-purple-500 transition"
+                className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white font-mono tracking-widest focus:outline-none focus:border-[#d946ef] transition"
               />
             </div>
           </div>
@@ -71,7 +72,7 @@ export default function AISettingsPage() {
           <div className="pt-2">
             <button 
               type="submit"
-              className="px-6 py-3 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(147,51,234,0.4)] transition flex items-center gap-2"
+              className="px-6 py-3 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.3)] transition flex items-center gap-2 cursor-pointer"
             >
               <Save className="w-4 h-4" /> Simpan Perubahan
             </button>

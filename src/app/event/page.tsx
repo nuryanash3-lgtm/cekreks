@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Plus, Copy, Play, Image as ImageIcon, Download, Settings,
-  Database, Trash2, Coins, Key, CheckCircle2, X, LogOut, AlertTriangle,
+  Database, Trash2, Coins, Key, X, LogOut, AlertTriangle,
   User2, Loader2
 } from 'lucide-react';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
+import { showAppToast } from '@/lib/app-toast';
 
 interface EventApiRecord {
   id: string;
@@ -70,8 +71,6 @@ export default function EventDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [kredit, setKredit] = useState(0);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // State untuk Modal & Form Buat Event Baru
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -92,21 +91,8 @@ export default function EventDashboardPage() {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
 
   const showToast = useCallback((message: string) => {
-    setToastMessage(message);
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = setTimeout(() => {
-      setToastMessage(null);
-    }, 3000);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
+    const isError = /gagal|tidak|error|masukkan|harus/i.test(message);
+    showAppToast(message, isError ? 'error' : 'info');
   }, []);
 
   useEffect(() => {
@@ -336,14 +322,6 @@ export default function EventDashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#07050d] text-white p-6 md:p-10 relative">
-
-      {/* TOAST NOTIFICATION */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-[#13111c] border border-purple-500/50 text-white px-4 py-3 rounded-xl shadow-[0_0_20px_rgba(168,85,247,0.3)] animate-fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span className="text-xs font-medium">{toastMessage}</span>
-        </div>
-      )}
 
       {isAccountModalOpen && (
         <div

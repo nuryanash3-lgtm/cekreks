@@ -136,6 +136,7 @@ export const masterConcepts = pgTable("master_concepts", {
   prompt: text("prompt").notNull().default(""),
   modelOverride: text("model_override").notNull().default("default"),
   isActive: boolean("is_active").notNull().default(true),
+  isPremium: boolean("is_premium").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
   createdBy: uuid("created_by").references(() => users.id, {
     onDelete: "set null",

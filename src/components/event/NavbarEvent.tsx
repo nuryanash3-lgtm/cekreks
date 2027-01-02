@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { Save, ArrowLeft, Loader2, CheckCircle2, AlertCircle, X } from "lucide-react";
 import { useEventSettingsSave } from "@/components/event/EventSettingsContext";
+import { showAppToast } from "@/lib/app-toast";
 
 function NavLinks() {
   const pathname = usePathname();
@@ -94,7 +95,7 @@ export default function NavbarEvent() {
             if (saveCtx) {
               void saveCtx.triggerSave();
             } else {
-              alert("Settings context belum tersedia.");
+              showAppToast("Settings context belum tersedia.", "error");
             }
           }}
           className="flex items-center space-x-2 bg-gradient-to-r from-[#9d4edd] to-[#7b2cbf] hover:opacity-90 disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-xs font-bold tracking-wider shadow-[0_0_20px_rgba(157,78,221,0.4)] transition-all cursor-pointer disabled:cursor-not-allowed"

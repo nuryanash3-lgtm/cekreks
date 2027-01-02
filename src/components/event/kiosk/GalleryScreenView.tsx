@@ -30,6 +30,7 @@ import {
 } from '@/lib/booth-composite';
 import { executeBoothPrint } from '@/lib/printer-client';
 import QrCodeImage from '@/components/event/kiosk/QrCodeImage';
+import { showAppToast } from '@/lib/app-toast';
 
 interface GalleryScreenViewProps {
   eventCode: string;
@@ -46,12 +47,6 @@ interface GalleryScreenViewProps {
   onRegeneratePhoto?: (photo: GalleryPhotoItem) => Promise<GalleryPhotoItem | null>;
   onDeletePhoto?: (photo: GalleryPhotoItem) => Promise<boolean>;
   onPreviewOpenChange?: (isOpen: boolean) => void;
-}
-
-interface ToastItem {
-  id: number;
-  message: string;
-  type: 'info' | 'success' | 'print';
 }
 
 export default function GalleryScreenView({
@@ -82,17 +77,16 @@ export default function GalleryScreenView({
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [regenCountMap, setRegenCountMap] = useState<Record<string, number>>({});
   const [variantIdxMap, setVariantIdxMap] = useState<Record<string, number>>({});
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const deleteConfirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const videoGenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback(
     (message: string, type: 'info' | 'success' | 'print' = 'info') => {
-      const id = Date.now() + Math.floor(Math.random() * 1000);
-      setToasts((prev) => [...prev, { id, message, type }]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3000);
+      const isError = /gagal|batas|tidak/i.test(message);
+      showAppToast(
+        message,
+        isError ? 'error' : type === 'success' ? 'success' : 'info'
+      );
     },
     []
   );
@@ -407,7 +401,7 @@ export default function GalleryScreenView({
 
   return (
     <section className="w-full max-w-5xl mx-auto px-2 sm:px-6 my-auto py-3">
-      {/* Custom Neon Scrollbar & Glow */}
+      {/* Custom Glow */}
       <style jsx global>{`
         .gallery-text-glow {
           text-shadow: 0 0 14px rgba(192, 132, 252, 0.65);
@@ -417,18 +411,6 @@ export default function GalleryScreenView({
         }
         .gallery-shadow-card {
           box-shadow: 0 0 25px rgba(147, 51, 234, 0.25);
-        }
-        .gallery-custom-scrollbar::-webkit-scrollbar {
-          width: 5px;
-        }
-        .gallery-custom-scrollbar::-webkit-scrollbar-track {
-          background: rgba(255, 255, 255, 0.04);
-          border-radius: 9999px;
-        }
-        .gallery-custom-scrollbar::-webkit-scrollbar-thumb {
-          background: linear-gradient(180deg, #c084fc 0%, #9333ea 50%, #6b21a8 100%);
-          border-radius: 9999px;
-          box-shadow: 0 0 10px rgba(168, 85, 247, 0.8);
         }
       `}</style>
 
@@ -481,7 +463,7 @@ export default function GalleryScreenView({
       )}
 
       {/* Scrollable Photo Grid Container */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-h-[64vh] overflow-y-auto pr-2.5 gallery-custom-scrollbar pb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-h-[64vh] overflow-y-auto pr-2.5 pb-4">
         {isLoading ? (
           <div className="col-span-full py-16 flex flex-col items-center justify-center gap-3 text-purple-300">
             <Loader2 className="w-7 h-7 animate-spin" />
@@ -816,29 +798,6 @@ export default function GalleryScreenView({
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* TOAST NOTIFICATION BANNER */}
-      {toasts.length > 0 && (
-        <div className="fixed bottom-5 right-5 z-[130] flex flex-col gap-2 pointer-events-none">
-          {toasts.map((toast) => {
-            const toneCls =
-              toast.type === 'success'
-                ? 'border-emerald-500/60 bg-[#0d1f18]/95 text-emerald-100'
-                : toast.type === 'print'
-                  ? 'border-blue-500/60 bg-[#0e172a]/95 text-blue-100'
-                  : 'border-purple-500/60 bg-[#131022]/95 text-purple-100';
-            return (
-              <div
-                key={toast.id}
-                className={`px-4 py-3 rounded-xl border ${toneCls} shadow-xl backdrop-blur-md text-xs font-medium flex items-center gap-2.5`}
-              >
-                <span className="w-2 h-2 rounded-full bg-current animate-ping" />
-                <span>{toast.message}</span>
-              </div>
-            );
-          })}
         </div>
       )}
     </section>

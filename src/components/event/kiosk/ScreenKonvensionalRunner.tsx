@@ -33,6 +33,7 @@ import { createUiThumbnailUrl } from '@/lib/camera/agent-client';
 import { useCameraController } from '@/lib/camera/use-camera-controller';
 import CombinedCameraDropdown from '@/components/event/kiosk/CombinedCameraDropdown';
 import DslrAgentModal from '@/components/event/kiosk/DslrAgentModal';
+import { showAppToast } from '@/lib/app-toast';
 
 interface ScreenKonvensionalRunnerProps {
   config: ScreenKonvensionalConfig;
@@ -168,7 +169,6 @@ export default function ScreenKonvensionalRunner({
   const [tempDuration, setTempDuration] = useState<number>(initialDuration);
   const [tempSound, setTempSound] = useState<boolean>(true);
   const [tempAutoNext, setTempAutoNext] = useState<boolean>(true);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const dslrCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -178,7 +178,6 @@ export default function ScreenKonvensionalRunner({
   const rafRef = useRef<number | null>(null);
   const nextSlotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoCompleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const remainingRef = useRef<number>(initialDuration);
   const totalDurationRef = useRef<number>(initialDuration);
@@ -199,13 +198,8 @@ export default function ScreenKonvensionalRunner({
   }, []);
 
   const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = setTimeout(() => {
-      setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 2500);
+    const isError = /gagal|tidak|error/i.test(msg);
+    showAppToast(msg, isError ? 'error' : 'info');
   }, []);
 
   const clearActionTimers = useCallback(() => {
@@ -303,9 +297,6 @@ export default function ScreenKonvensionalRunner({
   useEffect(() => {
     return () => {
       clearActionTimers();
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
     };
   }, [clearActionTimers]);
 
@@ -1333,14 +1324,6 @@ export default function ScreenKonvensionalRunner({
         onConnect={camera.connectAgent}
         onToggleAutoCleanup={camera.updateAutoCleanup}
       />
-
-      {/* ================= TOAST NOTIFICATION ================= */}
-      {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-neutral-900 border border-neutral-700 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-xl z-50 flex items-center gap-2 pointer-events-none">
-          <span className="w-2 h-2 rounded-full bg-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
     </div>
   );
 }

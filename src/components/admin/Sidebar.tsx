@@ -18,11 +18,18 @@ import {
 interface SidebarProps {
   isCollapsed: boolean;
   setIsCollapsed: (value: boolean) => void;
+  adminName?: string;
 }
 
-export default function Sidebar({ isCollapsed, setIsCollapsed }: SidebarProps) {
+export default function Sidebar({
+  isCollapsed,
+  setIsCollapsed,
+  adminName,
+}: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const displayName = (adminName || 'Admin Cekreks').trim();
+  const avatarInitial = displayName.charAt(0).toUpperCase() || 'A';
 
   const menuItems = [
     { name: 'Manajemen Pengguna', href: '/admin', icon: LayoutDashboard },
@@ -48,7 +55,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed }: SidebarProps) {
       {/* Tombol Toggle Melayang di Garis Tepi Sidebar */}
       <button
         onClick={() => setIsCollapsed(!isCollapsed)}
-        className="absolute -right-3.5 top-7 z-50 w-7 h-7 bg-[#161324] border border-white/15 hover:border-purple-500 rounded-full flex items-center justify-center text-gray-300 hover:text-white shadow-lg transition"
+        className="absolute -right-3.5 top-7 z-50 w-7 h-7 bg-[#1a1324] border border-[#d946ef]/40 hover:border-[#ff4d6d] rounded-full flex items-center justify-center text-[#f0abfc] hover:text-white shadow-lg transition cursor-pointer"
         title={isCollapsed ? "Buka Sidebar" : "Tutup Sidebar"}
       >
         {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -91,11 +98,11 @@ export default function Sidebar({ isCollapsed, setIsCollapsed }: SidebarProps) {
               title={isCollapsed ? item.name : undefined}
               className={`flex items-center space-x-3 px-3 py-3 rounded-xl text-xs font-semibold tracking-wider transition whitespace-nowrap ${
                 isActive
-                  ? 'bg-gradient-to-r from-[#ff4d6d]/20 via-[#d946ef]/20 to-[#8b5cf6]/20 border border-purple-500/40 text-white shadow-[0_0_15px_rgba(217,70,239,0.15)]'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5'
+                  ? 'bg-gradient-to-r from-[#ff4d6d]/20 via-[#d946ef]/20 to-[#8b5cf6]/20 border border-[#d946ef]/45 text-white shadow-[0_0_15px_rgba(217,70,239,0.15)]'
+                  : 'border border-transparent text-gray-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-pink-400' : 'text-gray-400'}`} />
+              <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-[#d946ef]' : 'text-gray-400'}`} />
               <span className={`transition-opacity duration-200 ${isCollapsed ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                 {item.name}
               </span>
@@ -104,31 +111,48 @@ export default function Sidebar({ isCollapsed, setIsCollapsed }: SidebarProps) {
         })}
       </nav>
 
-      {/* User Info & Logout Section (Sesuai Referensi Gambar) */}
+      {/* User Info & Logout Section */}
       <div className="p-3 border-t border-white/10 overflow-hidden bg-[#0d0b14]">
-        <div className="flex items-center justify-between px-2 py-2">
-          
+        <div
+          className={`flex ${
+            isCollapsed
+              ? 'flex-col items-center gap-2.5 py-2'
+              : 'items-center justify-between px-2 py-2'
+          }`}
+        >
           {/* Avatar Inisial & Detail User */}
-          <div className="flex items-center space-x-3 overflow-hidden">
-            <div className="w-10 h-10 rounded-full bg-[#1e1932] border border-white/10 flex items-center justify-center text-purple-300 font-bold text-xs flex-shrink-0 shadow-inner">
-              RP
+          <div
+            className={`flex items-center ${
+              isCollapsed ? 'justify-center' : 'space-x-3 overflow-hidden'
+            }`}
+          >
+            <div
+              title={displayName}
+              className="w-10 h-10 rounded-full bg-gradient-to-br from-[#ff4d6d]/15 via-[#d946ef]/15 to-[#8b5cf6]/15 border border-[#d946ef]/35 flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-inner"
+            >
+              <span className="bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] bg-clip-text text-transparent">
+                {avatarInitial}
+              </span>
             </div>
-            
-            <div className={`transition-opacity duration-200 overflow-hidden whitespace-nowrap ${isCollapsed ? 'opacity-0 pointer-events-none w-0' : 'opacity-150'}`}>
-              <div className="text-xs font-bold text-white tracking-wide truncate">Admin Cekreks</div>
-              <div className="text-[11px] text-gray-400 truncate">Super Admin</div>
-            </div>
+
+            {!isCollapsed && (
+              <div className="overflow-hidden whitespace-nowrap">
+                <div className="text-xs font-bold text-white tracking-wide truncate">
+                  {displayName}
+                </div>
+                <div className="text-[11px] text-gray-400 truncate">Super Admin</div>
+              </div>
+            )}
           </div>
 
           {/* Tombol Logout */}
-          <button 
+          <button
             onClick={handleLogout}
             title="Keluar"
             className="p-2 text-gray-400 hover:text-rose-400 hover:bg-white/5 rounded-xl transition flex-shrink-0 cursor-pointer"
           >
             <LogOut className="w-5 h-5" />
           </button>
-
         </div>
       </div>
 

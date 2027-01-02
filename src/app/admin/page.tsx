@@ -336,16 +336,16 @@ export default function UserManagementPage() {
             type="button"
             onClick={() => void fetchUsers()}
             disabled={isLoading}
-            className="px-4 py-2.5 text-xs font-semibold bg-[#0d0b14] border border-white/10 hover:bg-white/5 rounded-xl transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2.5 text-xs font-semibold bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 hover:border-[#d946ef]/60 text-white rounded-xl transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 text-[#e879f9] ${isLoading ? 'animate-spin' : ''}`} />
             Muat Ulang
           </button>
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
             disabled={isCreating}
-            className="px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl shadow-[0_0_20px_rgba(147,51,234,0.4)] hover:scale-105 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.3)] hover:scale-105 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
             <UserPlus className="w-4 h-4" /> Tambah Pengguna Baru
           </button>
@@ -423,7 +423,7 @@ export default function UserManagementPage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Cari nama, email, atau role..."
-          className="w-full pl-11 pr-4 py-3 bg-[#0d0b14] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
+          className="w-full pl-11 pr-4 py-3 bg-[#0d0b14] border border-white/10 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#d946ef] transition"
         />
       </div>
 
@@ -460,7 +460,7 @@ export default function UserManagementPage() {
                         </div>
                       </td>
                       <td className="py-4 px-6">
-                        <span className="px-3 py-1 bg-[#161324] border border-white/10 text-purple-300 text-xs rounded-full font-medium">
+                        <span className="px-3 py-1 bg-[#161324] border border-[#d946ef]/30 text-[#f0abfc] text-xs rounded-full font-medium">
                           {user.role}
                         </span>
                       </td>
@@ -504,7 +504,7 @@ export default function UserManagementPage() {
                             }}
                             disabled={isRowBusy}
                             title="Top-up Token"
-                            className="p-2 bg-[#161324] hover:bg-white/10 rounded-lg text-yellow-400 transition disabled:opacity-50 cursor-pointer"
+                            className="p-2 bg-gradient-to-r from-[#ff4d6d]/15 via-[#d946ef]/15 to-[#8b5cf6]/15 hover:from-[#ff4d6d]/25 hover:via-[#d946ef]/25 hover:to-[#8b5cf6]/25 border border-[#d946ef]/30 rounded-lg text-[#f0abfc] transition disabled:opacity-50 cursor-pointer"
                           >
                             <Coins className="w-4 h-4" />
                           </button>

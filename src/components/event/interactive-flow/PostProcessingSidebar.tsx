@@ -198,7 +198,7 @@ export default function PostProcessingSidebar({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto purple-scrollbar p-5 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
         {/* Description Box */}
         <div className="bg-[#18161f] border border-[#2a2635] rounded-xl p-3.5 text-[11px] text-zinc-300 leading-relaxed">
           Node Post Processing menjalankan{' '}

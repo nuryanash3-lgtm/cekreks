@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, Coins } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 interface User {
   id: string;
@@ -26,12 +27,12 @@ export default function TopupTokenModal({ isOpen, onClose, user, onSuccess }: To
     e.preventDefault();
     const parsedAmount = parseInt(amount, 10);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      alert('Masukkan jumlah token yang valid!');
+      showAppToast('Masukkan jumlah token yang valid!', 'warning');
       return;
     }
 
     onSuccess(user.id, parsedAmount);
-    alert(`Berhasil menambahkan ${parsedAmount} token untuk ${user.name}!`);
+    showAppToast(`Berhasil menambahkan ${parsedAmount} token untuk ${user.name}!`, 'success');
     onClose();
   };
 
@@ -68,7 +69,7 @@ export default function TopupTokenModal({ isOpen, onClose, user, onSuccess }: To
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="Contoh: 50"
-              className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-purple-500 transition"
+              className="w-full px-4 py-3 bg-[#161324] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-[#d946ef] transition"
               autoFocus
             />
           </div>
@@ -78,13 +79,13 @@ export default function TopupTokenModal({ isOpen, onClose, user, onSuccess }: To
             <button 
               type="button"
               onClick={onClose}
-              className="flex-1 py-3 text-xs font-bold uppercase tracking-wider bg-[#161324] hover:bg-white/5 border border-white/10 text-gray-300 rounded-xl transition"
+              className="flex-1 py-3 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d]/12 via-[#d946ef]/12 to-[#8b5cf6]/12 hover:from-[#ff4d6d]/22 hover:via-[#d946ef]/22 hover:to-[#8b5cf6]/22 border border-[#d946ef]/35 text-gray-200 hover:text-white rounded-xl transition cursor-pointer"
             >
               Batal
             </button>
             <button 
               type="submit"
-              className="flex-1 py-3 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:opacity-90 text-black font-extrabold rounded-xl shadow-[0_0_20px_rgba(234,179,8,0.4)] transition"
+              className="flex-1 py-3 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl shadow-[0_0_20px_rgba(217,70,239,0.3)] transition cursor-pointer"
             >
               Tambah Token
             </button>

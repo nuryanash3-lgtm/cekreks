@@ -164,7 +164,7 @@ export default function CanvasNodePreview({
         {starredTemplates.length > 0 ? (
           <>
             {/* Scroll wrapper terpisah di luar flex-wrap agar kartu tidak pernah tertumpuk saat > 4 item */}
-            <div className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto purple-scrollbar px-1 py-1">
+            <div className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-1 py-1">
               <div className="flex flex-wrap items-start justify-center gap-2">
                 {starredTemplates.map((tpl, idx) => {
                   const isSelected = idx === activePreviewTplIdx;

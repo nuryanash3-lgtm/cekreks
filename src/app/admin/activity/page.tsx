@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Download, Clock } from 'lucide-react';
+import { showAppToast } from '@/lib/app-toast';
 
 const initialLogs = [
   {
@@ -55,7 +56,7 @@ export default function ActivityLogsPage() {
   const [logs] = useState(initialLogs);
 
   const handleExportCSV = () => {
-    alert('Mengunduh laporan log aktivitas dalam format CSV...');
+    showAppToast('Mengunduh laporan log aktivitas dalam format CSV...', 'info');
   };
 
   return (
@@ -73,9 +74,9 @@ export default function ActivityLogsPage() {
         </div>
         <button 
           onClick={handleExportCSV}
-          className="px-5 py-2.5 text-xs font-bold uppercase bg-[#161324] hover:bg-white/10 border border-white/10 rounded-xl transition flex items-center justify-center gap-2 self-start md:self-auto shadow-lg"
+          className="px-5 py-2.5 text-xs font-bold uppercase bg-gradient-to-r from-[#ff4d6d] via-[#d946ef] to-[#8b5cf6] hover:opacity-90 text-white rounded-xl transition flex items-center justify-center gap-2 self-start md:self-auto shadow-[0_0_20px_rgba(217,70,239,0.3)] cursor-pointer"
         >
-          <Download className="w-4 h-4 text-purple-400" /> Ekspor Laporan (CSV)
+          <Download className="w-4 h-4 text-white" /> Ekspor Laporan (CSV)
         </button>
       </div>
 
@@ -85,7 +86,7 @@ export default function ActivityLogsPage() {
         {/* Table Header Bar */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#13111c]/50 text-xs text-gray-400">
           <div className="flex items-center gap-2 font-medium text-gray-300">
-            <Clock className="w-4 h-4 text-purple-400" /> Real-Time Access Stream
+            <Clock className="w-4 h-4 text-[#d946ef]" /> Real-Time Access Stream
           </div>
           <span className="text-[11px] font-mono text-gray-500">Menampilkan 5 aktivitas terakhir</span>
         </div>

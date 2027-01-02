@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  CheckCircle2,
   Loader2,
   Printer,
   RefreshCw,
@@ -14,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useEventSettingsSave } from "@/components/event/EventSettingsContext";
+import { showAppToast } from "@/lib/app-toast";
 import {
   DEFAULT_PRINT_SETTINGS_CONFIG,
   type PrintSettingsConfig,
@@ -65,11 +65,6 @@ export default function PrintSettings({
     getEventPrintCount(eventCode)
   );
 
-  const [toast, setToast] = useState<{
-    msg: string;
-    type: "info" | "success" | "error";
-    visible: boolean;
-  }>({ msg: "", type: "info", visible: false });
   const [modals, setModals] = useState<{ config: boolean; props: boolean }>({
     config: false,
     props: false,
@@ -78,12 +73,7 @@ export default function PrintSettings({
 
   const showToast = useCallback(
     (msg: string, type: "info" | "success" | "error" = "info") => {
-      setToast({ msg, type, visible: true });
-      setTimeout(() => {
-        setToast((prev) =>
-          prev.msg === msg ? { ...prev, visible: false } : prev
-        );
-      }, 2800);
+      showAppToast(msg, type);
     },
     []
   );
@@ -883,32 +873,6 @@ export default function PrintSettings({
           </div>
         </div>
       )}
-
-      {/* TOAST */}
-      <div
-        className={`fixed bottom-8 right-8 z-[200] flex items-center gap-3 px-5 py-3 bg-[#1c1838] border rounded-2xl shadow-2xl transition-all duration-300 transform ${
-          toast.type === "error"
-            ? "border-rose-500/40"
-            : toast.type === "success"
-              ? "border-emerald-500/40"
-              : "border-purple-500/30"
-        } ${
-          toast.visible
-            ? "translate-y-0 opacity-100"
-            : "translate-y-20 opacity-0 pointer-events-none"
-        }`}
-      >
-        {toast.type === "success" ? (
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-        ) : toast.type === "error" ? (
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-        ) : (
-          <div className="w-2 h-2 rounded-full bg-purple-400 animate-pulse shrink-0" />
-        )}
-        <span className="text-xs font-black text-white uppercase tracking-wider">
-          {toast.msg}
-        </span>
-      </div>
     </div>
   );
 }

@@ -138,25 +138,7 @@ export default function FloatingAIAgent() {
                     </div>
 
                     {/* Area Pesan */}
-                    <div
-                        className="flex-1 overflow-y-auto p-4 space-y-3.5 text-sm"
-                        style={{
-                            scrollbarWidth: 'thin',
-                            scrollbarColor: '#a855f7 #131126',
-                        }}
-                    >
-                        <style jsx>{`
-                            div::-webkit-scrollbar {
-                              width: 6px;
-                            }
-                            div::-webkit-scrollbar-track {
-                              background: #131126;
-                            }
-                            div::-webkit-scrollbar-thumb {
-                              background-color: #a855f7;
-                              border-radius: 20px;
-                            }
-                        `}</style>
+                    <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-sm">
 
                         {messages.map((msg, index) => (
                             <div key={index} className="space-y-2">

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Script from "next/script";
 import { launchFontVariables } from "@/lib/launch-fonts";
+import AppToastContainer from "@/components/ui/AppToastContainer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -46,6 +47,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-[#070312] text-white relative">
         {children}
+        <AppToastContainer />
       </body>
     </html>
   );
